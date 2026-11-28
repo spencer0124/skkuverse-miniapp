@@ -34,7 +34,7 @@ pnpm typecheck
 pnpm test           # vitest in miniapp and game-contract, node --test in cli; game-contract also installs its packed tarball with pnpm and npm, so it needs the registry
 pnpm lint           # publint per package, and are-the-types-wrong for the libraries
 pnpm lint:md        # markdownlint
-pnpm knip           # files nothing imports, dependencies nothing uses, imports of packages no manifest lists
+pnpm knip           # files nothing imports, dependencies nothing uses, imports of packages no manifest lists, and unused exports in packages/miniapp
 pnpm check:ci       # scripts/check-ci.sh: every step of CI's build job, in order; --skip <step> leaves one out
 pnpm --filter repo-checks test   # the repository checks, including the docs conventions (frontmatter, language, folder names) and the docs drift check
 pnpm docs:gen       # rewrite every generated part of the docs and the API reference; run it after changing code a doc states
