@@ -3,7 +3,7 @@ import { act, type ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App, CampusMap, Haptic, Link } from '../src';
-import { MiniappRoot, useSupported } from '../src/react';
+import { MiniappRoot, useCapabilities, useIsInApp, useSupported } from '../src/react';
 import { MapButton } from '../src/react/ui';
 import { createFakeHost, IPHONE_VIEWPORT, type FakeHost, type FakeHostOptions } from '../src/testing';
 
@@ -107,6 +107,124 @@ describe('useSupported', () => {
       await vi.advanceTimersByTimeAsync(11_000);
     });
     expect(container.textContent).toBe('haptic:off map:off link:off');
+  });
+});
+
+/** What the hooks that read the host say, in one line. */
+function HostProbes() {
+  const inApp = useIsInApp();
+  const info = useCapabilities();
+  return (
+    <p>
+      {inApp ? 'in-app' : 'browser'} {info.inApp ? `protocol ${info.protocol} haptic ${info.capabilities.haptic}` : 'no info'}
+    </p>
+  );
+}
+
+const GATE = '스꾸버스 앱에서 열어 주세요';
+
+describe('a host that arrives after the first render', () => {
+  const blocking = (children: ReactElement) => (
+    <MiniappRoot id="mukja" browser="block" dev={false}>
+      {children}
+    </MiniappRoot>
+  );
+
+  it('lifts the browser gate without a reload, and mounts the page under it', async () => {
+    const host = app({ hostDelayMs: 2_000 });
+    host.install();
+    const mounted = vi.fn();
+    function Page() {
+      mounted();
+      return <p>{useSupported(Haptic) ? 'haptic:on' : 'haptic:off'}</p>;
+    }
+    await render(blocking(<Page />));
+    expect(container.textContent).toContain(GATE);
+    expect(mounted).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_900);
+    });
+    expect(container.textContent).toContain(GATE);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
+
+    expect(container.textContent).toBe('haptic:on');
+    expect(mounted).toHaveBeenCalled();
+    expect(host.methods()).toEqual(['app.ready']);
+  });
+
+  it('keeps the gate up in a plain browser, past the ten seconds App.ready() waits', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await render(blocking(<p>page</p>));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000);
+    });
+
+    expect(container.textContent).toContain(GATE);
+  });
+
+  it('lifts the gate for a host that comes after App.ready() gave up and logged it', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const host = app({ hostDelayMs: 15_000 });
+    host.install();
+    await render(blocking(<p>page</p>));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_500);
+    });
+    expect(warn).toHaveBeenCalledOnce();
+    expect(container.textContent).toContain(GATE);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+
+    expect(container.textContent).toBe('page');
+    expect(host.methods()).toEqual(['app.ready']);
+  });
+
+  it('removes the development banner once the host is there', async () => {
+    const host = app({ hostDelayMs: 2_000 });
+    host.install();
+    await render(
+      <MiniappRoot id="mukja" dev>
+        <p>page</p>
+      </MiniappRoot>,
+    );
+    expect(container.textContent).toContain('dev: outside the app');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_100);
+    });
+
+    expect(container.textContent).toBe('page');
+  });
+
+  it('turns useIsInApp and useCapabilities from outside the app to inside it, with no remount', async () => {
+    const host = app({ hostDelayMs: 2_000 });
+    host.install();
+    await render(inRoot(<HostProbes />));
+    expect(container.textContent).toBe('browser no info');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_100);
+    });
+
+    expect(container.textContent).toBe('in-app protocol 3 haptic granted');
+  });
+
+  it('leaves a host that was there at the first render as it was: inside, with no second render for it', async () => {
+    const host = app();
+    host.install();
+    const seen: string[] = [];
+    function Probe() {
+      seen.push(useIsInApp() ? 'in' : 'out');
+      return null;
+    }
+    await render(inRoot(<Probe />));
+
+    expect(new Set(seen)).toEqual(new Set(['in']));
   });
 });
 

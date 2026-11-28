@@ -1,23 +1,26 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { App } from '../sdk/app';
 import { Viewport } from '../sdk/viewport';
 import { onReadyChange, type HostInfo } from '../transport';
-import { useMiniappRoot } from './MiniappRoot';
+import { useHostPresent, useMiniappRoot } from './MiniappRoot';
 
-// The app injects `window.skkuverse` before the page's script runs, so whether
-// the page is in the app, and what it grants, cannot change during a page's
-// life: each is read once, on mount. Two things do change: whether a call works
-// yet, which turns on when `App.ready()` resolves (`useSupported`), and the
-// viewport (`useViewport`).
+// The app injects `window.skkuverse` before the page's script runs, and on Android it can inject it again, or late,
+// after a slow load. The host's capabilities never change once it is there, so the one thing that turns the answers
+// on is the handshake: `onReadyChange` fires when `App.ready()` resolves, and every hook here follows it. The
+// viewport changes on its own (`useViewport`).
 
+/** Whether the page runs in the app: false until the host is there, and true after, with no remount. */
 export function useIsInApp(): boolean {
   useMiniappRoot();
-  return useState(App.isSupported)[0];
+  return useHostPresent();
 }
 
+/** What the host says about this page, read again when the host arrives. */
 export function useCapabilities(): HostInfo {
   useMiniappRoot();
-  return useState(App.info)[0];
+  const inApp = useHostPresent();
+  // WHY: `App.info()` builds a new object each call, so it is read when the host's presence changes, not on every render.
+  return useMemo(App.info, [inApp]);
 }
 
 /**
