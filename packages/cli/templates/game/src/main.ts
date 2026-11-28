@@ -29,10 +29,12 @@ let elapsed = 0;
 let last: number | null = null;
 let size = { width: 0, height: 0, dpr: 1 };
 
-/** A browser has no app to leave. */
+/** A browser has no app to leave, and until the handshake is done a call to the app throws. */
 const leave = () => {
-  if (App.info().inApp) App.close();
+  if (App.canClose()) App.close();
 };
+/** Drawn only while `App.close()` works, so a player is never offered a button that does nothing. */
+const LEAVE = { label: 'Leave', onPress: leave, available: App.canClose };
 
 const start = createStartScreen({
   title: '__ID__',
@@ -44,14 +46,14 @@ const pause = createPauseScreen({
   title: 'Paused',
   resumeLabel: 'Resume',
   onResume: resume,
-  secondary: { label: 'Leave', onPress: leave },
+  secondary: [LEAVE],
 });
 const result = createResultScreen({
   title: 'Time is up',
   scoreLabel: 'Score',
   restartLabel: 'Play again',
   onRestart: run,
-  secondary: { label: 'Leave', onPress: leave },
+  secondary: [LEAVE],
 });
 
 bootGame({
@@ -64,6 +66,11 @@ bootGame({
     if (phase === 'running') pauseRun();
     else if (phase === 'paused') resume();
     else leave();
+  },
+  // The app can come after the page has drawn a screen. Draw Leave on the one that is up.
+  onReady: () => {
+    pause.refresh();
+    result.refresh();
   },
 });
 Viewport.subscribe(() => fit());
