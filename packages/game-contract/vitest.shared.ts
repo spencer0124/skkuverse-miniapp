@@ -8,14 +8,16 @@ import type { ViteUserConfig } from 'vitest/config';
  * from. Each entry names its own file, so the entries share the SDK's chunks and
  * with them one transport.
  */
-const SDK_ENTRIES = ['', '/game', '/game/ui', '/game/ui/style.css'] as const;
+const sdk = (entry: string) => fileURLToPath(import.meta.resolve(`@skkuverse/miniapp${entry}`));
 
 export const shared = {
   resolve: {
-    alias: SDK_ENTRIES.map((entry) => ({
-      find: new RegExp(`^@skkuverse/miniapp${entry.replace(/[./]/g, '\\$&')}$`),
-      replacement: fileURLToPath(import.meta.resolve(`@skkuverse/miniapp${entry}`)),
-    })),
+    alias: [
+      { find: /^@skkuverse\/miniapp$/, replacement: sdk('') },
+      { find: /^@skkuverse\/miniapp\/game$/, replacement: sdk('/game') },
+      { find: /^@skkuverse\/miniapp\/game\/ui$/, replacement: sdk('/game/ui') },
+      { find: /^@skkuverse\/miniapp\/game\/ui\/style\.css$/, replacement: sdk('/game/ui/style.css') },
+    ],
   },
   test: {
     environment: 'node',
