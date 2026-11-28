@@ -5,10 +5,11 @@ let kept = 0;
 /** The best score this device has kept. */
 export function best(): number {
   try {
-    return Math.max(kept, Number(localStorage.getItem(BEST_KEY)) || 0);
+    kept = Math.max(kept, Number(localStorage.getItem(BEST_KEY)) || 0);
   } catch {
-    return kept;
+    // Storage is off, so `kept` is the best this page has seen.
   }
+  return kept;
 }
 
 /** Keeps `score` if it beats the best, and returns the best. */

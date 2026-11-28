@@ -44,14 +44,23 @@ interface Target {
 
 class UsageError extends RunnerError {}
 
-/** Whether the package's manifest says `presentation: "game"`. The runner judges shell pages only, and a game now lives under `apps/` too. */
+/** The manifest copies a package may hold. The built one comes first, because it is the page the runner judges. */
+const MANIFEST_FILES = [join('dist', 'skkuverse.json'), join('public', 'skkuverse.json')];
+
+/**
+ * Whether the package's manifest says `presentation: "game"`. The runner judges shell pages only, and a game now lives under `apps/` too.
+ * A folder with no readable manifest is judged as a shell page, as a folder of any build always was: `check` is what requires the manifest.
+ */
 function isGame(dir: string): boolean {
-  try {
-    const manifest: unknown = JSON.parse(readFileSync(join(dir, 'public', 'skkuverse.json'), 'utf8'));
-    return typeof manifest === 'object' && manifest !== null && (manifest as { presentation?: unknown }).presentation === 'game';
-  } catch {
-    return false;
+  for (const file of MANIFEST_FILES) {
+    try {
+      const manifest: unknown = JSON.parse(readFileSync(join(dir, file), 'utf8'));
+      return typeof manifest === 'object' && manifest !== null && (manifest as { presentation?: unknown }).presentation === 'game';
+    } catch {
+      continue;
+    }
   }
+  return false;
 }
 
 function repositoryTargets(root: string, ids: string[]): Target[] {

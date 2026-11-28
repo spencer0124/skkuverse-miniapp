@@ -163,6 +163,17 @@ describe('a game under apps/', () => {
     assert.match(folder.stderr, /is a game/);
   });
 
+  test('is told from the manifest of its build when it has no public/ folder', async () => {
+    const root = repository(fixture('good'), {}, 'good');
+    writeFileSync(join(root, 'apps', 'good', 'dist', 'skkuverse.json'), JSON.stringify({ presentation: 'game' }));
+    const named = await contract(['--root', root, 'good', '--json']);
+    assert.equal(named.status, 2);
+    assert.match(named.stderr, /good is a game/);
+    const folder = await contract(['--dir', join(root, 'apps', 'good'), '--json']);
+    assert.equal(folder.status, 2);
+    assert.match(folder.stderr, /is a game/);
+  });
+
   test('is judged when its manifest says shell', async () => {
     const run = parsed(await contract(['--root', withManifest('shell'), '--json']));
     assert.equal(run.status, 0, run.stderr);

@@ -109,6 +109,20 @@ describe('sdkDomainUses', () => {
     assert.deepEqual(uses("const seen = new Map();\nseen.set(1, 2);"), []);
   });
 
+  it('does not count a name a type, a class, an enum or an object literal gives to a member', () => {
+    const imports = "import { Share } from '@skkuverse/miniapp';\n";
+    const members = [
+      'interface Props { Share: boolean }',
+      'interface Props { Share(): void }',
+      'type Props = { Share: boolean };',
+      'enum Kind { Share }',
+      'class Page { get Share() { return 1; } set Share(value: number) {} }',
+      'const page = { get Share() { return 1; }, Share() {} };',
+    ];
+    for (const member of members) assert.deepEqual(uses(`${imports}${member}`), [], member);
+    assert.deepEqual(uses(`${imports}interface Props { Share: boolean }\nShare.open();`), ['Share']);
+  });
+
   it('follows a named re-export but not a blanket one', () => {
     assert.deepEqual(uses("export { Haptic as Buzz } from '@skkuverse/miniapp';"), ['Haptic']);
     assert.deepEqual(uses("export * from '@skkuverse/miniapp';"), []);
