@@ -428,6 +428,63 @@ describe('the fake host\'s handlers', () => {
       ]);
     });
 
+    it('frees the slot at once when a request is cancelled before its ad started: a show right after is not busy', async () => {
+      vi.useFakeTimers();
+      const showRewarded = vi.fn(() => GRANTED);
+      const host = createFakeHost({ ads: { showRewarded }, failureModes: { 'ads.showRewarded': { slowMs: 1_000 } } });
+      await settle(host);
+
+      show('r1');
+      await vi.advanceTimersByTimeAsync(200);
+      post({ cancel: { id: 'r1' } });
+      show('r2');
+      await vi.advanceTimersByTimeAsync(2_000);
+
+      expect(showRewarded).toHaveBeenCalledTimes(1);
+      expect(answers(host)).toEqual([{ id: 'r2', ok: true, result: GRANTED }]);
+    });
+
+    it('does not let a cancelled request\'s delayed start free the slot of the request that took it', async () => {
+      vi.useFakeTimers();
+      let finish!: (outcome: typeof GRANTED) => void;
+      const showRewarded = vi.fn(() => new Promise<typeof GRANTED>((resolve) => (finish = resolve)));
+      const host = createFakeHost({ ads: { showRewarded }, failureModes: { 'ads.showRewarded': { slowMs: 1_000 } } });
+      await settle(host);
+
+      show('r1');
+      await vi.advanceTimersByTimeAsync(100);
+      post({ cancel: { id: 'r1' } });
+      show('r2');
+      await vi.advanceTimersByTimeAsync(950);
+      show('r3');
+      await vi.advanceTimersByTimeAsync(150);
+
+      expect(answers(host)).toEqual([{ id: 'r3', ok: false, error: expect.objectContaining({ code: 'busy' }) }]);
+      finish(GRANTED);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(showRewarded).toHaveBeenCalledTimes(1);
+      expect(answers(host).at(-1)).toEqual({ id: 'r2', ok: true, result: GRANTED });
+    });
+
+    it('keeps the slot of an ad that started, whatever a cancel says: a show during it is busy', async () => {
+      let finish!: (outcome: typeof GRANTED) => void;
+      const showRewarded = vi.fn(() => new Promise<typeof GRANTED>((resolve) => (finish = resolve)));
+      const host = createFakeHost({ ads: { showRewarded } });
+      await settle(host);
+
+      show('r1');
+      await host.flush();
+      post({ cancel: { id: 'r1' } });
+      show('r2');
+      await host.flush();
+      finish(GRANTED);
+      await host.flush();
+
+      expect(showRewarded).toHaveBeenCalledTimes(1);
+      expect(answers(host)).toEqual([{ id: 'r2', ok: false, error: expect.objectContaining({ code: 'busy' }) }]);
+      expect(host.grants).toEqual([{ placement: 'revive', rewardId: 'test-1' }]);
+    });
+
     it('is not held by a request cancelled before its ad started', async () => {
       vi.useFakeTimers();
       const showRewarded = vi.fn(() => GRANTED);

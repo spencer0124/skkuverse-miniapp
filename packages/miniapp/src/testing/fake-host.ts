@@ -269,8 +269,8 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
   /** Request ids the page cancelled, including ones the host has not seen yet. */
   const cancelled = new Set<string>();
   const grants: { placement: string; rewardId: string }[] = [];
-  /** Whether an ad that the host took has not ended: a concurrent show is refused `busy`. */
-  let adShowing = false;
+  /** The request whose ad holds the host: a concurrent show is refused `busy` until it ends. `started` is set once its ad shows. */
+  let ad: { id: string; started: boolean } | undefined;
   let page: PageGrants = { capabilities: resolveCapabilities([], []) };
   /** Events the page may not hear yet: it has not sent `app.ready`. */
   const held: { event: string; data: unknown }[] = [];
@@ -387,22 +387,23 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
     const begin = () => {
       // The channel keeps order, so a cancel can only beat a request the host has not got to yet: one it took late.
       if (lateMs > 0 && cancelled.has(id)) return;
-      if (showsAd && adShowing) return refuse(id, 'busy', 'an ad is already showing');
+      if (showsAd && ad) return refuse(id, 'busy', 'an ad is already showing');
       if (typeof mode !== 'string' || !REFUSALS.includes(mode)) acknowledge(id);
       if (mode === 'timeout') return;
       if (typeof mode === 'string') return refuse(id, mode, `${method} was answered ${mode} by the fake host`);
-      adShowing ||= showsAd;
+      if (showsAd) ad = { id, started: false };
       after(slowMs, () => {
-        // An ad that has not started showing is dropped. One that has is kept and its grant recorded.
+        // An ad that has not started showing is dropped and frees its slot. One that has is kept and its grant recorded.
         if (showsAd && cancelled.has(id)) {
-          adShowing = false;
+          if (ad?.id === id) ad = undefined;
           return;
         }
+        if (ad?.id === id) ad.started = true;
         const placement = params.placement as string;
         const loaded = showsAd && options.ads?.available?.[placement] === true;
         if (loaded) deliver('ads.availability', { placement, available: false });
         void perform(method, params).then((outcome) => {
-          if (showsAd) adShowing = false;
+          if (ad?.id === id) ad = undefined;
           // The page stopped waiting for a cancelled request, so it hears nothing, whatever the ad granted.
           if (born === epoch && !cancelled.has(id)) respond({ id, ...outcome });
           if (loaded && born === epoch && !endedNoFill(outcome)) deliver('ads.availability', { placement, available: true });
@@ -419,6 +420,7 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
     if (message === null) return;
     if ('cancel' in message) {
       cancelled.add(message.cancel.id);
+      if (ad?.id === message.cancel.id && !ad.started) ad = undefined;
       return;
     }
     if (message.id !== undefined) return answer(message.id, message.method, message.params);
@@ -531,7 +533,7 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
       timers.clear();
       held.length = 0;
       installScheduled = false;
-      adShowing = false;
+      ad = undefined;
     },
     async flush() {
       for (let i = 0; i < 5; i++) await Promise.resolve();
