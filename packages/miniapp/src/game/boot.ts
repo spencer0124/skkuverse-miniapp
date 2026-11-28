@@ -1,14 +1,6 @@
-import {
-  isViewport,
-  MESSAGE_EVENT,
-  parseGameEvent,
-  type GameInit,
-  type GameOver,
-  type GamePhase,
-  type GameRect,
-  type HapticStyle,
-  type Viewport,
-} from '../protocol';
+import { MESSAGE_EVENT, parseGameEvent, type GameInit } from '../protocol/events';
+import type { GameOver, GamePhase, GameRect, HapticStyle } from '../protocol/params';
+import { isViewport, type Viewport } from '../protocol/viewport';
 import { host, notify } from '../transport';
 import { installPageGuard } from './guard';
 

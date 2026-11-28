@@ -4,7 +4,10 @@ import { defineConfig } from 'tsup';
 // page's bundle carries this SDK alone), `./react` of `@skkuverse/ui`: only
 // `./react/ui` imports it, so a page that uses the hooks without the design
 // system installs cleanly. `./manifest` is the one entry that imports `zod`, so
-// the schema never reaches a page's bundle.
+// the schema never reaches a page's bundle. A page's modules import the
+// `protocol/` file they need and never its index: esbuild puts every file an
+// entry reaches into the chunk the entries share, so the index would carry the
+// app's parser and host scripts into every page (test/entry-boundaries.test.ts).
 export default defineConfig({
   entry: {
     index: 'src/index.ts',

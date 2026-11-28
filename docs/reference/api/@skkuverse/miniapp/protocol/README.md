@@ -64,14 +64,6 @@ Why a call did not succeed.
 
 > **EventMessage** = `{ [E in HostEvent]: { data: HostEvents[E]; event: E } }`\[[`HostEvent`](#hostevent)\]
 
-The miniapp ↔ app contract, and nothing else: no DOM at import time, no
-React, no dependencies. The app imports it for the parser and the scripts it
-injects, skkuverse-server for the manifest parser, and the SDK for the types.
-
-The methods are in `methods.ts`, the messages around them in `messages.ts`,
-the shell manifest in `shell.ts`, capabilities in `capability.ts`, safe areas
-in `viewport.ts`, and the injected `window.skkuverse` in `host.ts`.
-
 ***
 
 ### GameEventMessage
@@ -82,9 +74,10 @@ The miniapp ↔ app contract, and nothing else: no DOM at import time, no
 React, no dependencies. The app imports it for the parser and the scripts it
 injects, skkuverse-server for the manifest parser, and the SDK for the types.
 
-The methods are in `methods.ts`, the messages around them in `messages.ts`,
-the shell manifest in `shell.ts`, capabilities in `capability.ts`, safe areas
-in `viewport.ts`, and the injected `window.skkuverse` in `host.ts`.
+The methods are in `methods.ts`, the messages around them in `messages.ts`
+and `events.ts`, the shell manifest in `shell.ts`, capabilities in
+`capability.ts`, safe areas in `viewport.ts`, and the injected
+`window.skkuverse` in `host.ts`.
 
 ***
 
@@ -96,9 +89,10 @@ The miniapp ↔ app contract, and nothing else: no DOM at import time, no
 React, no dependencies. The app imports it for the parser and the scripts it
 injects, skkuverse-server for the manifest parser, and the SDK for the types.
 
-The methods are in `methods.ts`, the messages around them in `messages.ts`,
-the shell manifest in `shell.ts`, capabilities in `capability.ts`, safe areas
-in `viewport.ts`, and the injected `window.skkuverse` in `host.ts`.
+The methods are in `methods.ts`, the messages around them in `messages.ts`
+and `events.ts`, the shell manifest in `shell.ts`, capabilities in
+`capability.ts`, safe areas in `viewport.ts`, and the injected
+`window.skkuverse` in `host.ts`.
 
 ***
 
@@ -135,23 +129,16 @@ The miniapp ↔ app contract, and nothing else: no DOM at import time, no
 React, no dependencies. The app imports it for the parser and the scripts it
 injects, skkuverse-server for the manifest parser, and the SDK for the types.
 
-The methods are in `methods.ts`, the messages around them in `messages.ts`,
-the shell manifest in `shell.ts`, capabilities in `capability.ts`, safe areas
-in `viewport.ts`, and the injected `window.skkuverse` in `host.ts`.
+The methods are in `methods.ts`, the messages around them in `messages.ts`
+and `events.ts`, the shell manifest in `shell.ts`, capabilities in
+`capability.ts`, safe areas in `viewport.ts`, and the injected
+`window.skkuverse` in `host.ts`.
 
 ***
 
 ### HostMessage
 
 > **HostMessage** = [`Response`](#response) \| [`EventMessage`](#eventmessage)
-
-The miniapp ↔ app contract, and nothing else: no DOM at import time, no
-React, no dependencies. The app imports it for the parser and the scripts it
-injects, skkuverse-server for the manifest parser, and the SDK for the types.
-
-The methods are in `methods.ts`, the messages around them in `messages.ts`,
-the shell manifest in `shell.ts`, capabilities in `capability.ts`, safe areas
-in `viewport.ts`, and the injected `window.skkuverse` in `host.ts`.
 
 ***
 
@@ -164,14 +151,6 @@ in `viewport.ts`, and the injected `window.skkuverse` in `host.ts`.
 ### Notification
 
 > **Notification** = `{ [M in NotifyMethod]: { id?: undefined; method: M; params: NotifyParams[M] } }`\[[`NotifyMethod`](#notifymethod)\]
-
-The miniapp ↔ app contract, and nothing else: no DOM at import time, no
-React, no dependencies. The app imports it for the parser and the scripts it
-injects, skkuverse-server for the manifest parser, and the SDK for the types.
-
-The methods are in `methods.ts`, the messages around them in `messages.ts`,
-the shell manifest in `shell.ts`, capabilities in `capability.ts`, safe areas
-in `viewport.ts`, and the injected `window.skkuverse` in `host.ts`.
 
 ***
 
@@ -192,14 +171,6 @@ The params each notification carries, keyed by method.
 ### PageMessage
 
 > **PageMessage** = [`Notification`](#notification) \| [`Request`](interfaces/Request.md) \| [`Cancel`](interfaces/Cancel.md)
-
-The miniapp ↔ app contract, and nothing else: no DOM at import time, no
-React, no dependencies. The app imports it for the parser and the scripts it
-injects, skkuverse-server for the manifest parser, and the SDK for the types.
-
-The methods are in `methods.ts`, the messages around them in `messages.ts`,
-the shell manifest in `shell.ts`, capabilities in `capability.ts`, safe areas
-in `viewport.ts`, and the injected `window.skkuverse` in `host.ts`.
 
 ***
 
@@ -228,14 +199,6 @@ The params each request carries, keyed by method.
 ### Response
 
 > **Response** = \{ `id`: `string`; `ok`: `true`; `result`: `unknown`; \} \| \{ `error`: [`ProtocolError`](interfaces/ProtocolError.md); `id`: `string`; `ok`: `false`; \}
-
-The miniapp ↔ app contract, and nothing else: no DOM at import time, no
-React, no dependencies. The app imports it for the parser and the scripts it
-injects, skkuverse-server for the manifest parser, and the SDK for the types.
-
-The methods are in `methods.ts`, the messages around them in `messages.ts`,
-the shell manifest in `shell.ts`, capabilities in `capability.ts`, safe areas
-in `viewport.ts`, and the injected `window.skkuverse` in `host.ts`.
 
 ***
 

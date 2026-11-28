@@ -27,6 +27,7 @@ import {
 } from './scripts/sources.mjs';
 
 const MESSAGES = 'packages/miniapp/src/protocol/messages.ts';
+const EVENTS = 'packages/miniapp/src/protocol/events.ts';
 const METHODS = 'packages/miniapp/src/protocol/methods.ts';
 const PARAMS = 'packages/miniapp/src/protocol/params.ts';
 const CONTRACT = 'packages/miniapp/src/testing/contract.ts';
@@ -288,9 +289,9 @@ export const transforms = {
   },
 
   'event-table': () => {
-    const members = new Map(interfaceMembers(MESSAGES, 'GameHostEvents').map((member) => [member.name, member]));
-    const events = stringArray(MESSAGES, 'GAME_EVENTS');
-    if (events.join() !== [...members.keys()].join()) throw new Error(`${MESSAGES}: GAME_EVENTS and GameHostEvents disagree`);
+    const members = new Map(interfaceMembers(EVENTS, 'GameHostEvents').map((member) => [member.name, member]));
+    const events = stringArray(EVENTS, 'GAME_EVENTS');
+    if (events.join() !== [...members.keys()].join()) throw new Error(`${EVENTS}: GAME_EVENTS and GameHostEvents disagree`);
     const handlers = eventHandlers(GAME_BOOT);
     return table(
       ['Event', 'Data', 'Handler', 'Notes'],

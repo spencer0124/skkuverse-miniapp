@@ -18,7 +18,8 @@ A miniapp is a web page the app opens in a `react-native-webview`. The two sides
 | Part | File | What it defines |
 | --- | --- | --- |
 | Methods | `methods.ts` | The registry, `METHODS`: every method a page may send, what unlocks it, and what it may carry |
-| Messages | `messages.ts` | Notifications, requests, cancellations, responses and events, and the parser the app runs on every message |
+| Messages | `messages.ts` | Notifications, requests, cancellations and responses, and the parser the app runs on every message |
+| Events | `events.ts` | What the host sends a page, and the parser for a game event |
 | Capabilities | `capability.ts` | The capability names a manifest declares, and the three states a host reports for each |
 | Shell | `shell.ts` | What a miniapp declares in `public/skkuverse.json`, and what `shell.set` may change |
 | Viewport | `viewport.ts` | Safe-area insets and the `--sv-*` CSS variables |

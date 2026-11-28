@@ -1,5 +1,6 @@
 import type { Capability, CapabilityState, Presentation } from './capability';
-import { MESSAGE_EVENT, PROTOCOL_VERSION, type HostMessage } from './messages';
+import { MESSAGE_EVENT } from './events';
+import { PROTOCOL_VERSION, type HostMessage } from './messages';
 import { viewportCssVars, type Viewport } from './viewport';
 
 /**

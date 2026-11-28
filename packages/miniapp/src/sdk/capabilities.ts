@@ -1,4 +1,4 @@
-import { CAPABILITIES, resolveCapabilities, type Capability, type CapabilityState } from '../protocol';
+import { CAPABILITIES, resolveCapabilities, type Capability, type CapabilityState } from '../protocol/capability';
 import { host } from '../transport';
 
 export interface HostInfo {

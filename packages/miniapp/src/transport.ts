@@ -1,20 +1,16 @@
+import { CAPABILITIES, type Capability, type CapabilityState } from './protocol/capability';
+import { MESSAGE_EVENT, type HostEvent, type HostEvents } from './protocol/events';
+import type { HostGlobal } from './protocol/host';
+import type { HostMessage, ProtocolError } from './protocol/messages';
 import {
-  CAPABILITIES,
   findMethod,
   grantState,
-  MESSAGE_EVENT,
-  type CapabilityState,
-  type HostEvent,
-  type HostEvents,
-  type HostGlobal,
-  type HostMessage,
   type Method,
   type NotifyMethod,
   type NotifyParams,
-  type ProtocolError,
   type RequestMethod,
   type RequestParams,
-} from './protocol';
+} from './protocol/methods';
 
 declare global {
   interface Window {

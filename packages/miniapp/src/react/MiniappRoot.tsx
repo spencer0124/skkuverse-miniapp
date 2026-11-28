@@ -1,6 +1,6 @@
 import { createContext, useContext, useLayoutEffect, useMemo, type CSSProperties, type ReactNode } from 'react';
 import { CssTypo, SdsColors } from '@skkuverse/tokens';
-import { viewportCssVars, type Viewport } from '../protocol';
+import { viewportCssVars, type Viewport } from '../protocol/viewport';
 import { isInApp } from '../transport';
 
 export interface MiniappRootProps {

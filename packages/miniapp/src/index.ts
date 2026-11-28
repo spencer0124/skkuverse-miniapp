@@ -18,4 +18,6 @@ export { canOpenMap, openMapPlace, canOpenMiniapp, openMiniapp } from './sdk/act
 export { canShare, share, type ShareOptions, type ShareResult } from './sdk/share';
 export { ready, track } from './sdk/lifecycle';
 export { getViewport, onViewportChange, setShell } from './sdk/shell';
-export type { Viewport, Insets, Chrome, ShellPatch, ShellConfig, Method } from './protocol';
+export type { Method } from './protocol/methods';
+export type { ShellConfig, ShellPatch } from './protocol/shell';
+export type { Chrome, Insets, Viewport } from './protocol/viewport';
