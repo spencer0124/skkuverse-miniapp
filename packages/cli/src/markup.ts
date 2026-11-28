@@ -21,3 +21,21 @@ export function shorten(url: string): string {
 export function withoutHtmlComments(source: string): string {
   return source.replace(/<!--[\s\S]*?-->/g, ' ');
 }
+
+/**
+ * Whether a URL names a page other than the one the browser is on. `about:blank`
+ * and `about:srcdoc` are the page's own origin, so a frame of one is not another
+ * origin's.
+ */
+export function leavesOrigin(url: string): boolean {
+  return originOf(url) !== 'self' && !/^about:(?:blank|srcdoc)$/i.test(url.trim());
+}
+
+/**
+ * Whether a module specifier loads code from outside the page's own files: a
+ * URL (`https:`, `//`) or code inlined in the specifier (`data:`, `blob:`). A
+ * bundler's own schemes, such as `virtual:` and `node:`, name no origin.
+ */
+export function isForeignModule(specifier: string): boolean {
+  return /^(?:https?:|data:|blob:|[\\/]{2})/i.test(specifier.trim());
+}

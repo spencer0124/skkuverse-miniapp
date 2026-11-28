@@ -6,7 +6,7 @@
  * and never runs the script, so a value computed at run time is invisible to it.
  */
 import ts from 'typescript';
-import { originOf } from './markup.ts';
+import { leavesOrigin } from './markup.ts';
 
 /** Where in a file something sits, from 1. */
 export interface Spot {
@@ -82,7 +82,7 @@ const isGlobalLookup = (args: readonly ts.Expression[]) => args.length === 1 && 
 /** Whether `node` is a string literal naming a URL off the page's origin. */
 const offOrigin = (node: ts.Node | undefined) => {
   const text = literalText(node);
-  return text !== undefined && originOf(text) !== 'self';
+  return text !== undefined && leavesOrigin(text);
 };
 
 /** Whether the first argument of a `jsx(...)` or `createElement(...)` call is `iframe` and its props name a `src` off the origin. */

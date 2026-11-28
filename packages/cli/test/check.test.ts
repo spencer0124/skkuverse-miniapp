@@ -390,6 +390,7 @@ describe('T1 to T3: what a page may not do', () => {
     const cases = [
       "import('https://cdn.example/x.js');",
       "import('//cdn.example/x.js');",
+      "import('data:text/javascript,export default 1');",
       "import x from 'https://esm.sh/x';",
       "export * from 'http://cdn.example/x.js';",
       "importScripts('https://cdn.example/x.js');",
@@ -398,7 +399,15 @@ describe('T1 to T3: what a page may not do', () => {
   });
 
   it('T2: passes the chunks the build writes, a package and a computed specifier', () => {
-    const cases = ["import('./chunk.js');", "import('/assets/chunk-AbCd1234.js');", "import x from 'react';", "import(`./pages/${name}.js`);", 'import(url);'];
+    const cases = [
+      "import('./chunk.js');",
+      "import('/assets/chunk-AbCd1234.js');",
+      "import x from 'react';",
+      "import(`./pages/${name}.js`);",
+      'import(url);',
+      "import register from 'virtual:pwa-register';",
+      "import { readFileSync } from 'node:fs';",
+    ];
     for (const source of cases) assert.deepEqual(found(source), [], source);
     assert.deepEqual(rules(target('a', { 'dist/assets/chunk-EfGh5678.js': 'import("./index-AbCd1234.js");' })), []);
     assert.deepEqual(rules(target('a', { 'dist/assets/chunk-EfGh5678.js': 'import("https://cdn.example/x.js");' })), ['T2']);
@@ -429,6 +438,7 @@ describe('T1 to T3: what a page may not do', () => {
       "window.open(url);",
       "const a = <iframe src=\"/embed.html\" />;",
       "const f = jsx('iframe', { src: url });",
+      "const f = jsx('iframe', { src: 'about:blank' });",
       "Link.open({ url: 'https://example.com' });",
       "const o = { location: 'https://example.com' };",
       "place.location = 'https://example.com';",
@@ -441,6 +451,7 @@ describe('T1 to T3: what a page may not do', () => {
     assert.deepEqual(rules(target('a', { 'dist/index.html': html })), ['T3']);
     assert.deepEqual(rules(target('a', { 'dist/index.html': SHELL_HTML.replace('<body>', '<body><iframe src="/embed.html"></iframe>') })), []);
     assert.deepEqual(rules(target('a', { 'dist/index.html': SHELL_HTML.replace('<body>', '<!-- <iframe src="https://example.com"> --><body>') })), []);
+    assert.deepEqual(rules(target('a', { 'dist/index.html': SHELL_HTML.replace('<body>', '<body><iframe src="about:blank"></iframe>') })), []);
   });
 
   it('says how many findings it left out of a file', () => {
