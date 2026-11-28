@@ -82,9 +82,10 @@ export interface RewardedOfferOptions {
   available(): boolean;
   /**
    * The player pressed the watch button, which only a press does: the screen never plays an ad itself. Hide the
-   * offer and ask for the ad here. The button stays off after a press until the next `show()` or `refresh()`, so a
-   * double tap asks for one ad. The screen ignores what the handler returns, so an async handler catches its own
-   * rejection, which is no grant, and shows the player what comes next.
+   * offer and ask for the ad here. The button stays off after a press until the next `show()`, and `refresh()` keeps
+   * it off, so a double tap asks for one ad and an availability change while the ad runs never lets a second tap
+   * through. The screen ignores what the handler returns, so an async handler catches its own rejection, which is no
+   * grant, and shows the player what comes next.
    */
   onWatch(): void;
   /** The player pressed the decline button. */
@@ -186,7 +187,7 @@ function build<Content>(
     onPress(): void;
     /** Whether the primary button is on, asked each time the screen is drawn. It is on when left out. */
     enabled?(): boolean;
-    /** Switch the button off after a press, until the screen is shown or refreshed again. */
+    /** Switch the button off after a press, until the screen is shown again: `refresh()` does not turn it back on. */
     once?: boolean;
   },
   render: (body: HTMLElement, content: Content | undefined) => void,
@@ -254,10 +255,9 @@ function build<Content>(
     if (active instanceof HTMLElement && active.isConnected && document.activeElement !== active) active.focus({ preventScroll: true });
   };
 
-  /** The state the screen reads: whether the primary button is on, and what the body says about it. */
+  /** The state the screen reads: whether the primary button is on, and what the body says about it. A spent button stays off. */
   const drawState = () => {
-    spent = false;
-    main.disabled = !(primary.enabled?.() ?? true);
+    main.disabled = spent || !(primary.enabled?.() ?? true);
     sync?.();
   };
 
@@ -287,6 +287,7 @@ function build<Content>(
       body.replaceChildren();
       if (options.subtitle) body.append(element('p', CLASS.subtitle, options.subtitle));
       render(body, content);
+      spent = false;
       drawState();
       drawActions();
       if (root.hidden) {
@@ -358,11 +359,13 @@ export function createRewardedOfferScreen(options: RewardedOfferOptions): GameSc
     { title: options.title, colors: options.colors, parent: options.parent, secondary: [{ label: options.declineLabel, onPress: options.onDecline }] },
     { label: options.watchLabel, onPress: options.onWatch, enabled: options.available, once: true },
     (body) => {
-      hint = element('p', CLASS.hint, options.unavailableLabel);
+      hint = element('p', CLASS.hint);
+      // WHY: screen readers announce a change of text inside a live region that is already on the page, and not an element that appears with its text.
+      hint.setAttribute('aria-live', 'polite');
       body.append(element('p', CLASS.reward, options.reward), hint);
     },
     () => {
-      if (hint) hint.hidden = options.available();
+      if (hint) hint.textContent = options.available() ? '' : options.unavailableLabel;
     },
   );
 }

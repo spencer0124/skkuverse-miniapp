@@ -87,6 +87,10 @@ export function gameUiCss(): string {
   margin-top: ${SdsSpacing.xs}px;
 }
 
+.${reward} + .${hint}:empty {
+  margin-top: 0;
+}
+
 .${subtitle} {
   ${text(SdsTypo.t6)}
 }

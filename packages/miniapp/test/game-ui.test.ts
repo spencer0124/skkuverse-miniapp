@@ -601,7 +601,6 @@ describe('the rewarded offer', () => {
 
     expect(watch!.disabled).toBe(true);
     expect(decline!.disabled).toBe(false);
-    expect(hint(screen).hidden).toBe(false);
     expect(hint(screen).textContent).toBe('No ad is ready right now.');
     watch!.click();
     expect(onWatch).not.toHaveBeenCalled();
@@ -614,7 +613,25 @@ describe('the rewarded offer', () => {
     screen.show();
 
     expect(buttons(screen)[0]!.disabled).toBe(false);
-    expect(hint(screen).hidden).toBe(true);
+    expect(hint(screen).textContent).toBe('');
+  });
+
+  it('announces the no-ad hint politely, from a live region that is on the page before it says anything', () => {
+    const { screen, ready } = offer();
+    screen.show();
+    const region = hint(screen);
+    expect(region.getAttribute('aria-live')).toBe('polite');
+    expect(region.textContent).toBe('');
+
+    ready.value = false;
+    screen.refresh();
+    expect(hint(screen)).toBe(region);
+    expect(region.textContent).toBe('No ad is ready right now.');
+
+    ready.value = true;
+    screen.refresh();
+    expect(hint(screen)).toBe(region);
+    expect(region.textContent).toBe('');
   });
 
   it('turns on when an ad becomes ready and off when it stops, on refresh()', () => {
@@ -626,14 +643,14 @@ describe('the rewarded offer', () => {
     ready.value = true;
     screen.refresh();
     expect(watch!.disabled).toBe(false);
-    expect(hint(screen).hidden).toBe(true);
+    expect(hint(screen).textContent).toBe('');
     watch!.click();
     expect(onWatch).toHaveBeenCalledTimes(1);
 
     ready.value = false;
     screen.refresh();
     expect(watch!.disabled).toBe(true);
-    expect(hint(screen).hidden).toBe(false);
+    expect(hint(screen).textContent).toBe('No ad is ready right now.');
   });
 
   it('asks available() again each time it is shown', () => {
@@ -681,7 +698,7 @@ describe('the rewarded offer', () => {
     }
   });
 
-  it('asks for one ad on a double press: the watch button is off after a press, until the screen is shown or refreshed', () => {
+  it('asks for one ad on a double press: the watch button is off after a press, until the screen is shown again', () => {
     const { screen, onWatch } = offer();
     screen.show();
     const [watch] = buttons(screen);
@@ -691,14 +708,30 @@ describe('the rewarded offer', () => {
     expect(onWatch).toHaveBeenCalledTimes(1);
     expect(watch!.disabled).toBe(true);
 
-    screen.refresh();
-    expect(watch!.disabled).toBe(false);
-    watch!.click();
-    expect(onWatch).toHaveBeenCalledTimes(2);
-
     screen.hide();
     screen.show();
     expect(watch!.disabled).toBe(false);
+    watch!.click();
+    expect(onWatch).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the watch button off across refresh(): the availability that changes while an ad runs never lets a second tap through', () => {
+    const { screen, onWatch, ready } = offer();
+    screen.show();
+    const [watch] = buttons(screen);
+    watch!.click();
+
+    // The app says the ad started showing, then that the next one has loaded, and the page refreshes at each.
+    ready.value = false;
+    screen.refresh();
+    ready.value = true;
+    screen.refresh();
+    screen.refresh();
+
+    expect(watch!.disabled).toBe(true);
+    watch!.click();
+    expect(onWatch).toHaveBeenCalledTimes(1);
+    expect(hint(screen).textContent).toBe('');
   });
 
   it('keeps the watch button off after a press when no ad is ready on the refresh that follows', () => {
@@ -786,6 +819,10 @@ describe('the stylesheet', () => {
   it('greys a disabled button and keeps it from reacting to a press', () => {
     expect(css).toMatch(new RegExp(`\\.${CLASS.button}:disabled \\{[^}]*opacity`));
     expect(css).toContain(`.${CLASS.button}:not(:disabled):active`);
+  });
+
+  it('takes the gap away from an empty offer hint, which stays on the page as a live region', () => {
+    expect(css).toMatch(new RegExp(`\\.${CLASS.reward} \\+ \\.${CLASS.hint}:empty \\{\\s*margin-top: 0;`));
   });
 
   it('loads nothing: the game headers allow only its own files, and no inline data', () => {
