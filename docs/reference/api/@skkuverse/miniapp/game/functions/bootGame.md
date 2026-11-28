@@ -9,20 +9,15 @@ audience: public
 
 # Function: bootGame()
 
-> **bootGame**(`handlers`, `options?`): [`GameClient`](../interfaces/GameClient.md)
+> **bootGame**(`handlers`, `options?`): () => `void`
 
 Boot a game page. Call it first in the page's entry.
 
-In order: installs the page guard, subscribes to the host's events, then
-looks for the host (`watchHost`) and, once it is there, shakes hands with
-`App.ready()` and sends `game.ready`. It looks every `pollMs` for `waitMs`,
-then calls `onNoHost`, then keeps looking every `slowPollMs` and on `load`
-and `pageshow` until the host appears: a host that is merely late still gets
-its game. A host that does not present the page as a game ends the search.
-A run may start only after `game.init`.
+It installs the page guard, subscribes to `app.visibility` (and to `app.back` when the page has an `onBack`), and
+sends `app.ready` once the entry module has run to its end, so a handler can name anything the module declares
+after this call. A host that does not appear within the wait leaves the page playing on its own, as in a browser.
 
-It installs no visibility or focus handler: pausing is the host's call. A
-page that wants to know how often it was hidden counts it for telemetry.
+Returns the function that stops listening. For tests and hot reloads.
 
 ## Parameters
 
@@ -36,4 +31,4 @@ page that wants to know how often it was hidden counts it for telemetry.
 
 ## Returns
 
-[`GameClient`](../interfaces/GameClient.md)
+() => `void`

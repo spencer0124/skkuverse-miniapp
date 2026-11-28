@@ -35,15 +35,12 @@ to a request is logged as the event `response`, with the response as its data.
 
 ### ContractRule
 
-> **ContractRule** = `"every-message-parses"` \| `"first-message-ready"` \| `"no-start-before-init"` \| `"start-before-over"` \| `"one-over-per-run"`
+> **ContractRule** = `"every-message-parses"`
 
-The protocol contract every game page keeps, by name:
+The protocol contract every game page keeps, by name. A game speaks no protocol of its own, so it is held to the
+one every page keeps:
 
-- `every-message-parses`: each message parses as an `app.*` or `game.*` notification or `haptic.impact`.
-- `first-message-ready`: the first message that is not an `app.*` one is `game.ready`.
-- `no-start-before-init`: no `game.start` before the host sent `game.init`.
-- `start-before-over`: every `game.over` belongs to a run that `game.start` began.
-- `one-over-per-run`: at most one `game.over` per run.
+- `every-message-parses`: each message the page posts parses as one the app accepts, a notification or request of a method in the registry whose params its guard keeps, or a cancellation.
 
 ***
 
@@ -105,7 +102,7 @@ What a page sees for each failure mode, one line each.
 > `const` **HOST\_PRESETS**: `object`
 
 The fixed presets. A preset presents the page as a game unless it says
-otherwise, and the host serves the game methods to a game alone. Pass
+otherwise, which changes only the bar the host draws. Pass
 `presentation: 'shell'` beside a preset to test a page the app's shell hosts.
 
 #### Type Declaration
@@ -144,7 +141,7 @@ otherwise, and the host serves the game methods to a game alone. Pass
 
 ###### late-host.note
 
-> `readonly` **note**: `` "The host appears 15000 ms after `install()`, later than a game page waits before it calls `onNoHost`." ``
+> `readonly` **note**: `` "The host appears 15000 ms after `install()`, later than `App.ready()` waits before it rejects with `unsupported`." ``
 
 ###### late-host.presentation
 
@@ -187,30 +184,6 @@ otherwise, and the host serves the game methods to a game alone. Pass
 > `readonly` **presentation**: `"shell"` = `'shell'`
 
 ###### nothing-granted.viewport
-
-> `readonly` **viewport**: [`Viewport`](../protocol/interfaces/Viewport.md) = `IPHONE_VIEWPORT`
-
-##### slow-init
-
-> `readonly` **slow-init**: `object`
-
-###### slow-init.capabilities
-
-> `readonly` **capabilities**: readonly \[`"haptic"`, `"link"`, `"map"`, `"miniapp"`, `"share"`, `"analytics"`, `"shell"`, `"backend"`, `"ads.rewarded"`\] = `CAPABILITIES`
-
-###### slow-init.initDelayMs
-
-> `readonly` **initDelayMs**: `2000` = `SLOW_INIT_MS`
-
-###### slow-init.note
-
-> `readonly` **note**: `` "The host answers `game.ready` with `game.init` 2000 ms late." ``
-
-###### slow-init.presentation
-
-> `readonly` **presentation**: `"game"` = `'game'`
-
-###### slow-init.viewport
 
 > `readonly` **viewport**: [`Viewport`](../protocol/interfaces/Viewport.md) = `IPHONE_VIEWPORT`
 

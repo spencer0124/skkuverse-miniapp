@@ -20,7 +20,7 @@ skkuverse-miniapp is the SDK, the design system and the tools for skkuverse mini
 | [`@skkuverse/ui`](packages/ui) | SKKU Design System (SDS) for the web: providers and components ported from the skkuverse app. | [![npm](https://img.shields.io/npm/v/@skkuverse/ui)](https://www.npmjs.com/package/@skkuverse/ui) |
 | [`@skkuverse/tokens`](packages/tokens) | SKKU Design System tokens for the web: colors, typography, spacing and radius, plus CSS adapters. | [![npm](https://img.shields.io/npm/v/@skkuverse/tokens)](https://www.npmjs.com/package/@skkuverse/tokens) |
 | [`@skkuverse/miniapp-cli`](packages/cli) | check, new and ship for a repository of skkuverse miniapps and games. | [![npm](https://img.shields.io/npm/v/@skkuverse/miniapp-cli)](https://www.npmjs.com/package/@skkuverse/miniapp-cli) |
-| [`@skkuverse/game-contract`](packages/game-contract) | Plays a built skkuverse game page against the SDK fake host and holds it to the game protocol contract. | [![npm](https://img.shields.io/npm/v/@skkuverse/game-contract)](https://www.npmjs.com/package/@skkuverse/game-contract) |
+| [`@skkuverse/game-contract`](packages/game-contract) | Plays a built skkuverse game page against the SDK fake host and holds it to the protocol contract. | [![npm](https://img.shields.io/npm/v/@skkuverse/game-contract)](https://www.npmjs.com/package/@skkuverse/game-contract) |
 | [`@skkuverse/miniapp-contract`](packages/miniapp-contract) | Opens a built skkuverse miniapp in Chromium under the production headers and judges the spec's runtime rules N1 to N4. | [![npm](https://img.shields.io/npm/v/@skkuverse/miniapp-contract)](https://www.npmjs.com/package/@skkuverse/miniapp-contract) |
 
 <!-- docs-gen:end package-table -->
@@ -104,9 +104,9 @@ Each command below exits with a non-zero code and names what broke. Run the one 
 | After you change | Run | It fails when |
 | --- | --- | --- |
 | A miniapp or a game package | `miniapp-cli check --json` | The package breaks a rule that the [miniapp spec](docs/reference/miniapp-spec.md) marks `checked`. Each finding names its rule ID |
-| What a page sends to the app | A test that installs `createFakeHost()` from `@skkuverse/miniapp/testing` | The test's assertions on `host.log` fail. `checkGameContract(host.log)` names each game protocol rule the page broke |
+| What a page sends to the app | A test that installs `createFakeHost()` from `@skkuverse/miniapp/testing` | The test's assertions on `host.log` fail. `checkGameContract(host.log)` names each protocol rule the page broke |
 | A built miniapp's runtime behavior: leaving the app, debug switches, `<MiniappRoot>`, backend calls | `pnpm exec miniapp-contract` after the build, once `pnpm exec miniapp-contract install` has fetched Chromium | The page breaks rule N1, N2, N3 or N4 of the spec. [The package README](packages/miniapp-contract/README.md) says what it cannot see |
-| A built game | `game-contract` | A run breaks the game protocol, with the host there from the start or arriving late |
+| A built game | `game-contract` | A page never says `app.ready`, or posts a message the app cannot parse |
 | This repository | `pnpm check:ci` | A step that CI runs fails: <!-- docs-gen:begin ci-steps -->`install`, `build`, `typecheck`, `test`, `lint`, `lint-md`, `knip` and `owner-gate`<!-- docs-gen:end ci-steps --> |
 
 ## AI Integration

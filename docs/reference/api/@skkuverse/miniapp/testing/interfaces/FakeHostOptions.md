@@ -10,10 +10,8 @@ audience: public
 # Interface: FakeHostOptions
 
 Without a `preset`, the host presents the page as a game that declares no
-capability, on `ZERO_VIEWPORT`, and answers `game.ready` with `game.init` on a
-microtask, as the app's delivery is asynchronous. `init` defaults to a best of
-0 and sound on, and `false` leaves `init()` to the test. A field passed here
-wins over the same field of the preset.
+capability, on `ZERO_VIEWPORT`. The presentation picks the host's bar and grants
+nothing. A field passed here wins over the same field of the preset.
 
 A capability is `granted` when the page declares it and the host supports it,
 `unsupported` when it declares it and `unsupported` names it, and
@@ -65,35 +63,11 @@ host appears later. `Infinity` is a host that never appears.
 
 ***
 
-### init?
-
-> `optional` **init?**: `false` \| `Partial`\<[`GameInit`](../../protocol/interfaces/GameInit.md)\>
-
-What the host answers `game.ready` with, or `false` to leave `init()` to the test.
-
-#### Inherited from
-
-[`HostPreset`](HostPreset.md).[`init`](HostPreset.md#init)
-
-***
-
-### initDelayMs?
-
-> `optional` **initDelayMs?**: `number`
-
-Milliseconds the host waits before it answers `game.ready` with `game.init`. `Infinity` is never.
-
-#### Inherited from
-
-[`HostPreset`](HostPreset.md).[`initDelayMs`](HostPreset.md#initdelayms)
-
-***
-
 ### presentation?
 
 > `optional` **presentation?**: [`Presentation`](../../protocol/README.md#presentation)
 
-How the host presents the page. A `game` host also serves the game methods.
+Which bar the host draws over the page. It grants nothing.
 
 #### Inherited from
 
@@ -103,9 +77,9 @@ How the host presents the page. A `game` host also serves the game methods.
 
 ### preset?
 
-> `optional` **preset?**: `"granted"` \| `"nothing-granted"` \| `"no-host"` \| `"late-host"` \| `"slow-init"`
+> `optional` **preset?**: `"granted"` \| `"nothing-granted"` \| `"no-host"` \| `"late-host"`
 
-A named host state: `granted`, `nothing-granted`, `no-host`, `late-host` or `slow-init`.
+A named host state: `granted`, `nothing-granted`, `no-host` or `late-host`.
 
 ***
 

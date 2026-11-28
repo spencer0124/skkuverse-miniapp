@@ -42,30 +42,6 @@ host appears later. `Infinity` is a host that never appears.
 
 ***
 
-### init?
-
-> `optional` **init?**: `false` \| `Partial`\<[`GameInit`](../../protocol/interfaces/GameInit.md)\>
-
-What the host answers `game.ready` with, or `false` to leave `init()` to the test.
-
-#### Inherited from
-
-[`HostPreset`](HostPreset.md).[`init`](HostPreset.md#init)
-
-***
-
-### initDelayMs?
-
-> `optional` **initDelayMs?**: `number`
-
-Milliseconds the host waits before it answers `game.ready` with `game.init`. `Infinity` is never.
-
-#### Inherited from
-
-[`HostPreset`](HostPreset.md).[`initDelayMs`](HostPreset.md#initdelayms)
-
-***
-
 ### note
 
 > **note**: `string`
@@ -76,7 +52,7 @@ Milliseconds the host waits before it answers `game.ready` with `game.init`. `In
 
 > `optional` **presentation?**: [`Presentation`](../../protocol/README.md#presentation)
 
-How the host presents the page. A `game` host also serves the game methods.
+Which bar the host draws over the page. It grants nothing.
 
 #### Inherited from
 

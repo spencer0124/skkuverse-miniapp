@@ -16,9 +16,3 @@ What a host knows about the page it hosts.
 ### capabilities
 
 > `readonly` **capabilities**: [`CapabilityMap`](../README.md#capabilitymap)
-
-***
-
-### presentation
-
-> `readonly` **presentation**: [`Presentation`](../README.md#presentation)

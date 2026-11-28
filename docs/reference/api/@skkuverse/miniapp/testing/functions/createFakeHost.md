@@ -11,7 +11,7 @@ audience: public
 
 > **createFakeHost**(`options?`): [`FakeHost`](../interfaces/FakeHost.md)
 
-A stand-in for the app's game host, for SDK and contract tests. It uses
+A stand-in for the app's host, for SDK and contract tests. It uses
 the scope's `window` (a browser, jsdom, or a test's own stub) and its
 `document`, or a recording one where the scope has none.
 

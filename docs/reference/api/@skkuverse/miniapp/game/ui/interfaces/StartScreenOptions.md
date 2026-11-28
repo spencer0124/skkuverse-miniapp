@@ -1,0 +1,81 @@
+---
+title: "@skkuverse/miniapp/game/ui StartScreenOptions (interface)"
+type: reference
+status: accepted
+owner: zoyoong124@gmail.com
+last-updated: 2026-11-15
+audience: public
+---
+
+# Interface: StartScreenOptions
+
+The start, pause and result screens a game page draws itself, since the app draws only its bar. They are plain DOM:
+each function returns a screen with `show()`, `hide()` and `destroy()`, takes the text and colors the game wants,
+and calls back when a button is pressed. A page that does not import this entry pays nothing for it.
+
+The screens are styled by `@skkuverse/miniapp/game/ui/style.css`, which a game imports once. It is a file, because
+the game headers allow no inline `<style>`. Their text is plain text, never markup.
+
+It imports no package. Ad offers are not here.
+
+## Extends
+
+- `ScreenOptions`
+
+## Properties
+
+### colors?
+
+> `optional` **colors?**: [`GameScreenColors`](GameScreenColors.md)
+
+#### Inherited from
+
+`ScreenOptions.colors`
+
+***
+
+### parent?
+
+> `optional` **parent?**: `HTMLElement`
+
+Where the screen is added. Defaults to `document.body`.
+
+#### Inherited from
+
+`ScreenOptions.parent`
+
+***
+
+### startLabel
+
+> **startLabel**: `string`
+
+***
+
+### subtitle?
+
+> `optional` **subtitle?**: `string`
+
+#### Inherited from
+
+`ScreenOptions.subtitle`
+
+***
+
+### title
+
+> **title**: `string`
+
+#### Inherited from
+
+`ScreenOptions.title`
+
+## Methods
+
+### onStart()
+
+> **onStart**(): `void`
+
+#### Returns
+
+`void`
