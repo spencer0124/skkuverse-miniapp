@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
+import { resolveCapabilities } from '../src/protocol';
 import { MiniappRoot, useIsInApp } from '../src/react';
 
 // Server rendering needs no DOM. The layout effect that sets CSS variables
@@ -56,7 +57,7 @@ describe('MiniappRoot', () => {
   it('renders the miniapp inside the app', () => {
     const win = Object.assign(new EventTarget(), {
       ReactNativeWebView: { postMessage: () => {} },
-      skkuverse: { protocol: 1, capabilities: [], getViewport: () => null, receive: () => {} },
+      skkuverse: { protocol: 3, presentation: 'shell', capabilities: resolveCapabilities([], []), getViewport: () => null, receive: () => {} },
     });
     vi.stubGlobal('window', win);
     vi.stubGlobal('location', { hostname: 'mukja.mini.skkuverse.com' });

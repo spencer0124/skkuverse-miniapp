@@ -1,3 +1,4 @@
+import type { Capability, CapabilityState, Presentation } from './capability';
 import { MESSAGE_EVENT, PROTOCOL_VERSION, type HostMessage } from './messages';
 import { viewportCssVars, type Viewport } from './viewport';
 
@@ -7,8 +8,10 @@ import { viewportCssVars, type Viewport } from './viewport';
  */
 export interface HostGlobal {
   protocol: number;
-  /** Method names this app grants this page. */
-  capabilities: readonly string[];
+  /** How this host presents the page. */
+  presentation: Presentation;
+  /** What this host says about each capability for this page. */
+  capabilities: Readonly<Record<Capability, CapabilityState>>;
   /** The current viewport; a fresh copy each call. */
   getViewport(): Viewport;
   /**
@@ -33,8 +36,9 @@ function embed(value: unknown): string {
 }
 
 export interface HostBootstrapOptions {
-  /** Method names this app grants the page. */
-  capabilities: readonly string[];
+  presentation: Presentation;
+  /** `resolveCapabilities` builds it from the registry's manifest and what the host supports. */
+  capabilities: Readonly<Record<Capability, CapabilityState>>;
   viewport: Viewport;
   /**
    * The origin the page must be on, such as `https://wave-run.game.skkuverse.com`.
@@ -96,6 +100,7 @@ export function hostBootstrapScript(options: HostBootstrapOptions): string {
   }
   var host = Object.freeze({
     protocol: ${PROTOCOL_VERSION},
+    presentation: ${embed(options.presentation)},
     capabilities: caps,
     getViewport: function () { return JSON.parse(JSON.stringify(vp)); },
     receive: function (json) {

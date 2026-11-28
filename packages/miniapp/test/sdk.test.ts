@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   canOpenMap,
   getCapabilities,
+  hasCapability,
   getViewport,
   handleLinkClick,
   haptic,
@@ -13,7 +14,16 @@ import {
   setShell,
   share,
 } from '../src';
-import { MESSAGE_EVENT, ZERO_VIEWPORT, type HostMessage, type Viewport } from '../src/protocol';
+import {
+  CAPABILITIES,
+  MESSAGE_EVENT,
+  resolveCapabilities,
+  ZERO_VIEWPORT,
+  type Capability,
+  type HostMessage,
+  type Presentation,
+  type Viewport,
+} from '../src/protocol';
 
 // One window for the whole file: the transport attaches its listener once.
 // Each case sets up the slice the app or a browser would present.
@@ -27,11 +37,14 @@ const VIEWPORT: Viewport = {
   chrome: 'glass',
 };
 
-function inApp(capabilities: string[]) {
+/** The app's host object: `declared` is what the manifest names, `unsupported` what this host cannot serve. */
+function inApp(declared: Capability[], { unsupported = [], presentation = 'shell' }: { unsupported?: Capability[]; presentation?: Presentation } = {}) {
+  const supported = CAPABILITIES.filter((capability) => !unsupported.includes(capability));
   win.ReactNativeWebView = { postMessage: (s: string) => sent.push(JSON.parse(s)) };
   win.skkuverse = {
-    protocol: 1,
-    capabilities,
+    protocol: 3,
+    presentation,
+    capabilities: resolveCapabilities(declared, supported),
     getViewport: () => VIEWPORT,
     receive: (json: string) => win.dispatchEvent(new CustomEvent(MESSAGE_EVENT, { detail: JSON.parse(json) })),
   };
@@ -58,13 +71,20 @@ afterEach(() => {
 
 describe('capabilities', () => {
   it('grants nothing in a browser', () => {
-    expect(getCapabilities()).toEqual({ inApp: false, protocol: 0, capabilities: new Set() });
+    const { inApp: inside, protocol, capabilities } = getCapabilities();
+    expect(inside).toBe(false);
+    expect(protocol).toBe(0);
+    expect(new Set(Object.values(capabilities))).toEqual(new Set(['unsupported']));
+    expect(hasCapability('haptic')).toBe(false);
     expect(getViewport()).toEqual(ZERO_VIEWPORT);
   });
 
-  it('reads what the app grants', () => {
-    inApp(['haptic.impact', 'map.openPlace']);
-    expect(getCapabilities().protocol).toBe(1);
+  it('reads what the app says about each capability', () => {
+    inApp(['haptic', 'map', 'share'], { unsupported: ['share'] });
+    expect(getCapabilities().protocol).toBe(3);
+    expect(getCapabilities().capabilities).toMatchObject({ haptic: 'granted', map: 'granted', share: 'unsupported', link: 'not_declared' });
+    expect(hasCapability('map')).toBe(true);
+    expect(hasCapability('share')).toBe(false);
     expect(canOpenMap()).toBe(true);
     expect(getViewport()).toEqual(VIEWPORT);
   });
@@ -73,11 +93,19 @@ describe('capabilities', () => {
     win.ReactNativeWebView = { postMessage: () => {} };
     expect(getCapabilities().inApp).toBe(false);
   });
+
+  it('takes a host object of another protocol version for no host', () => {
+    win.ReactNativeWebView = { postMessage: () => {} };
+    win.skkuverse = { protocol: 1, capabilities: ['haptic.impact'], getViewport: () => VIEWPORT, receive: () => {} };
+    expect(getCapabilities().inApp).toBe(false);
+    win.skkuverse = { protocol: 3, presentation: 'shell', capabilities: { haptic: 'granted' }, getViewport: () => VIEWPORT, receive: () => {} };
+    expect(getCapabilities().inApp).toBe(false);
+  });
 });
 
 describe('notifications', () => {
   it('sends only granted methods', () => {
-    inApp(['haptic.impact', 'link.open', 'shell.set']);
+    inApp(['haptic', 'link', 'shell']);
     haptic('heavy');
     openMapPlace('event:42');
     openUrl('https://open.spotify.com/track/x', { appUrl: 'spotify:track:x' });
@@ -103,7 +131,7 @@ describe('notifications', () => {
   });
 
   it('takes over a link inside the app', () => {
-    inApp(['link.open']);
+    inApp(['link']);
     const preventDefault = vi.fn();
     handleLinkClick({ preventDefault }, 'https://example.com');
     expect(preventDefault).toHaveBeenCalledOnce();
@@ -112,29 +140,54 @@ describe('notifications', () => {
 });
 
 describe('requests', () => {
-  it('rejects unsupported outside the app or without a grant', async () => {
-    await expect(request('ads.showRewarded')).rejects.toMatchObject({ code: 'unsupported' });
-    inApp([]);
-    await expect(request('ads.showRewarded')).rejects.toBeInstanceOf(MiniappError);
+  const call = (options?: Parameters<typeof request>[2]) => request('backend.call', { fn: 'echo', data: { n: 1 } }, options);
+
+  it('rejects before sending, with the state the host reports', async () => {
+    await expect(call()).rejects.toMatchObject({ name: 'MiniappError', code: 'unsupported' });
+    inApp(['haptic']);
+    await expect(call()).rejects.toMatchObject({ code: 'not_declared' });
+    inApp(['backend'], { unsupported: ['backend'] });
+    await expect(call()).rejects.toMatchObject({ code: 'unsupported' });
+    inApp([], { unsupported: ['backend'] });
+    await expect(call()).rejects.toMatchObject({ code: 'not_declared' });
+    expect(sent).toEqual([]);
   });
 
-  it('pairs a response with its request by id', async () => {
-    inApp(['demo.echo']);
-    const a = request<string>('demo.echo', { n: 1 });
-    const b = request<string>('demo.echo', { n: 2 });
+  it('sends a granted request with the id the answer will carry', async () => {
+    inApp(['backend']);
+    void call({ timeoutMs: 1 }).catch(() => {});
+    expect(sent).toEqual([{ id: expect.stringMatching(/^r\d+-/), method: 'backend.call', params: { fn: 'echo', data: { n: 1 } } }]);
+  });
+
+  it('pairs a response with its request by id, and carries the error data', async () => {
+    inApp(['backend']);
+    const a = call();
+    const b = call();
     const [first, second] = sent as { id: string }[];
     deliver({ id: second!.id, ok: true, result: 'two' });
-    deliver({ id: first!.id, ok: false, error: { code: 'denied', message: 'no' } });
+    deliver({ id: first!.id, ok: false, error: { code: 'backend', message: 'no', data: { code: 'permission-denied' } } });
     await expect(b).resolves.toBe('two');
-    await expect(a).rejects.toMatchObject({ code: 'denied' });
+    await expect(a).rejects.toMatchObject({ code: 'backend', data: { code: 'permission-denied' } });
   });
 
-  it('times out', async () => {
+  it('times out after the timeout it was given', async () => {
     vi.useFakeTimers();
-    inApp(['demo.echo']);
-    const p = request('demo.echo', {}, { timeoutMs: 50 });
+    inApp(['backend']);
+    const p = call({ timeoutMs: 50 });
     vi.advanceTimersByTime(60);
     await expect(p).rejects.toMatchObject({ code: 'timeout' });
+  });
+
+  it("times out after the method's own timeout when it is given none", async () => {
+    vi.useFakeTimers();
+    inApp(['backend']);
+    const settled = vi.fn();
+    void call().catch(settled);
+    vi.advanceTimersByTime(74_999);
+    expect(settled).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    await Promise.resolve();
+    expect(settled).toHaveBeenCalledWith(expect.objectContaining({ code: 'timeout' }));
   });
 });
 
@@ -160,7 +213,7 @@ describe('share', () => {
   });
 
   it('asks the app for its sheet when granted', async () => {
-    inApp(['share.open']);
+    inApp(['share']);
     await expect(share(link)).resolves.toBe('shared');
     expect(sent).toEqual([{ method: 'share.open', params: link }]);
   });
@@ -191,7 +244,7 @@ describe('share', () => {
   });
 
   it('fails what the app would drop, and drops an empty message', async () => {
-    inApp(['share.open']);
+    inApp(['share']);
     await expect(share({ url: 'skkuverse:///m/x' })).resolves.toBe('failed');
     await expect(share({ url: link.url, text: 'x'.repeat(513) })).resolves.toBe('failed');
     await expect(share({ url: link.url, text: '' })).resolves.toBe('shared');

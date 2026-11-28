@@ -1,12 +1,11 @@
 import { z } from 'zod';
-import { backendSchema } from './backend';
+import { ID_PATTERN, type Presentation } from '../protocol';
+import { backendSchema, type Backend } from './backend';
+import { CALLABLE_NAME_MAX_LENGTH, longCallables } from './callable';
 import { capabilitySchema } from './capability';
 import { gameSchema } from './game';
 import { shellSchema } from './shell';
 import { uniqueItems } from './text';
-
-/** The shape of a miniapp id. The server registry enforces the same pattern. */
-export const ID_PATTERN = /^[a-z0-9-]+$/;
 
 const common = {
   $schema: z.string().optional().describe('The URL of this schema, for the editor.'),
@@ -50,6 +49,31 @@ function checkCoupling(
 }
 
 /**
+ * The callable names the host derives from `id` and `backend.functions` must fit a
+ * Cloud Functions name. JSON Schema cannot say it: the limit sums the lengths of
+ * two fields, and a schema compares a length only with a constant.
+ */
+function checkCallableNames(
+  manifest: { id: string; backend: Backend },
+  ctx: { addIssue(issue: { code: 'custom'; path: (string | number)[]; message: string }): void },
+): void {
+  if (manifest.backend.kind !== 'firebase') return;
+  for (const { index, name } of longCallables(manifest.id, manifest.backend.functions)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['backend', 'functions', index],
+      message: `the host calls it "${name}", ${name.length} characters, and a Cloud Functions name has at most ${CALLABLE_NAME_MAX_LENGTH}. Shorten the id or the function name`,
+    });
+  }
+}
+
+const hasCallables = z.looseObject({
+  id: z.string(),
+  backend: z.looseObject({ kind: z.literal('firebase'), functions: z.array(z.string()) }),
+});
+const whenCallables = ({ value }: { value: unknown }) => hasCallables.safeParse(value).success;
+
+/**
  * The rule reads two fields, so it runs whenever `capabilities` is a list and
  * `backend.kind` is a kind it knows, even when another part of the manifest
  * is not valid, and one parse reports every problem.
@@ -74,6 +98,7 @@ const commonFields = z.looseObject(common);
 export const manifestSchema = z
   .discriminatedUnion('presentation', [shellManifest, gameManifest])
   .superRefine(checkCoupling, { when: whenCoupled })
+  .superRefine(checkCallableNames, { when: whenCallables })
   .meta({
     title: 'skkuverse miniapp manifest',
     description: 'What a skkuverse miniapp declares: how it is presented, what the host may grant it, and where its backend lives.',
@@ -88,7 +113,6 @@ export const manifestSchema = z
   });
 
 export type Manifest = z.infer<typeof manifestSchema>;
-export type Presentation = Manifest['presentation'];
 export type ShellManifest = Extract<Manifest, { presentation: 'shell' }>;
 export type GameManifest = Extract<Manifest, { presentation: 'game' }>;
 

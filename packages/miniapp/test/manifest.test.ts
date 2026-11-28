@@ -6,10 +6,11 @@ import {
   ManifestError,
   parseManifest,
   type Capability,
+  type Manifest,
   type ManifestIssue,
   type ShellManifest,
 } from '../src/manifest';
-import type { ShellConfig } from '../src/protocol';
+import { callableName, type Presentation, type ShellConfig } from '../src/protocol';
 
 type Json = Record<string, any>;
 
@@ -77,6 +78,10 @@ describe('presentation', () => {
     const manifest = edit(gameApp(), (m) => (m.shell = shellApp().shell));
     expect(paths(manifest)).toEqual(['shell']);
     expect(messageAt(manifest, 'shell')).toBe('is not allowed when presentation is "game"');
+  });
+
+  it("is the protocol's Presentation", () => {
+    expectTypeOf<Manifest['presentation']>().toEqualTypeOf<Presentation>();
   });
 
   it('an unknown or missing presentation names the two it knows', () => {
@@ -161,6 +166,58 @@ describe('backend', () => {
     it('refuse a name twice, naming the second', () => {
       const issues = rejected(functions(['a', 'b', 'a']));
       expect(issues).toEqual([{ path: 'backend.functions[2]', message: 'duplicate "a"' }]);
+    });
+  });
+
+  describe('callable names', () => {
+    // The host calls `callableName(id, fn)`, and a Cloud Functions name has at most 63 characters.
+    const callables = (id: string, names: string[]) =>
+      edit(withBackend({ kind: 'firebase', functions: names }, ['backend']), (m) => {
+        m.id = id;
+      });
+    const longest = `x${'y'.repeat(39)}`;
+
+    it('fit for wave-run, whatever the function name', () => {
+      expect(callableName('wave-run', 'submit')).toBe('mini_wave_run_submit');
+      expect(() => parseManifest(callables('wave-run', ['submit', 'startRun', longest]))).not.toThrow();
+      expect(callableName('wave-run', longest).length).toBe(54);
+    });
+
+    it('take exactly 63 characters, and refuse 64, naming the function', () => {
+      const id = 'a'.repeat(17);
+      expect(callableName(id, longest)).toHaveLength(63);
+      expect(() => parseManifest(callables(id, [longest]))).not.toThrow();
+
+      const tooLong = 'a'.repeat(18);
+      expect(callableName(tooLong, longest)).toHaveLength(64);
+      expect(paths(callables(tooLong, [longest]))).toEqual(['backend.functions[0]']);
+    });
+
+    it('count a hyphen in the id as the one character it becomes', () => {
+      const id = `${'a-'.repeat(8)}a`;
+      expect(id).toHaveLength(17);
+      expect(callableName(id, longest)).toHaveLength(63);
+      expect(() => parseManifest(callables(id, [longest]))).not.toThrow();
+    });
+
+    it('name each function that is too long, and only those', () => {
+      const id = 'a'.repeat(30);
+      expect(paths(callables(id, ['short', 'x'.repeat(28), 'x'.repeat(27), 'y'.repeat(30)]))).toEqual(['backend.functions[1]', 'backend.functions[3]']);
+      expect(messageAt(callables(id, ['x'.repeat(28)]), 'backend.functions[0]')).toBe(
+        `the host calls it "mini_${id}_${'x'.repeat(28)}", 64 characters, and a Cloud Functions name has at most 63. Shorten the id or the function name`,
+      );
+    });
+
+    it('are not counted for a backend that calls no callable', () => {
+      const longId = edit(shellApp(), (m) => (m.id = 'a'.repeat(100)));
+      expect(() => parseManifest(longId)).not.toThrow();
+    });
+
+    it('are left to parseManifest: JSON Schema compares a length only with a constant, so it cannot sum two fields', () => {
+      const schema = JSON.parse(readFileSync(new URL('../schema/skkuverse.schema.json', import.meta.url), 'utf8')) as Json;
+      const branch = schema.oneOf[0].properties as Json;
+      expect(branch.id.maxLength).toBeUndefined();
+      expect(JSON.stringify(schema)).not.toContain('"maxLength":63');
     });
   });
 

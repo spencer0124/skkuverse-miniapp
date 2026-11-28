@@ -16,13 +16,4 @@ export {
   type GameHandlers,
 } from './boot';
 export { installPageGuard } from './guard';
-export {
-  GAME_PROTOCOL,
-  type GameHapticStyle,
-  type GameInit,
-  type GameOver,
-  type GamePhase,
-  type GameRect,
-  type GameStats,
-  type Viewport,
-} from '../protocol';
+export type { GameInit, GameOver, GamePhase, GameRect, GameStats, HapticStyle, Viewport } from '../protocol';

@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootGame, HOST_SLOW_POLL_MS, HOST_WAIT_MS, type GameClient, type GameHandlers } from '../src/game';
 import {
-  GAME_NOTIFY_METHODS,
   hostBootstrapScript,
-  NOTIFY_METHODS,
   parseMessage,
+  resolveCapabilities,
+  type Capability,
+  type Presentation,
   type Viewport,
 } from '../src/protocol';
 
@@ -40,16 +41,21 @@ afterEach(() => {
 });
 
 /** The host arrives: its message channel, then its real bootstrap script. */
-function hostArrives(capabilities: readonly string[] = GAME_NOTIFY_METHODS) {
+function hostArrives(presentation: Presentation = 'game', declared: readonly Capability[] = ['haptic']) {
   win.ReactNativeWebView = { postMessage: (s: string) => sent.push(s) };
-  new Function(hostBootstrapScript({ capabilities, viewport: VIEWPORT }))();
+  const capabilities = resolveCapabilities(declared, declared);
+  new Function(hostBootstrapScript({ presentation, capabilities, viewport: VIEWPORT }))();
 }
 
 function send(event: string, data: unknown = {}) {
   (win.skkuverse as { receive(json: string): void }).receive(JSON.stringify({ event, data }));
 }
 
-const methods = () => sent.map((s) => parseMessage(s)?.method ?? `unparsed:${s}`);
+const methods = () =>
+  sent.map((s) => {
+    const message = parseMessage(s);
+    return message !== null && 'method' in message ? message.method : `unparsed:${s}`;
+  });
 
 function boot(handlers: Partial<GameHandlers> = {}) {
   const all = { onInit: vi.fn(), ...handlers };
@@ -105,8 +111,8 @@ describe('the handshake', () => {
     vi.advanceTimersByTime(HOST_SLOW_POLL_MS);
     expect(methods()).toEqual(['game.ready']);
     expect(onViewport).toHaveBeenCalledWith(VIEWPORT);
-    send('game.init', { gameProtocol: 1, hi: 7, sound: true });
-    expect(handlers.onInit).toHaveBeenCalledWith({ gameProtocol: 1, hi: 7, sound: true });
+    send('game.init', { hi: 7, sound: true });
+    expect(handlers.onInit).toHaveBeenCalledWith({ hi: 7, sound: true });
     expect(client.start()).toBe(true);
 
     // Found: no more looking, and onNoHost never again.
@@ -137,8 +143,8 @@ describe('the handshake', () => {
     expect(methods()).toEqual(['game.ready']);
   });
 
-  it('treats a host that grants no game method as none, as in the mini-app shell', () => {
-    hostArrives(NOTIFY_METHODS);
+  it('treats a host that presents the page as a shell page as none', () => {
+    hostArrives('shell', ['haptic']);
     const onNoHost = vi.fn();
     boot({ onNoHost });
     expect(onNoHost).toHaveBeenCalledTimes(1);
@@ -163,9 +169,9 @@ describe('before game.init', () => {
     expect(onRestart).not.toHaveBeenCalled();
     expect(methods()).toEqual(['game.ready']);
 
-    send('game.init', { gameProtocol: 1, hi: 42, sound: false });
-    expect(handlers.onInit).toHaveBeenCalledWith({ gameProtocol: 1, hi: 42, sound: false });
-    expect(client.init).toEqual({ gameProtocol: 1, hi: 42, sound: false });
+    send('game.init', { hi: 42, sound: false });
+    expect(handlers.onInit).toHaveBeenCalledWith({ hi: 42, sound: false });
+    expect(client.init).toEqual({ hi: 42, sound: false });
     expect(client.start()).toBe(true);
     expect(methods()).toEqual(['game.ready', 'game.start']);
   });
@@ -173,7 +179,7 @@ describe('before game.init', () => {
   it('ignores a malformed game.init', () => {
     hostArrives();
     const { client, handlers } = boot();
-    send('game.init', { gameProtocol: 1, hi: -1, sound: true });
+    send('game.init', { hi: -1, sound: true });
     expect(handlers.onInit).not.toHaveBeenCalled();
     expect(client.start()).toBe(false);
   });
@@ -183,11 +189,11 @@ describe('host events', () => {
   function initialized(handlers: Partial<GameHandlers>) {
     hostArrives();
     const booted = boot(handlers);
-    send('game.init', { gameProtocol: 1, hi: 0, sound: true });
+    send('game.init', { hi: 0, sound: true });
     return booted;
   }
 
-  it('obeys pause, resume, sound and reset', () => {
+  it('obeys pause, resume, sound, reset and restart', () => {
     const calls: string[] = [];
     initialized({
       onPause: () => calls.push('pause'),
@@ -195,7 +201,6 @@ describe('host events', () => {
       onSound: (on) => calls.push(`sound:${on}`),
       onReset: () => calls.push('reset'),
       onRestart: () => calls.push('restart'),
-      onRevive: () => calls.push('revive'),
     });
     send('game.pause');
     send('game.resume');
@@ -205,7 +210,7 @@ describe('host events', () => {
     send('game.restart');
     send('game.revive');
     send('game.explode');
-    expect(calls).toEqual(['pause', 'resume', 'sound:false', 'reset', 'restart', 'revive']);
+    expect(calls).toEqual(['pause', 'resume', 'sound:false', 'reset', 'restart']);
   });
 
   it('passes viewport changes on', () => {
@@ -227,40 +232,11 @@ describe('host events', () => {
   });
 });
 
-describe('a page built for a newer game protocol', () => {
-  /** A page that uses a version-2 feature only when the host speaks 2. */
-  function pageForProtocol2() {
-    let usesV2 = false;
-    const { client } = boot({
-      onInit: (init) => {
-        usesV2 = init.gameProtocol >= 2;
-      },
-    });
-    return { client, usesV2: () => usesV2 };
-  }
-
-  it('runs without the newer features on an older host', () => {
-    hostArrives();
-    const page = pageForProtocol2();
-    send('game.init', { gameProtocol: 1, hi: 0, sound: true });
-    expect(page.usesV2()).toBe(false);
-    expect(page.client.start()).toBe(true);
-    expect(methods()).toEqual(['game.ready', 'game.start']);
-  });
-
-  it('uses them on a host that has them', () => {
-    hostArrives();
-    const page = pageForProtocol2();
-    send('game.init', { gameProtocol: 2, hi: 0, sound: true });
-    expect(page.usesV2()).toBe(true);
-  });
-});
-
 describe('reporting', () => {
   it('sends messages the host parses', () => {
     hostArrives();
     const { client } = boot();
-    send('game.init', { gameProtocol: 1, hi: 0, sound: true });
+    send('game.init', { hi: 0, sound: true });
     client.start();
     client.phase('running');
     client.haptic('success');
@@ -270,7 +246,7 @@ describe('reporting', () => {
       { method: 'game.ready', params: {} },
       { method: 'game.start', params: {} },
       { method: 'game.phase', params: { phase: 'running' } },
-      { method: 'game.haptic', params: { style: 'success' } },
+      { method: 'haptic.impact', params: { style: 'success' } },
       { method: 'game.layout', params: { rect: { x: 10, y: 20, width: 300, height: 400 } } },
       {
         method: 'game.over',
@@ -330,7 +306,7 @@ describe('dispose', () => {
     hostArrives();
     vi.advanceTimersByTime(1_000);
     expect(sent).toEqual([]);
-    send('game.init', { gameProtocol: 1, hi: 0, sound: true });
+    send('game.init', { hi: 0, sound: true });
     expect(client.init).toBeNull();
   });
 });
