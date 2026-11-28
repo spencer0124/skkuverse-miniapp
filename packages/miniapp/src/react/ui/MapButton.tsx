@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { Button, type ButtonProps } from '@skkuverse/ui';
-import { openMapPlace } from '../../sdk/actions';
-import { useCanOpenMap } from '../hooks';
+import { Map as MapDomain } from '../../sdk/map';
+import { useSupported } from '../hooks';
 
 export interface MapButtonProps extends Omit<ButtonProps, 'onClick' | 'children'> {
-  /** `[<kind>:]<placeId>`, as `openMapPlace` takes it. */
+  /** `[<kind>:]<placeId>`, as `Map.openPlace` takes it. */
   place: string;
   children: ReactNode;
 }
@@ -15,11 +15,11 @@ export interface MapButtonProps extends Omit<ButtonProps, 'onClick' | 'children'
  * and a button that does nothing is worse than none.
  *
  * Defaults to a full-width weak primary button. Every `Button` prop overrides
- * them; for a different element altogether, use `useCanOpenMap` and
- * `openMapPlace` directly.
+ * them; for a different element altogether, use `useSupported(Map)` and
+ * `Map.openPlace` directly.
  */
 export function MapButton({ place, children, ...rest }: MapButtonProps) {
-  const canOpen = useCanOpenMap();
+  const canOpen = useSupported(MapDomain);
   if (!canOpen) return null;
   return (
     // `block` at full width, as BottomCTA does it, rather than `display="full"`:
@@ -33,7 +33,7 @@ export function MapButton({ place, children, ...rest }: MapButtonProps) {
       style={{ width: '100%' }}
       containerStyle={{ borderRadius: 16 }}
       {...rest}
-      onClick={() => openMapPlace(place)}
+      onClick={() => MapDomain.openPlace(place)}
     >
       {children}
     </Button>

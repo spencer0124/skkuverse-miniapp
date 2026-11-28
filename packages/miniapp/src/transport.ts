@@ -1,11 +1,12 @@
 import { CAPABILITIES, type Capability, type CapabilityState } from './protocol/capability';
-import { MESSAGE_EVENT, type HostEvent, type HostEvents } from './protocol/events';
+import { MESSAGE_EVENT, parsePageEvent, type PageHostEvent, type PageHostEvents } from './protocol/events';
 import type { HostGlobal } from './protocol/host';
 import type { HostMessage, ProtocolError } from './protocol/messages';
 import {
   findMethod,
   grantState,
   type Method,
+  type MethodEntry,
   type NotifyMethod,
   type NotifyParams,
   type RequestMethod,
@@ -47,32 +48,26 @@ export function isInApp(): boolean {
   return host() !== undefined;
 }
 
-/** What the host says about `method` for this page: `unsupported` when no host is there. */
-function stateOf(method: Method): CapabilityState {
+export interface HostInfo {
+  /** Inside the skkuverse app's WebView. */
+  inApp: boolean;
+  /** The app's protocol version; 0 outside the app. */
+  protocol: number;
+  /** What the app says about each capability for this page. Every one is `unsupported` outside the app. */
+  capabilities: Readonly<Record<Capability, CapabilityState>>;
+}
+
+const OUTSIDE_THE_APP = Object.freeze(
+  Object.fromEntries(CAPABILITIES.map((capability) => [capability, 'unsupported'])) as Record<Capability, CapabilityState>,
+);
+
+/** What the host says about this page, or that there is no host. */
+export function hostInfo(): HostInfo {
   const h = host();
-  const entry = findMethod(method);
-  return h && entry ? grantState(entry, h) : 'unsupported';
+  return h ? { inApp: true, protocol: h.protocol, capabilities: h.capabilities } : { inApp: false, protocol: 0, capabilities: OUTSIDE_THE_APP };
 }
 
-/** Whether the app grants this page `method`. */
-export function isGranted(method: Method): boolean {
-  return stateOf(method) === 'granted';
-}
-
-function post(message: unknown): void {
-  window.ReactNativeWebView!.postMessage(JSON.stringify(message));
-}
-
-/**
- * Send a notification. A no-op outside the app and for a method the app does
- * not grant. There is no answer, so never depend on it having happened.
- */
-export function notify<M extends NotifyMethod>(method: M, params: NotifyParams[M]): void {
-  if (!isGranted(method)) return;
-  post({ method, params });
-}
-
-/** Thrown by `request` when the app answers with an error, or never answers. */
+/** Thrown by a call the host does not serve, that the page made too early or with params the method refuses, and by a request the host answers with an error or never answers. */
 export class MiniappError extends Error {
   readonly code: ProtocolError['code'];
   readonly data: ProtocolError['data'];
@@ -86,72 +81,182 @@ export class MiniappError extends Error {
 
 type Pending = { resolve(value: unknown): void; reject(error: MiniappError): void; timer: ReturnType<typeof setTimeout> };
 
-const pending = new Map<string, Pending>();
-const listeners = new Map<string, Set<(data: unknown) => void>>();
-let listening = false;
-let counter = 0;
+/** What one page's transport remembers. It belongs to the window, so a page that is loaded again starts over. */
+export interface Channel {
+  ready: Promise<HostInfo> | undefined;
+  /** Whether `ready()` resolved: the host is there and has been told. */
+  readied: boolean;
+  /** Whether the host was last told that the page handles the back button. */
+  intercepting: boolean;
+  pending: Map<string, Pending>;
+  listeners: Map<string, Set<(data: unknown) => void>>;
+  listening: boolean;
+  counter: number;
+}
 
-function listen(): void {
-  if (listening || typeof window === 'undefined') return;
-  listening = true;
+const channels = new WeakMap<object, Channel>();
+const NO_WINDOW = {};
+
+export function channel(): Channel {
+  const key = typeof window === 'undefined' ? NO_WINDOW : window;
+  let found = channels.get(key);
+  if (!found) {
+    found = { ready: undefined, readied: false, intercepting: false, pending: new Map(), listeners: new Map(), listening: false, counter: 0 };
+    channels.set(key, found);
+  }
+  return found;
+}
+
+function listen(ch: Channel): void {
+  if (ch.listening || typeof window === 'undefined') return;
+  ch.listening = true;
   window.addEventListener(MESSAGE_EVENT, (event) => {
     const msg = (event as CustomEvent<HostMessage>).detail;
     if (!msg || typeof msg !== 'object') return;
     if ('id' in msg && typeof msg.id === 'string') {
-      const entry = pending.get(msg.id);
+      const entry = ch.pending.get(msg.id);
       if (!entry) return;
-      pending.delete(msg.id);
+      ch.pending.delete(msg.id);
       clearTimeout(entry.timer);
       if (msg.ok) entry.resolve(msg.result);
       else entry.reject(new MiniappError(msg.error));
       return;
     }
     if ('event' in msg && typeof msg.event === 'string') {
-      for (const cb of listeners.get(msg.event) ?? []) cb(msg.data);
+      const callbacks = ch.listeners.get(msg.event);
+      if (!callbacks || callbacks.size === 0) return;
+      const data = parsePageEvent(msg.event as PageHostEvent, msg.data);
+      if (data === null) return;
+      for (const cb of [...callbacks]) cb(data);
     }
   });
 }
 
+/** What the host says about `entry` for this page: `unsupported` when no host is there. */
+function stateOf(entry: MethodEntry): CapabilityState {
+  const h = host();
+  return h ? grantState(entry, h) : 'unsupported';
+}
+
+/** Whether the app grants this page `method`. */
+export function isGranted(method: Method): boolean {
+  const entry = findMethod(method);
+  return entry !== undefined && stateOf(entry) === 'granted';
+}
+
+/** What the SDK itself sends while it brings the page up, before `ready()` resolves: the handshake, and the back button's interception. */
+const BEFORE_READY: ReadonlySet<Method> = new Set<Method>(['app.ready', 'app.interceptBack']);
+
+function refuse(code: ProtocolError['code'], message: string): never {
+  throw new MiniappError({ code, message });
+}
+
+/**
+ * The one place a call is held to what the host will serve, before any message
+ * leaves the page. Throws `not_ready` before `ready()` resolves, then the
+ * state the host reports (`not_declared`, or `unsupported`, which is also what
+ * a page outside the app gets), then `invalid_params` for params that weigh
+ * more than the method's limit in UTF-8 bytes, that cannot be serialized, or
+ * that the method's guard refuses. Returns the params the guard rebuilt, which
+ * are what is sent.
+ */
+function admit(entry: MethodEntry, params: object): object {
+  if (!channel().readied && !BEFORE_READY.has(entry.name)) {
+    refuse('not_ready', `${entry.name} was called before ready() resolved`);
+  }
+  const state = stateOf(entry);
+  if (state !== 'granted') refuse(state, `${entry.name} is not available here: ${state}`);
+  let bytes: number;
+  try {
+    // A page runs in a web view or a browser, and every one has `TextEncoder`: the app's own engine, which may not, parses with `utf8Bytes`.
+    bytes = new TextEncoder().encode(JSON.stringify(params)).length;
+  } catch {
+    return refuse('invalid_params', `${entry.name} params cannot be serialized`);
+  }
+  if (bytes > entry.maxParamsBytes) {
+    refuse('invalid_params', `${entry.name} params weigh ${bytes} bytes, over its limit of ${entry.maxParamsBytes}`);
+  }
+  const rebuilt = entry.guard(params as Record<string, unknown>);
+  return rebuilt ?? refuse('invalid_params', `${entry.name} params are not what the method takes`);
+}
+
+function post(message: unknown): void {
+  try {
+    window.ReactNativeWebView!.postMessage(JSON.stringify(message));
+  } catch (error) {
+    refuse('internal', `the host refused a message: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+/**
+ * Send a notification. Throws a `MiniappError` before anything is sent when
+ * the call is not admitted (see `admit`). There is no answer, so never depend
+ * on it having been handled.
+ */
+export function notify<M extends NotifyMethod>(method: M, params: NotifyParams[M]): void {
+  const entry = findMethod(method)!;
+  post({ method, params: admit(entry, params) });
+}
+
+const MAX_TIMEOUT_MS = 2 ** 31 - 1;
+
 /**
  * Send a request and await the app's answer. Rejects with a `MiniappError`
- * before anything is sent when the host does not serve the method: its code is
- * `not_declared` or `unsupported`, the state the host reports, and `unsupported`
- * outside the app. Otherwise `timeout` when no answer arrives in `timeoutMs`
- * (the method's own by default), or whatever code the app sent.
+ * before anything is sent when the call is not admitted (see `admit`).
+ * Otherwise it rejects with `timeout` when no answer arrives in `timeoutMs`
+ * (the method's own by default, and a whole number of milliseconds a timer
+ * keeps), or with whatever code the app sent.
  */
 export function request<M extends RequestMethod>(
   method: M,
   params: RequestParams[M],
   { timeoutMs }: { timeoutMs?: number } = {},
 ): Promise<unknown> {
-  const entry = findMethod(method);
-  const state = stateOf(method);
-  if (entry?.kind !== 'request' || state !== 'granted') {
-    const code = state === 'granted' ? 'unsupported' : state;
-    return Promise.reject(new MiniappError({ code, message: `${method} is not available here: ${code}` }));
-  }
-  const wait = timeoutMs ?? entry.timeoutMs;
-  listen();
-  counter += 1;
-  const id = `r${counter}-${Math.random().toString(36).slice(2, 10)}`;
   return new Promise<unknown>((resolve, reject) => {
+    const entry = findMethod(method)!;
+    if (entry.kind !== 'request') return refuse('unsupported', `${method} is not a request method`);
+    const wait = timeoutMs ?? entry.timeoutMs;
+    if (!Number.isInteger(wait) || wait < 1 || wait > MAX_TIMEOUT_MS) {
+      return refuse('invalid_params', `timeoutMs must be a whole number from 1 to ${MAX_TIMEOUT_MS}, got ${wait}`);
+    }
+    const rebuilt = admit(entry, params);
+    const ch = channel();
+    listen(ch);
+    ch.counter += 1;
+    const id = `r${ch.counter}-${Math.random().toString(36).slice(2, 10)}`;
     const timer = setTimeout(() => {
-      pending.delete(id);
+      ch.pending.delete(id);
       reject(new MiniappError({ code: 'timeout', message: `${method} got no answer in ${wait}ms` }));
     }, wait);
-    pending.set(id, { resolve, reject, timer });
-    post({ id, method, params });
+    ch.pending.set(id, { resolve, reject, timer });
+    try {
+      post({ id, method, params: rebuilt });
+    } catch (error) {
+      ch.pending.delete(id);
+      clearTimeout(timer);
+      throw error;
+    }
   });
 }
 
-/** Subscribe to an app event. Returns the unsubscribe function. */
-export function onEvent<E extends HostEvent>(event: E, callback: (data: HostEvents[E]) => void): () => void {
-  listen();
-  let set = listeners.get(event);
-  if (!set) listeners.set(event, (set = new Set()));
-  const cb = callback as (data: unknown) => void;
-  set.add(cb);
+/**
+ * Subscribe to a host event. Returns the unsubscribe function. It sends
+ * nothing and needs no `ready()`: the host holds events until the page's
+ * `app.ready`, so a page that subscribes first misses none.
+ */
+export function subscribe<E extends PageHostEvent>(event: E, callback: (data: PageHostEvents[E]) => void): () => void {
+  const ch = channel();
+  listen(ch);
+  let set = ch.listeners.get(event);
+  if (!set) ch.listeners.set(event, (set = new Set()));
+  const own = (data: unknown) => callback(data as PageHostEvents[E]);
+  set.add(own);
   return () => {
-    set!.delete(cb);
+    set.delete(own);
   };
+}
+
+/** How many callbacks listen for `event`. */
+export function listenerCount(event: PageHostEvent): number {
+  return channel().listeners.get(event)?.size ?? 0;
 }

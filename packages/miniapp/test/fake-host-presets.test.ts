@@ -4,11 +4,13 @@ import { CAPABILITIES } from '../src/protocol';
 
 type Page = EventTarget & Record<string, unknown>;
 type Sdk = typeof import('../src');
+type Transport = typeof import('../src/transport');
 type Game = typeof import('../src/game');
 type Testing = typeof import('../src/testing');
 
 let win: Page;
 let sdk: Sdk;
+let transport: Transport;
 let game: Game;
 let testing: Testing;
 let hosts: ReturnType<Testing['createFakeHost']>[];
@@ -21,6 +23,7 @@ beforeEach(async () => {
   win = new EventTarget() as Page;
   vi.stubGlobal('window', win);
   sdk = await import('../src');
+  transport = await import('../src/transport');
   game = await import('../src/game');
   testing = await import('../src/testing');
   hosts = [];
@@ -47,7 +50,7 @@ function boot(handlers: Partial<Parameters<Game['bootGame']>[0]> = {}) {
 }
 
 const granted = () =>
-  Object.entries(sdk.getCapabilities().capabilities)
+  Object.entries(sdk.App.info().capabilities)
     .filter(([, state]) => state === 'granted')
     .map(([name]) => name)
     .sort();
@@ -63,15 +66,17 @@ describe('presets', () => {
     expect(h.cssVar('--sv-inset-bottom')).toBe('34px');
   });
 
-  it('nothing-granted: the host is there and the SDK takes its fallbacks', () => {
+  it('nothing-granted: the host is there and every domain reports itself unsupported', async () => {
     const h = host({ preset: 'nothing-granted' });
     h.install();
-    sdk.haptic('light');
+    await sdk.App.ready();
 
-    expect(sdk.getCapabilities()).toMatchObject({ inApp: true });
+    expect(sdk.App.info()).toMatchObject({ inApp: true });
     expect(granted()).toEqual([]);
+    expect(sdk.Haptic.isSupported()).toBe(false);
+    expect(() => sdk.Haptic.impact('light')).toThrow(expect.objectContaining({ code: 'not_declared' }));
     expect(win.skkuverse).toMatchObject({ presentation: 'shell' });
-    expect(h.methods()).not.toContain('haptic.impact');
+    expect(h.methods()).toEqual(['app.ready']);
   });
 
   it('no-host: install does nothing, even after a long wait', () => {
@@ -82,7 +87,7 @@ describe('presets', () => {
 
     expect(h.installed).toBe(false);
     expect(win.skkuverse).toBeUndefined();
-    expect(sdk.getCapabilities().inApp).toBe(false);
+    expect(sdk.App.info().inApp).toBe(false);
   });
 
   it('late-host: a game page gives up first, then finds the host and reaches game.init', async () => {
@@ -102,7 +107,7 @@ describe('presets', () => {
     await vi.advanceTimersByTimeAsync(testing.HOST_PRESETS['late-host'].hostDelayMs);
     expect(h.installed).toBe(true);
     expect(onInit).toHaveBeenCalledTimes(1);
-    expect(h.methods()[0]).toBe('game.ready');
+    expect(h.methods()).toEqual(['app.ready', 'game.ready']);
     expect(onNoHost).toHaveBeenCalledTimes(1);
   });
 
@@ -115,22 +120,21 @@ describe('presets', () => {
     const late = testing.HOST_PRESETS['slow-init'].initDelayMs;
 
     await vi.advanceTimersByTimeAsync(late - 1);
-    expect(h.methods()).toEqual(['game.ready']);
+    expect(h.methods()).toEqual(['app.ready', 'game.ready']);
     expect(onInit).not.toHaveBeenCalled();
 
     await vi.advanceTimersByTimeAsync(1);
     expect(onInit).toHaveBeenCalledTimes(1);
   });
 
-  it('a host whose page does not declare share: share() posts nothing and falls back to the clipboard', async () => {
-    const writeText = vi.fn(async () => {});
-    vi.stubGlobal('navigator', { clipboard: { writeText } });
-    const h = host({ capabilities: ['haptic'] });
+  it('a host whose page does not declare share: Share posts nothing and says why', async () => {
+    const h = host({ presentation: 'shell', capabilities: ['haptic'] });
     h.install();
+    await sdk.App.ready();
 
-    await expect(sdk.share({ url: 'https://skkuverse.com/p/m/x' })).resolves.toBe('copied');
-    expect(h.methods()).toEqual([]);
-    expect(writeText).toHaveBeenCalledWith('https://skkuverse.com/p/m/x');
+    expect(sdk.Share.isSupported()).toBe(false);
+    expect(() => sdk.Share.open({ url: 'https://skkuverse.com/p/m/x' })).toThrow(expect.objectContaining({ code: 'not_declared' }));
+    expect(h.methods()).toEqual(['app.ready']);
     expect(granted()).toEqual(['haptic']);
   });
 
@@ -157,8 +161,14 @@ describe('presets', () => {
   });
 });
 
+/** A `backend.call` once the page has said `app.ready`: the SDK refuses any call before. */
+const callBackend = async (options?: Parameters<Transport['request']>[2]) => {
+  await sdk.App.ready();
+  return transport.request('backend.call', { fn: 'echo' }, options);
+};
+
 describe('failure modes', () => {
-  const echo = (options?: Parameters<Sdk['request']>[2]) => sdk.request('backend.call', { fn: 'echo' }, options);
+  const echo = callBackend;
 
   it('an error code: rejects at once with that code', async () => {
     const h = host({ preset: 'granted', failureModes: { 'backend.call': 'rate_limited' } });
@@ -197,7 +207,7 @@ describe('failure modes', () => {
     host({ preset: 'granted', failureModes: { 'backend.call': 'busy' } }).install();
 
     await expect(echo()).rejects.toMatchObject({ code: 'busy' });
-    await expect(sdk.request('ads.showRewarded', { placement: 'revive' })).resolves.toBeNull();
+    await expect(transport.request('ads.showRewarded', { placement: 'revive' })).resolves.toBeNull();
   });
 
   it('a named method joins the grants, where the host would have refused it as not_declared', async () => {
@@ -208,6 +218,7 @@ describe('failure modes', () => {
     win = new EventTarget() as Page;
     vi.stubGlobal('window', win);
     sdk = await import('../src');
+    transport = await import('../src/transport');
     testing = await import('../src/testing');
     host({ capabilities: [], unsupported: ['backend'], failureModes: { 'backend.call': 'busy' } }).install();
 
@@ -228,7 +239,7 @@ describe('failure modes', () => {
 });
 
 describe('use and resetHandlers', () => {
-  const echo = () => sdk.request('backend.call', { fn: 'echo' });
+  const echo = () => callBackend();
 
   it('use without once keeps answering until resetHandlers', async () => {
     const h = host({ preset: 'granted', failureModes: { 'backend.call': 'busy' } });
@@ -292,7 +303,7 @@ describe('use and resetHandlers', () => {
 });
 
 describe('dispose', () => {
-  const echo = () => sdk.request('backend.call', { fn: 'echo' });
+  const echo = () => callBackend();
 
   it('cancels a delayed install and a delayed game.init', async () => {
     vi.useFakeTimers();
@@ -312,7 +323,7 @@ describe('dispose', () => {
     h.install();
     boot({ onInit });
     await vi.advanceTimersByTimeAsync(0);
-    expect(h.methods()).toEqual(['game.ready']);
+    expect(h.methods()).toEqual(['app.ready', 'game.ready']);
 
     h.dispose();
     await vi.advanceTimersByTimeAsync(5_000);
@@ -326,7 +337,8 @@ describe('dispose', () => {
     const h = host({ capabilities: ['backend'], failureModes: { 'backend.call': { slowMs: 1_000 } } });
     h.install();
     void echo().catch(() => {});
-    expect(h.methods()).toEqual(['backend.call']);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.methods()).toEqual(['app.ready', 'backend.call']);
 
     h.dispose();
     await vi.advanceTimersByTimeAsync(5_000);
@@ -337,13 +349,14 @@ describe('dispose', () => {
   it('cancels an answer that waits on a microtask', async () => {
     const h = host({ capabilities: ['backend'] });
     h.install();
-    void echo().catch(() => {});
-    expect(h.methods()).toEqual(['backend.call']);
+    await sdk.App.ready();
+    void transport.request('backend.call', { fn: 'echo' }).catch(() => {});
+    expect(h.methods()).toEqual(['app.ready', 'backend.call']);
 
     h.dispose();
     await h.flush();
 
-    expect(h.log.some((entry) => entry.from === 'host')).toBe(false);
+    expect(h.log.some((entry) => entry.from === 'host' && entry.event === 'response')).toBe(false);
   });
 });
 
@@ -368,7 +381,7 @@ describe('delay validation', () => {
     expect(() => h.use({ 'backend.call': { slowMs: Number.NaN } })).toThrow(RangeError);
     h.install();
 
-    await expect(sdk.request('backend.call', { fn: 'echo' })).resolves.toBeNull();
+    await expect(callBackend()).resolves.toBeNull();
   });
 
   it('Infinity means never, for hostDelayMs, initDelayMs and slowMs', async () => {
@@ -392,7 +405,7 @@ describe('delay validation', () => {
     const h = host({ capabilities: ['backend'], failureModes: { 'backend.call': { slowMs: Infinity } } });
     h.install();
     const settled = vi.fn();
-    void sdk.request('backend.call', { fn: 'echo' }, { timeoutMs: 10_000 }).then(settled, settled);
+    void callBackend({ timeoutMs: 10_000 }).then(settled, settled);
     await vi.advanceTimersByTimeAsync(9_999);
 
     expect(h.log.some((entry) => entry.from === 'host')).toBe(false);

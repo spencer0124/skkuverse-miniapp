@@ -1,23 +1,28 @@
 /**
  * The skkuverse miniapp SDK.
  *
- * Every function is safe to call anywhere: outside the app each one is a no-op
- * or a browser fallback, never an error. Notifications have no answer, so a
- * page never depends on one having been handled; it checks
- * `getCapabilities()` before offering a feature.
+ * Every call is a method of a domain: `Haptic.impact()`, `Link.open()`,
+ * `Share.open()`. A page awaits `App.ready()` once it has rendered, and every
+ * other call throws a `MiniappError` until it resolves. A call the host does not
+ * serve throws one too, with `not_declared` when the manifest does not name the
+ * capability and `unsupported` when this app cannot serve it, and so does a call
+ * outside the app. Each domain's `isSupported()` says which before a page draws
+ * the button that makes the call.
  *
  * `@skkuverse/miniapp/protocol` is the contract alone, `@skkuverse/miniapp/react`
  * the root component and hooks, `@skkuverse/miniapp/react/ui` the SDS-styled
  * components.
  */
-export { isInApp, notify, request, onEvent, MiniappError } from './transport';
-export { getCapabilities, hasCapability, type HostInfo } from './sdk/capabilities';
-export { haptic, type HapticStyle, type HapticOptions } from './sdk/haptic';
-export { openUrl, handleLinkClick, type OpenUrlOptions } from './sdk/open-url';
-export { canOpenMap, openMapPlace, canOpenMiniapp, openMiniapp } from './sdk/actions';
-export { canShare, share, type ShareOptions, type ShareResult } from './sdk/share';
-export { ready, track } from './sdk/lifecycle';
-export { getViewport, onViewportChange, setShell } from './sdk/shell';
+export { MiniappError, type HostInfo } from './transport';
+export { App, type AppEvent, type ReadyOptions } from './sdk/app';
+export { Haptic, type HapticStyle } from './sdk/haptic';
+export { Link, type LinkOptions } from './sdk/link';
+export { Map } from './sdk/map';
+export { Miniapp } from './sdk/miniapp';
+export { Share, type ShareOptions } from './sdk/share';
+export { Analytics } from './sdk/analytics';
+export { Shell } from './sdk/shell';
+export { Viewport } from './sdk/viewport';
 export type { Method } from './protocol/methods';
 export type { ShellConfig, ShellPatch } from './protocol/shell';
-export type { Chrome, Insets, Viewport } from './protocol/viewport';
+export type { Chrome, Insets } from './protocol/viewport';

@@ -69,7 +69,7 @@ describe('createFakeHost', () => {
     client.start();
     client.phase('running');
     client.over(RESULT);
-    expect(host.methods()).toEqual(['game.ready', 'game.start', 'game.phase', 'game.over']);
+    expect(host.methods()).toEqual(['app.ready', 'game.ready', 'game.start', 'game.phase', 'game.over']);
     expect(checkGameContract(host.log)).toEqual([]);
     expect(() => assertGameContract(host.log)).not.toThrow();
   });
@@ -83,7 +83,7 @@ describe('createFakeHost', () => {
     host.install();
     vi.advanceTimersByTime(50);
     await host.flush();
-    expect(host.methods()).toEqual(['game.ready']);
+    expect(host.methods()).toEqual(['app.ready', 'game.ready']);
     expect(onInit).toHaveBeenCalledTimes(1);
   });
 
@@ -122,7 +122,7 @@ describe('the contract', () => {
     host.restart();
     client.start();
     client.over(RESULT);
-    expect(host.methods()).toEqual(['game.ready', 'game.start', 'haptic.impact', 'game.over', 'game.start', 'game.over']);
+    expect(host.methods()).toEqual(['app.ready', 'game.ready', 'game.start', 'haptic.impact', 'game.over', 'game.start', 'game.over']);
     expect(rules(host.log)).toEqual([]);
   });
 
@@ -167,6 +167,32 @@ describe('the contract', () => {
     expect(rules([])).toEqual(['first-message-ready']);
   });
 
+  it('lets app.* messages come first, as every page says app.ready', () => {
+    const host = createFakeHost({ init: false });
+    host.install();
+    post({ method: 'app.ready', params: {} });
+    post({ method: 'app.interceptBack', params: { enabled: true } });
+    post({ method: 'game.ready', params: {} });
+    post({ method: 'app.close', params: {} });
+    expect(rules(host.log)).toEqual([]);
+
+    const noGame = createFakeHost({ init: false });
+    win = new EventTarget() as Page;
+    vi.stubGlobal('window', win);
+    noGame.install();
+    post({ method: 'app.ready', params: {} });
+    expect(rules(noGame.log)).toEqual(['first-message-ready']);
+    expect(checkGameContract(noGame.log)[0]!.detail).toMatch(/no game message/);
+  });
+
+  it('still fails a game message sent before game.ready, whatever app.* came first', () => {
+    const host = createFakeHost({ init: false });
+    host.install();
+    post({ method: 'app.ready', params: {} });
+    post({ method: 'game.start', params: {} });
+    expect(rules(host.log)).toContain('first-message-ready');
+  });
+
   it('fails a message that does not parse, or is not a game notification', () => {
     const host = createFakeHost({ init: false });
     host.install();
@@ -187,6 +213,29 @@ describe('a game page the host presents as a shell page', () => {
     boot({ onNoHost });
     expect(onNoHost).toHaveBeenCalledTimes(1);
     expect(host.methods()).toEqual([]);
+  });
+});
+
+describe('the fake host acting on a notification', () => {
+  const inits = (host: ReturnType<typeof createFakeHost>) => host.log.filter((e) => e.from === 'host' && e.event === 'game.init');
+
+  it('answers game.ready with game.init for a game page', async () => {
+    const host = createFakeHost();
+    host.install();
+    post({ method: 'app.ready', params: {} });
+    post({ method: 'game.ready', params: {} });
+    await host.flush();
+    expect(inits(host)).toHaveLength(1);
+  });
+
+  it('drops game.ready from a page that is not a game, as the app does: it is logged, and nothing follows', async () => {
+    const host = createFakeHost({ presentation: 'shell', capabilities: ['haptic'] });
+    host.install();
+    post({ method: 'app.ready', params: {} });
+    post({ method: 'game.ready', params: {} });
+    await host.flush();
+    expect(host.methods()).toEqual(['app.ready', 'game.ready']);
+    expect(inits(host)).toEqual([]);
   });
 });
 

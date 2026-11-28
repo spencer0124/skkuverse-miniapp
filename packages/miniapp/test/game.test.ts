@@ -51,6 +51,9 @@ function send(event: string, data: unknown = {}) {
   (win.skkuverse as { receive(json: string): void }).receive(JSON.stringify({ event, data }));
 }
 
+/** Let the handshake's microtask run: `bootGame` sends `game.ready` after `App.ready()` resolves. */
+const settle = () => vi.advanceTimersByTimeAsync(0);
+
 const methods = () =>
   sent.map((s) => {
     const message = parseMessage(s);
@@ -72,11 +75,13 @@ function trusted(type: string) {
 }
 
 describe('the handshake', () => {
-  it('sends game.ready at once when the host is already there', () => {
+  it('says app.ready, then game.ready, when the host is already there', async () => {
     hostArrives();
     const onViewport = vi.fn();
     boot({ onViewport, rect: () => ({ x: 0, y: 100, width: 390, height: 60 }) });
+    await settle();
     expect(sent.map((s) => parseMessage(s))).toEqual([
+      { method: 'app.ready', params: {} },
       { method: 'game.ready', params: { rect: { x: 0, y: 100, width: 390, height: 60 } } },
     ]);
     expect(onViewport).toHaveBeenCalledWith(VIEWPORT);
@@ -84,40 +89,40 @@ describe('the handshake', () => {
     expect(css.get('--sv-inset-top')).toBe('47px');
   });
 
-  it('waits for a host global that arrives late, as on a replaced Android document', () => {
+  it('waits for a host global that arrives late, as on a replaced Android document', async () => {
     const { handlers } = boot();
-    vi.advanceTimersByTime(2_000);
+    await vi.advanceTimersByTimeAsync(2_000);
     expect(sent).toEqual([]);
     hostArrives();
-    vi.advanceTimersByTime(60);
-    expect(methods()).toEqual(['game.ready']);
-    vi.advanceTimersByTime(HOST_WAIT_MS);
-    expect(methods()).toEqual(['game.ready']);
+    await vi.advanceTimersByTimeAsync(60);
+    expect(methods()).toEqual(['app.ready', 'game.ready']);
+    await vi.advanceTimersByTimeAsync(HOST_WAIT_MS);
+    expect(methods()).toEqual(['app.ready', 'game.ready']);
     expect(handlers.onInit).not.toHaveBeenCalled();
   });
 
-  it('says so once after the bounded wait, then still connects to a host that arrives at 15 s', () => {
+  it('says so once after the bounded wait, then still connects to a host that arrives at 15 s', async () => {
     const onNoHost = vi.fn();
     const onViewport = vi.fn();
     const { client, handlers } = boot({ onNoHost, onViewport });
-    vi.advanceTimersByTime(HOST_WAIT_MS - 100);
+    await vi.advanceTimersByTimeAsync(HOST_WAIT_MS - 100);
     expect(onNoHost).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(200);
+    await vi.advanceTimersByTimeAsync(200);
     expect(onNoHost).toHaveBeenCalledTimes(1);
-    vi.advanceTimersByTime(15_000 - HOST_WAIT_MS - 100);
+    await vi.advanceTimersByTimeAsync(15_000 - HOST_WAIT_MS - 100);
     expect(sent).toEqual([]);
 
     hostArrives();
-    vi.advanceTimersByTime(HOST_SLOW_POLL_MS);
-    expect(methods()).toEqual(['game.ready']);
+    await vi.advanceTimersByTimeAsync(HOST_SLOW_POLL_MS);
+    expect(methods()).toEqual(['app.ready', 'game.ready']);
     expect(onViewport).toHaveBeenCalledWith(VIEWPORT);
     send('game.init', { hi: 7, sound: true });
     expect(handlers.onInit).toHaveBeenCalledWith({ hi: 7, sound: true });
     expect(client.start()).toBe(true);
 
     // Found: no more looking, and onNoHost never again.
-    vi.advanceTimersByTime(60_000);
-    expect(methods()).toEqual(['game.ready', 'game.start']);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(methods()).toEqual(['app.ready', 'game.ready', 'game.start']);
     expect(onNoHost).toHaveBeenCalledTimes(1);
   });
 
@@ -132,15 +137,16 @@ describe('the handshake', () => {
     expect(onNoHost).toHaveBeenCalledTimes(1);
   });
 
-  it('checks again on load and pageshow, between slow polls', () => {
+  it('checks again on load and pageshow, between slow polls', async () => {
     boot();
-    vi.advanceTimersByTime(HOST_WAIT_MS + 100);
+    await vi.advanceTimersByTimeAsync(HOST_WAIT_MS + 100);
     hostArrives();
     win.dispatchEvent(new Event('load'));
-    expect(methods()).toEqual(['game.ready']);
+    await settle();
+    expect(methods()).toEqual(['app.ready', 'game.ready']);
     win.dispatchEvent(new Event('pageshow'));
-    vi.advanceTimersByTime(HOST_SLOW_POLL_MS * 3);
-    expect(methods()).toEqual(['game.ready']);
+    await vi.advanceTimersByTimeAsync(HOST_SLOW_POLL_MS * 3);
+    expect(methods()).toEqual(['app.ready', 'game.ready']);
   });
 
   it('treats a host that presents the page as a shell page as none', () => {
@@ -156,24 +162,25 @@ describe('the handshake', () => {
 });
 
 describe('before game.init', () => {
-  it('refuses to start a run and ignores host events', () => {
+  it('refuses to start a run and ignores host events', async () => {
     hostArrives();
     const onPause = vi.fn();
     const onRestart = vi.fn();
     const { client, handlers } = boot({ onPause, onRestart });
+    await settle();
     expect(client.init).toBeNull();
     expect(client.start()).toBe(false);
     send('game.pause');
     send('game.restart');
     expect(onPause).not.toHaveBeenCalled();
     expect(onRestart).not.toHaveBeenCalled();
-    expect(methods()).toEqual(['game.ready']);
+    expect(methods()).toEqual(['app.ready', 'game.ready']);
 
     send('game.init', { hi: 42, sound: false });
     expect(handlers.onInit).toHaveBeenCalledWith({ hi: 42, sound: false });
     expect(client.init).toEqual({ hi: 42, sound: false });
     expect(client.start()).toBe(true);
-    expect(methods()).toEqual(['game.ready', 'game.start']);
+    expect(methods()).toEqual(['app.ready', 'game.ready', 'game.start']);
   });
 
   it('ignores a malformed game.init', () => {
@@ -233,9 +240,10 @@ describe('host events', () => {
 });
 
 describe('reporting', () => {
-  it('sends messages the host parses', () => {
+  it('sends messages the host parses', async () => {
     hostArrives();
     const { client } = boot();
+    await settle();
     send('game.init', { hi: 0, sound: true });
     client.start();
     client.phase('running');
@@ -243,6 +251,7 @@ describe('reporting', () => {
     client.layout({ x: 10, y: 20, width: 300, height: 400 });
     client.over({ score: 850, ticks: 3600, hit: 'bus', revives: 1, revivesLeft: 1, validator: 'wave-run@1', telemetry: { pauses: 0 } });
     expect(sent.map((s) => parseMessage(s))).toEqual([
+      { method: 'app.ready', params: {} },
       { method: 'game.ready', params: {} },
       { method: 'game.start', params: {} },
       { method: 'game.phase', params: { phase: 'running' } },

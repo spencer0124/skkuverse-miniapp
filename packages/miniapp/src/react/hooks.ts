@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
-import type { Viewport } from '../protocol/viewport';
-import { canOpenMap, canOpenMiniapp } from '../sdk/actions';
-import { getCapabilities, type HostInfo } from '../sdk/capabilities';
-import { getViewport, onViewportChange } from '../sdk/shell';
-import { isInApp } from '../transport';
+import { App } from '../sdk/app';
+import { Viewport } from '../sdk/viewport';
+import type { HostInfo } from '../transport';
 import { useMiniappRoot } from './MiniappRoot';
 
 // The app injects `window.skkuverse` before the page's script runs, so whether
@@ -12,28 +10,27 @@ import { useMiniappRoot } from './MiniappRoot';
 
 export function useIsInApp(): boolean {
   useMiniappRoot();
-  return useState(isInApp)[0];
+  return useState(App.isSupported)[0];
 }
 
 export function useCapabilities(): HostInfo {
   useMiniappRoot();
-  return useState(getCapabilities)[0];
+  return useState(App.info)[0];
 }
 
-export function useCanOpenMap(): boolean {
+/**
+ * Whether the app serves a domain to this page: `useSupported(Map)`. A button
+ * that calls the domain must not be drawn otherwise.
+ */
+export function useSupported(domain: { isSupported(): boolean }): boolean {
   useMiniappRoot();
-  return useState(canOpenMap)[0];
-}
-
-export function useCanOpenMiniapp(): boolean {
-  useMiniappRoot();
-  return useState(canOpenMiniapp)[0];
+  return useState(() => domain.isSupported())[0];
 }
 
 /** The current viewport, re-rendering when the app reports a change. */
 export function useViewport(): Viewport {
   useMiniappRoot();
-  const [viewport, setViewport] = useState(getViewport);
-  useEffect(() => onViewportChange(setViewport), []);
+  const [viewport, setViewport] = useState(Viewport.get);
+  useEffect(() => Viewport.subscribe(setViewport), []);
   return viewport;
 }

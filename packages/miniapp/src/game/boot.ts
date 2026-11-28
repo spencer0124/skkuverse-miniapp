@@ -1,15 +1,10 @@
 import { MESSAGE_EVENT, parseGameEvent, type GameInit } from '../protocol/events';
 import type { GameOver, GamePhase, GameRect, HapticStyle } from '../protocol/params';
 import { isViewport, type Viewport } from '../protocol/viewport';
-import { host, notify } from '../transport';
+import { App } from '../sdk/app';
+import { host, isGranted, notify } from '../transport';
+import { watchHost, type HostWatchOptions } from '../watch-host';
 import { installPageGuard } from './guard';
-
-/** How often `bootGame` looks for the host while it is not there yet. */
-export const HOST_POLL_MS = 50;
-/** How long `bootGame` looks every `HOST_POLL_MS` before it calls `onNoHost`. */
-export const HOST_WAIT_MS = 10_000;
-/** How often `bootGame` keeps looking for the host after `HOST_WAIT_MS`. */
-export const HOST_SLOW_POLL_MS = 1_000;
 
 /**
  * What a game page does when the host speaks. Every handler but `onInit` is
@@ -55,14 +50,7 @@ export interface GameHandlers {
   rect?(): GameRect | null | undefined;
 }
 
-export interface BootOptions {
-  /** Defaults to `HOST_POLL_MS`. */
-  pollMs?: number;
-  /** Defaults to `HOST_WAIT_MS`. */
-  waitMs?: number;
-  /** Defaults to `HOST_SLOW_POLL_MS`. */
-  slowPollMs?: number;
-}
+export type BootOptions = HostWatchOptions;
 
 /** What a page reports through. Every call is a no-op outside a game host. */
 export interface GameClient {
@@ -84,25 +72,20 @@ export interface GameClient {
  * Boot a game page. Call it first in the page's entry.
  *
  * In order: installs the page guard, subscribes to the host's events, then
- * looks for the host and sends `game.ready` once it is there. It looks every
- * `pollMs` for `waitMs`, then calls `onNoHost`, then keeps looking every
- * `slowPollMs` and on `load` and `pageshow` until the host appears: Android
- * can run the host's first bootstrap on a document it then replaces, and the
- * host injects it again once loading ends, which on a slow network can be
- * well after `waitMs`. A host that does not present the page as a game ends the
- * search. A run may start only after `game.init`.
+ * looks for the host (`watchHost`) and, once it is there, shakes hands with
+ * `App.ready()` and sends `game.ready`. It looks every `pollMs` for `waitMs`,
+ * then calls `onNoHost`, then keeps looking every `slowPollMs` and on `load`
+ * and `pageshow` until the host appears: a host that is merely late still gets
+ * its game. A host that does not present the page as a game ends the search.
+ * A run may start only after `game.init`.
  *
  * It installs no visibility or focus handler: pausing is the host's call. A
  * page that wants to know how often it was hidden counts it for telemetry.
  */
 export function bootGame(handlers: GameHandlers, options: BootOptions = {}): GameClient {
   installPageGuard();
-  const pollMs = options.pollMs ?? HOST_POLL_MS;
-  const slowPollMs = options.slowPollMs ?? HOST_SLOW_POLL_MS;
-  const attempts = Math.max(0, Math.ceil((options.waitMs ?? HOST_WAIT_MS) / pollMs));
   let init: GameInit | null = null;
   let disposed = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
 
   const onMessage = (event: Event) => {
     const detail = (event as CustomEvent<unknown>).detail;
@@ -154,7 +137,6 @@ export function bootGame(handlers: GameHandlers, options: BootOptions = {}): Gam
     }
   }
 
-  let searching = true;
   let saidNoHost = false;
   const noHost = () => {
     if (saidNoHost) return;
@@ -162,58 +144,26 @@ export function bootGame(handlers: GameHandlers, options: BootOptions = {}): Gam
     handlers.onNoHost?.();
   };
 
-  const stopSearching = () => {
-    searching = false;
-    if (timer !== undefined) clearTimeout(timer);
-    timer = undefined;
-    if (!hasWindow) return;
-    window.removeEventListener('load', onPageEvent);
-    window.removeEventListener('pageshow', onPageEvent);
-  };
+  const stopWatching = watchHost(
+    host,
+    (found) => {
+      if (found.presentation !== 'game') {
+        noHost();
+        return;
+      }
+      void App.ready().then(() => {
+        if (disposed) return;
+        handlers.onViewport?.(found.getViewport());
+        const rect = handlers.rect?.();
+        notify('game.ready', rect ? { rect } : {});
+      }, noHost);
+    },
+    noHost,
+    options,
+  );
 
-  /** Whether the search is over: the host is there, game host or not. */
-  const check = (): boolean => {
-    const found = host();
-    if (!found) return false;
-    stopSearching();
-    if (found.presentation !== 'game') {
-      noHost();
-      return true;
-    }
-    handlers.onViewport?.(found.getViewport());
-    const rect = handlers.rect?.();
-    notify('game.ready', rect ? { rect } : {});
-    return true;
-  };
-
-  // A load or a page restored from the back-forward cache is when a late
-  // bootstrap lands; it checks without spending a timed attempt.
-  function onPageEvent() {
-    if (searching && !disposed) check();
-  }
-
-  let left = attempts;
-  const poll = () => {
-    timer = undefined;
-    if (disposed || !searching || check()) return;
-    if (!hasWindow) {
-      stopSearching();
-      noHost();
-      return;
-    }
-    if (left > 0) {
-      left -= 1;
-      timer = setTimeout(poll, pollMs);
-      return;
-    }
-    noHost();
-    timer = setTimeout(poll, slowPollMs);
-  };
-  if (hasWindow) {
-    window.addEventListener('load', onPageEvent);
-    window.addEventListener('pageshow', onPageEvent);
-  }
-  poll();
+  /** A call is a no-op outside a game host, as it always has been. */
+  const live = () => isGranted('game.ready');
 
   return {
     get init() {
@@ -225,20 +175,20 @@ export function bootGame(handlers: GameHandlers, options: BootOptions = {}): Gam
       return true;
     },
     phase(phase) {
-      notify('game.phase', { phase });
+      if (live()) notify('game.phase', { phase });
     },
     layout(rect) {
-      notify('game.layout', { rect });
+      if (live()) notify('game.layout', { rect });
     },
     haptic(style) {
-      notify('haptic.impact', { style });
+      if (isGranted('haptic.impact')) notify('haptic.impact', { style });
     },
     over(result) {
-      notify('game.over', result);
+      if (live()) notify('game.over', result);
     },
     dispose() {
       disposed = true;
-      stopSearching();
+      stopWatching();
       if (!hasWindow) return;
       window.removeEventListener(MESSAGE_EVENT, onMessage);
       window.removeEventListener('pointerdown', onPress, { capture: true });

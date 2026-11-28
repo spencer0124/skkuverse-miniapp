@@ -6,15 +6,8 @@
  *
  * `installPageGuard` is what `bootGame` installs first.
  */
-export {
-  bootGame,
-  HOST_POLL_MS,
-  HOST_SLOW_POLL_MS,
-  HOST_WAIT_MS,
-  type BootOptions,
-  type GameClient,
-  type GameHandlers,
-} from './boot';
+export { bootGame, type BootOptions, type GameClient, type GameHandlers } from './boot';
+export { HOST_POLL_MS, HOST_SLOW_POLL_MS, HOST_WAIT_MS } from '../watch-host';
 export { installPageGuard } from './guard';
 export type { GameInit } from '../protocol/events';
 export type { GameOver, GamePhase, GameRect, GameStats, HapticStyle } from '../protocol/params';
