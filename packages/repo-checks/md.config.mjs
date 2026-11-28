@@ -355,7 +355,7 @@ export const transforms = {
 
   'failure-modes': () => {
     const { failures } = testingData();
-    const label = { code: 'ErrorCode', timeout: "'timeout'", dropped: "'dropped'", slowMs: '{ slowMs: number }' };
+    const label = { code: 'ErrorCode', timeout: "'timeout'", dropped: "'dropped'", slowMs: '{ slowMs: number }', lateMs: '{ lateMs: number }' };
     return table(
       ['Failure mode', 'What the page sees'],
       Object.entries(failures).map(([name, note]) => [code(label[name] ?? name), note]),

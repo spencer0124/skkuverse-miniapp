@@ -21,6 +21,15 @@ ranked games.
 
 ***
 
+### leaderboardOpen
+
+> `readonly` **leaderboardOpen**: `boolean`
+
+Whether the ranking screen is open: the page opened it with `leaderboard.open`. While it is, the host has told the
+page `app.visibility { visible: false }`.
+
+***
+
 ### log
 
 > `readonly` **log**: readonly [`ContractEntry`](../README.md#contractentry)[]
@@ -46,6 +55,18 @@ The player pressed Android's back button. True when the page intercepts it, so i
 #### Returns
 
 `boolean`
+
+***
+
+### closeLeaderboard()
+
+> **closeLeaderboard**(): `void`
+
+The player closes the ranking and comes back: the page hears `app.visibility { visible: true }`. Does nothing when it is not open.
+
+#### Returns
+
+`void`
 
 ***
 

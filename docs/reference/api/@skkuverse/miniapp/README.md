@@ -15,11 +15,13 @@ audience: public
 
 ## Interfaces
 
+- [CallOptions](interfaces/CallOptions.md)
 - [HostInfo](interfaces/HostInfo.md)
 - [Insets](interfaces/Insets.md)
 - [LinkOptions](interfaces/LinkOptions.md)
 - [ShareOptions](interfaces/ShareOptions.md)
 - [ShellConfig](interfaces/ShellConfig.md)
+- [ShowRewardedOptions](interfaces/ShowRewardedOptions.md)
 
 ## Type Aliases
 
@@ -66,6 +68,21 @@ How long `App.ready` looks for the host, and how often.
 
 ***
 
+### RewardDecline
+
+> **RewardDecline** = *typeof* [`REWARD_DECLINES`](protocol/README.md#reward_declines)\[`number`\]
+
+***
+
+### RewardOutcome
+
+> **RewardOutcome** = \{ `granted`: `true`; `rewardId`: `string`; \} \| \{ `granted`: `false`; `reason`: [`RewardDecline`](#rewarddecline); \}
+
+How one `ads.showRewarded` ended. `granted` is the only value that earns a reward, and only the host sets it. The
+`rewardId` is opaque to the page: it hands the id to its own backend, which confirms the reward outside the page.
+
+***
+
 ### ShellPatch
 
 > **ShellPatch** = `Partial`\<`Pick`\<[`ShellConfig`](interfaces/ShellConfig.md), `"header"` \| `"statusBar"` \| `"background"`\>\>
@@ -81,6 +98,88 @@ What `shell.set` may change at runtime. `bar` is layout, so manifest only.
 Where content may go, relative to the WebView.
 
 ## Variables
+
+### Ads
+
+> `const` **Ads**: `object`
+
+Rewarded ads. The page draws the offer and states the reward, the app runs the ad and decides the grant, and the
+answer says which. Needs the `ads.rewarded` capability.
+
+#### Type Declaration
+
+##### isAvailable
+
+> **isAvailable**: (`placement`) => `boolean`
+
+Whether an ad for `placement` is loaded and ready to show now. False until the app says so, and while the page
+cannot call it. The app preloads, so a page draws its offer only while this is true.
+
+###### Parameters
+
+###### placement
+
+`string`
+
+###### Returns
+
+`boolean`
+
+##### isSupported
+
+> **isSupported**: () => `boolean`
+
+Whether the app shows rewarded ads for this page: true once `App.ready()` has resolved and the app grants `ads.rewarded`.
+
+###### Returns
+
+`boolean`
+
+##### showRewarded()
+
+> **showRewarded**(`__namedParameters`): `Promise`\<[`RewardOutcome`](#rewardoutcome)\>
+
+Show a rewarded ad. Resolves `{ granted: true, rewardId }` when the app grants the reward, and
+`{ granted: false, reason }` for everything else that can happen to an ad: the player closed it (`dismissed`),
+none was ready (`no_fill`), the app paced it (`rate_limited`) or cannot show it (`unavailable`). A decline is a
+result, so a page reads it with an `if`. Grant the reward only when `granted` is true, and pass the `rewardId` to
+your backend, which confirms it.
+
+It rejects only when the call could not complete (`busy` while another ad shows, `timeout`, `cancelled`,
+`internal`), and when the app answers with something that is no outcome. Never read a rejection as a grant.
+
+###### Parameters
+
+###### \_\_namedParameters
+
+[`ShowRewardedOptions`](interfaces/ShowRewardedOptions.md)
+
+###### Returns
+
+`Promise`\<[`RewardOutcome`](#rewardoutcome)\>
+
+##### subscribeAvailability()
+
+> **subscribeAvailability**(`placement`, `handler`): () => `void`
+
+Call `handler` whenever the app says an ad for `placement` became ready or stopped being ready, and stop with the
+function it returns. It is not called for the state the page already has: read `isAvailable` for that.
+
+###### Parameters
+
+###### placement
+
+`string`
+
+###### handler
+
+(`available`) => `void`
+
+###### Returns
+
+() => `void`
+
+***
 
 ### Analytics
 
@@ -249,6 +348,58 @@ to ask a game's player to confirm leaving.
 
 ***
 
+### Backend
+
+> `const` **Backend**: `object`
+
+The page's own server functions, called through the app. The app makes the call and holds the credential, so the
+page imports no Firebase SDK and has no token to leak. Needs the `backend` capability.
+
+#### Type Declaration
+
+##### isSupported
+
+> **isSupported**: () => `boolean`
+
+Whether the app calls backend functions for this page: true once `App.ready()` has resolved and the app grants `backend`.
+
+###### Returns
+
+`boolean`
+
+##### call()
+
+> **call**(`fn`, `data?`, `options?`): `Promise`\<`unknown`\>
+
+Call `fn`, one of the manifest's `backend.functions`, with `data`, and resolve with what the function returned.
+
+A refusal the function itself decides, such as a score it finds implausible, is a value it returns, so it
+resolves here and the page reads it. The call rejects only when it could not complete: with `not_declared` when
+the app does not list `fn`, with `backend` when the transport or the function failed (`data.code` is the
+function's own error code), and with `timeout`, `cancelled` or `internal` as for any request.
+
+The result is `unknown`: it crosses from a server, so the page narrows it before it reads a field.
+
+###### Parameters
+
+###### fn
+
+`string`
+
+###### data?
+
+`unknown`
+
+###### options?
+
+[`CallOptions`](interfaces/CallOptions.md) = `{}`
+
+###### Returns
+
+`Promise`\<`unknown`\>
+
+***
+
 ### CampusMap
 
 > `const` **CampusMap**: `object`
@@ -318,6 +469,38 @@ One tap of haptic feedback.
 ###### style
 
 [`HapticStyle`](#hapticstyle)
+
+###### Returns
+
+`void`
+
+***
+
+### Leaderboard
+
+> `const` **Leaderboard**: `object`
+
+The app's native ranking screen. Needs the `leaderboard` capability.
+
+#### Type Declaration
+
+##### isSupported
+
+> **isSupported**: () => `boolean`
+
+Whether the app opens a ranking for this page: true once `App.ready()` has resolved and the app grants `leaderboard`.
+
+###### Returns
+
+`boolean`
+
+##### open()
+
+> **open**(): `void`
+
+Open the ranking. The page is hidden while it shows: the app sends `app.visibility { visible: false }`, and
+`{ visible: true }` when the player comes back, so a page pauses on the first and resumes on the second. Submit a
+score with `Backend.call`, never here.
 
 ###### Returns
 

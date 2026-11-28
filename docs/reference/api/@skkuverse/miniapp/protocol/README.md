@@ -235,7 +235,7 @@ so the figure is that library's default and not one measured here. The bridge ro
 
 ### CAPABILITIES
 
-> `const` **CAPABILITIES**: readonly \[`"haptic"`, `"link"`, `"map"`, `"miniapp"`, `"share"`, `"analytics"`, `"shell"`, `"backend"`, `"ads.rewarded"`\]
+> `const` **CAPABILITIES**: readonly \[`"haptic"`, `"link"`, `"map"`, `"miniapp"`, `"share"`, `"analytics"`, `"shell"`, `"backend"`, `"ads.rewarded"`, `"leaderboard"`\]
 
 What a page may ask the host for. The host grants a capability only when the
 registry's copy of the manifest declares it, so a page cannot grant itself
@@ -284,12 +284,37 @@ The DOM event the host's `receive` dispatches on `window`, with the message as `
 
 ### METHODS
 
-> `const` **METHODS**: readonly \[\{ `grant`: `"haptic"`; `guard`: (`p`) => \{ `style`: [`HapticStyle`](../README.md#hapticstyle); \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"haptic.impact"`; \}, \{ `grant`: `"link"`; `guard`: (`p`) => \{ `appUrl?`: `string`; `url`: `string`; \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"link.open"`; \}, \{ `grant`: `"map"`; `guard`: (`p`) => \{ `place`: `string`; \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"map.openPlace"`; \}, \{ `grant`: `"miniapp"`; `guard`: (`p`) => \{ `target`: `string`; \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"miniapp.open"`; \}, \{ `grant`: `"share"`; `guard`: (`p`) => \{ `text?`: `string`; `url`: `string`; \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"share.open"`; \}, \{ `grant`: `"analytics"`; `guard`: (`p`) => \{ `event`: `string`; `params?`: `Record`\<`string`, `unknown`\>; \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"analytics.track"`; \}, \{ `grant`: `"every-page"`; `guard`: () => `Record`\<`string`, `never`\>; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"app.ready"`; \}, \{ `grant`: `"every-page"`; `guard`: () => `Record`\<`string`, `never`\>; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"app.close"`; \}, \{ `grant`: `"every-page"`; `guard`: (`p`) => \{ `enabled`: `boolean`; \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"app.interceptBack"`; \}, \{ `grant`: `"shell"`; `guard`: (`p`) => `Partial`\<`Pick`\<[`ShellConfig`](../interfaces/ShellConfig.md), `"header"` \| `"statusBar"` \| `"background"`\>\> \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"shell.set"`; \}, \{ `grant`: `"backend"`; `guard`: (`p`) => \{ `data?`: `unknown`; `fn`: `string`; \} \| `null`; `kind`: `"request"`; `maxParamsBytes`: `16384`; `name`: `"backend.call"`; `timeoutMs`: `75000`; \}, \{ `grant`: `"ads.rewarded"`; `guard`: (`p`) => \{ `placement`: `string`; \} \| `null`; `kind`: `"request"`; `maxParamsBytes`: `2048`; `name`: `"ads.showRewarded"`; `timeoutMs`: `120000`; \}\]
+> `const` **METHODS**: readonly \[\{ `grant`: `"haptic"`; `guard`: (`p`) => \{ `style`: [`HapticStyle`](../README.md#hapticstyle); \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"haptic.impact"`; \}, \{ `grant`: `"link"`; `guard`: (`p`) => \{ `appUrl?`: `string`; `url`: `string`; \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"link.open"`; \}, \{ `grant`: `"map"`; `guard`: (`p`) => \{ `place`: `string`; \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"map.openPlace"`; \}, \{ `grant`: `"miniapp"`; `guard`: (`p`) => \{ `target`: `string`; \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"miniapp.open"`; \}, \{ `grant`: `"share"`; `guard`: (`p`) => \{ `text?`: `string`; `url`: `string`; \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"share.open"`; \}, \{ `grant`: `"analytics"`; `guard`: (`p`) => \{ `event`: `string`; `params?`: `Record`\<`string`, `unknown`\>; \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"analytics.track"`; \}, \{ `grant`: `"every-page"`; `guard`: () => `Record`\<`string`, `never`\>; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"app.ready"`; \}, \{ `grant`: `"every-page"`; `guard`: () => `Record`\<`string`, `never`\>; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"app.close"`; \}, \{ `grant`: `"every-page"`; `guard`: (`p`) => \{ `enabled`: `boolean`; \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"app.interceptBack"`; \}, \{ `grant`: `"shell"`; `guard`: (`p`) => `Partial`\<`Pick`\<[`ShellConfig`](../interfaces/ShellConfig.md), `"header"` \| `"statusBar"` \| `"background"`\>\> \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"shell.set"`; \}, \{ `grant`: `"backend"`; `guard`: (`p`) => \{ `data?`: `unknown`; `fn`: `string`; \} \| `null`; `kind`: `"request"`; `maxParamsBytes`: `16384`; `name`: `"backend.call"`; `timeoutMs`: `75000`; \}, \{ `grant`: `"ads.rewarded"`; `guard`: (`p`) => \{ `placement`: `string`; \} \| `null`; `kind`: `"request"`; `maxParamsBytes`: `2048`; `name`: `"ads.showRewarded"`; `timeoutMs`: `120000`; \}, \{ `grant`: `"leaderboard"`; `guard`: () => `Record`\<`string`, `never`\>; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"leaderboard.open"`; \}\]
 
 Every method a page may send. One entry says what unlocks the method, how
 the page sends it, what it may carry and how long a request waits. The host
 grants from this table, `parseMessage` validates from it, the SDK's types come
 from it, and the docs list it, so none of them can disagree about a method.
+
+***
+
+### PLACEMENT\_PATTERN
+
+> `const` **PLACEMENT\_PATTERN**: `RegExp`
+
+The name a page gives one place it offers a rewarded ad, such as `revive`. The host maps a placement to an ad unit
+it holds for the miniapp, and a placement it has no unit for answers `unavailable`.
+WHY: the manifest does not declare placements. The ad units and what they reward are the owner's revenue
+configuration, held outside this repository like the rest of a miniapp's registry entry, and a list in the manifest
+would be a second copy that drifts from it. A placement is a label, never an ad unit id, so a page holds nothing
+that a test or a production host must tell apart.
+
+***
+
+### REWARD\_DECLINES
+
+> `const` **REWARD\_DECLINES**: readonly \[`"dismissed"`, `"no_fill"`, `"rate_limited"`, `"unavailable"`\]
+
+Why no reward was granted, for an outcome that is not an error.
+- `dismissed`: the player closed the ad before it earned the reward.
+- `no_fill`: no ad was ready to show.
+- `rate_limited`: the host's own pacing refused another ad now.
+- `unavailable`: this host cannot show the placement's ad, or has no unit for it.
 
 ***
 
@@ -314,6 +339,7 @@ from it, and the docs list it, so none of them can disagree about a method.
 - [isViewport](functions/isViewport.md)
 - [mergeShell](functions/mergeShell.md)
 - [parseMessage](functions/parseMessage.md)
+- [parseRewardOutcome](functions/parseRewardOutcome.md)
 - [parseShellFields](functions/parseShellFields.md)
 - [parseShellPatch](functions/parseShellPatch.md)
 - [resolveCapabilities](functions/resolveCapabilities.md)
@@ -343,6 +369,18 @@ Re-exports [Insets](../interfaces/Insets.md)
 ### Method
 
 Re-exports [Method](../README.md#method)
+
+***
+
+### RewardDecline
+
+Re-exports [RewardDecline](../README.md#rewarddecline)
+
+***
+
+### RewardOutcome
+
+Re-exports [RewardOutcome](../README.md#rewardoutcome)
 
 ***
 

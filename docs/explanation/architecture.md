@@ -47,7 +47,7 @@ Three things used to be copied into every miniapp: the design system, the bridge
 | `@skkuverse/miniapp/protocol` | The wire contract: messages, parser, shell manifest, viewport, and the scripts the app injects | `packages/miniapp/src/protocol` |
 | `@skkuverse/miniapp` | The page-side SDK: domains such as `Haptic` and `Link`, each with an `isSupported()` | `packages/miniapp/src/sdk`, `transport.ts` |
 | `@skkuverse/miniapp/game` | `bootGame` and the page guard, what a game page boots through | `packages/miniapp/src/game` |
-| `@skkuverse/miniapp/game/ui` | The start, pause and result screens a game page draws, in plain DOM, with their stylesheet | `packages/miniapp/src/game/ui` |
+| `@skkuverse/miniapp/game/ui` | The start, pause, result and rewarded-offer screens a game page draws, in plain DOM, with their stylesheet | `packages/miniapp/src/game/ui` |
 | `@skkuverse/miniapp/manifest` | The manifest schema: a page's presentation, the capabilities the host may grant it, and its backend, parsed strictly. The only entry that imports `zod` | `packages/miniapp/src/manifest` |
 | `@skkuverse/miniapp/testing` | The fake host, the protocol contract and the bound fixtures, for tests | `packages/miniapp/src/testing` |
 | `@skkuverse/miniapp/react` | `MiniappRoot` and hooks | `packages/miniapp/src/react` |

@@ -25,15 +25,36 @@ and delivers them then, in order, so an early `app.back` is not lost.
 A request the host accepts gets an ack before its answer: it parsed, the page is granted the
 method and the guard passed its params. A refusal gets its error response and no ack.
 
+A request the page cancels is dropped: the host answers nothing for it, and does nothing it has not started. This
+holds for a request still on its way (`{ lateMs }`) and for one the host is working on.
+
 ## Extends
 
 - [`HostPreset`](HostPreset.md)
 
 ## Properties
 
+### ads?
+
+> `optional` **ads?**: [`FakeAds`](FakeAds.md)
+
+What the host's ads do. Giving it declares and grants `ads.rewarded`.
+
+***
+
+### backend?
+
+> `optional` **backend?**: `Readonly`\<`Record`\<`string`, [`CallableStub`](../README.md#callablestub)\>\>
+
+The manifest's `backend.functions`, each with the stub that stands in for its callable. Giving it declares and
+grants `backend`. A `backend.call` for a name that is not a key is refused with `not_declared`. Without it, the
+host lists no function and answers every `backend.call` with `null`.
+
+***
+
 ### capabilities?
 
-> `optional` **capabilities?**: readonly (`"haptic"` \| `"link"` \| `"map"` \| `"miniapp"` \| `"share"` \| `"analytics"` \| `"shell"` \| `"backend"` \| `"ads.rewarded"`)[]
+> `optional` **capabilities?**: readonly (`"haptic"` \| `"link"` \| `"map"` \| `"miniapp"` \| `"share"` \| `"analytics"` \| `"shell"` \| `"backend"` \| `"ads.rewarded"` \| `"leaderboard"`)[]
 
 What the page's manifest declares. The host grants each one it supports.
 
@@ -88,7 +109,7 @@ A named host state: `granted`, `nothing-granted`, `no-host` or `late-host`.
 
 ### unsupported?
 
-> `optional` **unsupported?**: readonly (`"haptic"` \| `"link"` \| `"map"` \| `"miniapp"` \| `"share"` \| `"analytics"` \| `"shell"` \| `"backend"` \| `"ads.rewarded"`)[]
+> `optional` **unsupported?**: readonly (`"haptic"` \| `"link"` \| `"map"` \| `"miniapp"` \| `"share"` \| `"analytics"` \| `"shell"` \| `"backend"` \| `"ads.rewarded"` \| `"leaderboard"`)[]
 
 Declared capabilities this host cannot serve, which a page meets as `unsupported`.
 

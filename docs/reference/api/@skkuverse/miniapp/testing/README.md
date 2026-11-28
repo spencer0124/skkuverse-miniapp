@@ -11,18 +11,39 @@ audience: public
 
 ## Classes
 
+- [CallableError](classes/CallableError.md)
 - [GameContractError](classes/GameContractError.md)
 
 ## Interfaces
 
 - [BoundFixtures](interfaces/BoundFixtures.md)
 - [ContractViolation](interfaces/ContractViolation.md)
+- [FakeAds](interfaces/FakeAds.md)
 - [FakeHost](interfaces/FakeHost.md)
 - [FakeHostOptions](interfaces/FakeHostOptions.md)
 - [HostPreset](interfaces/HostPreset.md)
 - [HostPresetEntry](interfaces/HostPresetEntry.md)
 
 ## Type Aliases
+
+### CallableStub
+
+> **CallableStub** = (`data`) => `unknown`
+
+What a callable receives, the `data` of the `backend.call`, and returns, which the page gets as the result. It may
+be async. Throw a `CallableError` to fail the way a callable that throws does.
+
+#### Parameters
+
+##### data
+
+`unknown`
+
+#### Returns
+
+`unknown`
+
+***
 
 ### ContractEntry
 
@@ -46,7 +67,7 @@ one every page keeps:
 
 ### FailureMode
 
-> **FailureMode** = [`ErrorCode`](../protocol/README.md#errorcode) \| `"dropped"` \| \{ `slowMs`: `number`; \}
+> **FailureMode** = [`ErrorCode`](../protocol/README.md#errorcode) \| `"dropped"` \| \{ `slowMs`: `number`; \} \| \{ `lateMs`: `number`; \}
 
 What a host does to one request method, keyed by method name. It changes only
 the method it names. The host acks every request it accepts, before anything else it does to it.
@@ -55,7 +76,11 @@ the method it names. The host acks every request it accepts, before anything els
   `rate_limited` are refusals, which the host says instead of starting the work, so they carry no ack.
 - `'timeout'`: acks, then never answers, so the page's own timeout fires, counted from the ack.
 - `'dropped'`: never takes the request, so it sends no ack and no answer, and the page's ack window ends.
-- `{ slowMs }`: acks, then answers `null` after that many milliseconds, or never for `Infinity`.
+- `{ slowMs }`: acks, then answers after that many milliseconds, or never for `Infinity`. The answer is what the
+  request's handler gives (`backend` and `ads` on `createFakeHost`), `null` for `backend.call` with none, and a
+  decline for `ads.showRewarded` with none.
+- `{ lateMs }`: takes the request that many milliseconds after it arrives, as a host whose queue is busy does, and
+  then acks and answers as it would at once. A request the page cancelled before then is dropped untouched.
 
 ***
 
@@ -93,9 +118,13 @@ What a page sees for each failure mode, one line each.
 
 > `readonly` **dropped**: `` "The host never takes the request: no ack and no answer. It rejects with `internal` after `ACK_TIMEOUT_MS`, whatever its own `timeoutMs`." `` = `` 'The host never takes the request: no ack and no answer. It rejects with `internal` after `ACK_TIMEOUT_MS`, whatever its own `timeoutMs`.' ``
 
+##### lateMs
+
+> `readonly` **lateMs**: `"The host takes the request after the given milliseconds: no ack until then. If the page gave up first and cancelled, the host drops the request and does nothing for it."` = `'The host takes the request after the given milliseconds: no ack until then. If the page gave up first and cancelled, the host drops the request and does nothing for it.'`
+
 ##### slowMs
 
-> `readonly` **slowMs**: `` "The host acks the request, then answers with a `null` result after the given milliseconds." `` = `` 'The host acks the request, then answers with a `null` result after the given milliseconds.' ``
+> `readonly` **slowMs**: `` "The host acks the request, then answers after the given milliseconds with the request's handler result, which is `null` for `backend.call` with no `backend` option and a decline for `ads.showRewarded` with no script." `` = `` "The host acks the request, then answers after the given milliseconds with the request's handler result, which is `null` for `backend.call` with no `backend` option and a decline for `ads.showRewarded` with no script." ``
 
 ##### timeout
 
@@ -119,7 +148,7 @@ otherwise, which changes only the bar the host draws. Pass
 
 ###### granted.capabilities
 
-> `readonly` **capabilities**: readonly \[`"haptic"`, `"link"`, `"map"`, `"miniapp"`, `"share"`, `"analytics"`, `"shell"`, `"backend"`, `"ads.rewarded"`\] = `CAPABILITIES`
+> `readonly` **capabilities**: readonly \[`"haptic"`, `"link"`, `"map"`, `"miniapp"`, `"share"`, `"analytics"`, `"shell"`, `"backend"`, `"ads.rewarded"`, `"leaderboard"`\] = `CAPABILITIES`
 
 ###### granted.note
 
@@ -139,7 +168,7 @@ otherwise, which changes only the bar the host draws. Pass
 
 ###### late-host.capabilities
 
-> `readonly` **capabilities**: readonly \[`"haptic"`, `"link"`, `"map"`, `"miniapp"`, `"share"`, `"analytics"`, `"shell"`, `"backend"`, `"ads.rewarded"`\] = `CAPABILITIES`
+> `readonly` **capabilities**: readonly \[`"haptic"`, `"link"`, `"map"`, `"miniapp"`, `"share"`, `"analytics"`, `"shell"`, `"backend"`, `"ads.rewarded"`, `"leaderboard"`\] = `CAPABILITIES`
 
 ###### late-host.hostDelayMs
 
