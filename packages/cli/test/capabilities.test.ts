@@ -29,14 +29,15 @@ describe('domainCapabilities', () => {
     assert.deepEqual(CAPABILITIES.filter((capability) => !covered.includes(capability)), []);
   });
 
-  it('leaves out the host handshake, the game lifecycle and a method granted to every page', () => {
+  it('leaves out the game lifecycle and a method granted to every page', () => {
     const methods = [
-      { name: 'app.ready', grant: 'shell' },
+      { name: 'app.ready', grant: 'every-page' },
       { name: 'app.close', grant: 'every-page' },
       { name: 'game.start', grant: 'game' },
       { name: 'haptic.impact', grant: 'haptic' },
     ];
     assert.deepEqual(domains(methods, ['haptic', 'shell']), { Haptic: ['haptic'] });
+    assert.ok(!('App' in real));
   });
 
   it('finds a domain the registry gains, and joins the capabilities of a domain with more than one', () => {

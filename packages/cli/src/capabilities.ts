@@ -21,12 +21,10 @@ interface MethodGrant {
  * domain is the namespace of a wire method, capitalised: `haptic.impact` is
  * `Haptic.impact()` in the SDK, and `ads.showRewarded` is `Ads.showRewarded()`.
  * A domain needs the capability each of its methods is granted under. A method
- * granted to every page, or to the game lifecycle, needs none, so its domain
- * is left out and a page may use it with nothing declared. The map is read from
- * the registry, so a method added there is found with no change here.
- *
- * WHY: `App` is left out by name. It is the handshake every page makes, so it
- * needs nothing declared, whatever grant the registry gives `app.ready`.
+ * granted to every page, such as `app.ready`, or to the game lifecycle, needs
+ * none, so its domain is left out and a page may use it with nothing declared.
+ * The map is read from the registry, so a method added there is found with no
+ * change here.
  */
 export function domainCapabilities(
   methods: readonly MethodGrant[] = METHODS,
@@ -35,7 +33,7 @@ export function domainCapabilities(
   const domains = new Map<string, Capability[]>();
   for (const { name, grant } of methods) {
     const namespace = name.slice(0, name.indexOf('.'));
-    if (namespace === 'app' || !known.includes(grant)) continue;
+    if (!known.includes(grant)) continue;
     const domain = DOMAIN_NAMES[namespace] ?? namespace.charAt(0).toUpperCase() + namespace.slice(1);
     const capabilities = domains.get(domain) ?? [];
     if (!capabilities.includes(grant as Capability)) capabilities.push(grant as Capability);
