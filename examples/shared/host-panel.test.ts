@@ -33,12 +33,12 @@ describe('host panel', () => {
   });
 
   it('renders an entry from the host with the direction app-to-page', () => {
-    log.push({ from: 'host', event: 'game.restart', data: {} });
+    log.push({ from: 'host', event: 'response', data: {} });
     vi.advanceTimersByTime(60);
     const item = panel.querySelector<HTMLElement>('.hp-entry')!;
     expect(item.dataset.direction).toBe('app-to-page');
-    expect(item.querySelector('.hp-method')!.textContent).toBe('game.restart');
-    expect(item.querySelector('.hp-note')!.textContent).toBe('The app starts a new run.');
+    expect(item.querySelector('.hp-method')!.textContent).toBe('response');
+    expect(item.querySelector('.hp-note')!.textContent).toBe('The app answers a request.');
   });
 
   it('shows a page message that did not parse as unparsed, with the raw text', () => {
@@ -52,13 +52,13 @@ describe('host panel', () => {
   it('shows the newest message in the latest bar, and the list keeps them all', () => {
     const bar = panel.querySelector<HTMLElement>('.hp-latest')!;
     expect(bar.hidden).toBe(true);
-    log.push({ from: 'page', raw: '{}', message: { method: 'game.ready' } });
+    log.push({ from: 'page', raw: '{}', message: { method: 'app.ready' } });
     vi.advanceTimersByTime(60);
-    log.push({ from: 'page', raw: '{}', message: { method: 'game.over', params: {} } });
+    log.push({ from: 'page', raw: '{}', message: { method: 'link.open', params: {} } });
     vi.advanceTimersByTime(60);
     expect(bar.hidden).toBe(false);
-    expect(bar.dataset.method).toBe('game.over');
-    expect(bar.textContent).toBe('page to appgame.over');
+    expect(bar.dataset.method).toBe('link.open');
+    expect(bar.textContent).toBe('page to applink.open');
     expect(panel.querySelectorAll('.hp-entry')).toHaveLength(2);
   });
 
@@ -78,14 +78,14 @@ describe('host panel', () => {
       panel,
       host,
       sheet: () => ({ title: 'Crashed', action: { label: 'Again', run } }),
-      closeSheetOn: ['game.restart'],
+      closeSheetOn: ['app.close'],
     });
-    log.push({ from: 'page', raw: '{}', message: { method: 'game.over', params: {} } });
+    log.push({ from: 'page', raw: '{}', message: { method: 'link.open', params: {} } });
     vi.advanceTimersByTime(60);
     expect(frame.querySelector('.hp-sheet-title')!.textContent).toBe('Crashed');
     frame.querySelector<HTMLButtonElement>('.hp-sheet .hp-button')!.click();
     expect(run).toHaveBeenCalledTimes(1);
-    log.push({ from: 'host', event: 'game.restart', data: {} });
+    log.push({ from: 'page', raw: '{}', message: { method: 'app.close', params: {} } });
     vi.advanceTimersByTime(60);
     expect(frame.querySelector('.hp-sheet')).toBeNull();
   });

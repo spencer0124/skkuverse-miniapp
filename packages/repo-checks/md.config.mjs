@@ -10,9 +10,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   docBullets,
-  eventHandlers,
   interfaceKeys,
-  interfaceMembers,
   literalUnion,
   methodSenders,
   numberConstant,
@@ -22,7 +20,6 @@ import {
   readText,
   registryEntries,
   root,
-  stringArray,
   stringRecord,
 } from './scripts/sources.mjs';
 
@@ -35,7 +32,6 @@ const CLI_CHECK = 'packages/cli/src/check.ts';
 const CONTRACT_RULES = 'packages/miniapp-contract/src/rules.ts';
 const CLI_REPORT = 'packages/cli/src/report.ts';
 const SDK_DIR = 'packages/miniapp/src/sdk/';
-const GAME_BOOT = 'packages/miniapp/src/game/boot.ts';
 const HARNESS = 'packages/game-contract/src/harness.ts';
 
 const READING_ORDER = ['@skkuverse/miniapp', '@skkuverse/ui', '@skkuverse/tokens', '@skkuverse/miniapp-cli', '@skkuverse/game-contract'];
@@ -112,12 +108,10 @@ function seconds(ms) {
   return `${ms / 1000} s`;
 }
 
-/** Every page-side function that sends each method, from the SDK and from the game client. */
+/** Every page-side function that sends each method, from the SDK. */
 function senders() {
   const found = new Map();
-  for (const spec of [SDK_DIR, GAME_BOOT]) {
-    for (const [method, names] of methodSenders(spec, root, ['notify', 'request'])) found.set(method, [...new Set([...(found.get(method) ?? []), ...names])]);
-  }
+  for (const [method, names] of methodSenders(SDK_DIR, root, ['notify', 'request'])) found.set(method, [...new Set([...(found.get(method) ?? []), ...names])]);
   return found;
 }
 
@@ -258,28 +252,21 @@ function docsIndex(folder) {
 }
 
 export const transforms = {
-  'method-table': ({ grant }) => {
-    if (grant !== 'capability' && grant !== 'game') throw new Error(`method-table takes grant=capability or grant=game, not ${grant}`);
+  'method-table': () => {
     const { methods } = protocolData();
     const entries = registryEntries(METHODS, 'METHODS');
     const sent = senders();
-    const rows = methods
-      .filter((method) => (method.grant === 'game') === (grant === 'game'))
-      .map((method) => {
-        const entry = entries.get(method.name);
-        const by = sent.get(method.name) ?? [];
-        // A request method has no SDK wrapper until its domain lands, so only a notification must have a sender.
-        if (by.length === 0 && method.kind === 'notify') {
-          throw new Error(`${method.name} is in METHODS but no function in ${SDK_DIR} or ${GAME_BOOT} calls notify('${method.name}', ...). Add the sender, or drop the entry.`);
-        }
-        const kind = method.kind === 'request' ? `request, ${seconds(method.timeoutMs)}` : 'notify';
-        const cells = [code(method.name)];
-        if (grant === 'capability') cells.push(code(method.grant));
-        cells.push(kind, entry.params === 'none' ? 'none' : code(entry.params), size(method.maxParamsBytes), by.map(code).join(', '), entry.doc);
-        return cells;
-      });
-    const header = grant === 'game' ? ['Method', 'Kind', 'Params', 'Max params', 'Sent by', 'Notes'] : ['Method', 'Capability', 'Kind', 'Params', 'Max params', 'SDK', 'Notes'];
-    return table(header, rows);
+    const rows = methods.map((method) => {
+      const entry = entries.get(method.name);
+      const by = sent.get(method.name) ?? [];
+      // A request method has no SDK wrapper until its domain lands, so only a notification must have a sender.
+      if (by.length === 0 && method.kind === 'notify') {
+        throw new Error(`${method.name} is in METHODS but no function in ${SDK_DIR} calls notify('${method.name}', ...). Add the sender, or drop the entry.`);
+      }
+      const kind = method.kind === 'request' ? `request, ${seconds(method.timeoutMs)}` : 'notify';
+      return [code(method.name), code(method.grant), kind, entry.params === 'none' ? 'none' : code(entry.params), size(method.maxParamsBytes), by.map(code).join(', '), entry.doc];
+    });
+    return table(['Method', 'Capability', 'Kind', 'Params', 'Max params', 'SDK', 'Notes'], rows);
   },
 
   'capability-table': () => {
@@ -287,26 +274,7 @@ export const transforms = {
     const unlocks = (grant) => sentenceList(methods.filter((method) => method.grant === grant).map((method) => code(method.name)));
     return table(
       ['Grant', 'Unlocks'],
-      [
-        ...capabilities.map((capability) => [code(capability), unlocks(capability)]),
-        [`${code('every-page')}, no capability`, unlocks('every-page')],
-        ['the `game` presentation', unlocks('game')],
-      ],
-    );
-  },
-
-  'event-table': () => {
-    const members = new Map(interfaceMembers(EVENTS, 'GameHostEvents').map((member) => [member.name, member]));
-    const events = stringArray(EVENTS, 'GAME_EVENTS');
-    if (events.join() !== [...members.keys()].join()) throw new Error(`${EVENTS}: GAME_EVENTS and GameHostEvents disagree`);
-    const handlers = eventHandlers(GAME_BOOT);
-    return table(
-      ['Event', 'Data', 'Handler', 'Notes'],
-      events.map((name) => {
-        const handler = handlers.get(name);
-        if (handler === undefined || handler.length === 0) throw new Error(`${name} is a host event but ${GAME_BOOT} calls no handler for it. Add the case, or drop the event.`);
-        return [code(name), members.get(name).params === 'none' ? 'none' : code(members.get(name).params), handler.map(code).join(', '), members.get(name).doc];
-      }),
+      [...capabilities.map((capability) => [code(capability), unlocks(capability)]), [`${code('every-page')}, no capability`, unlocks('every-page')]],
     );
   },
 
@@ -451,7 +419,7 @@ export const verifiers = [
     check(read = readText) {
       const text = read('docs/explanation/architecture.md');
       const miniapp = readJson('packages/miniapp/package.json');
-      const subpaths = Object.keys(miniapp.exports).filter((key) => key !== '.' && !key.endsWith('.json')).map((key) => `${miniapp.name}${key.slice(1)}`);
+      const subpaths = Object.keys(miniapp.exports).filter((key) => key !== '.' && !key.endsWith('.json') && !key.endsWith('.css')).map((key) => `${miniapp.name}${key.slice(1)}`);
       const names = [...published().map(({ manifest }) => manifest.name), ...subpaths];
       const rows = text.split('\n');
       const listed = rows.map((row) => /^\| `(@skkuverse\/[^`]+)` \|/.exec(row)?.[1]).filter((name) => name !== undefined);

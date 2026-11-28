@@ -13,7 +13,7 @@ audience: public
 
 ## Overview
 
-`@skkuverse/miniapp/testing` stands in for the app. `createFakeHost()` runs the app's real `hostBootstrapScript` in the test's window and records every message both ways. `checkGameContract()` reads that record and names each rule of the game protocol the page broke.
+`@skkuverse/miniapp/testing` stands in for the app. `createFakeHost()` runs the app's real `hostBootstrapScript` in the test's window and records every message both ways. `checkGameContract()` reads that record and names each rule of the protocol the page broke.
 
 ## Prerequisites
 
@@ -22,25 +22,30 @@ audience: public
 
 ## Steps
 
-1. **Write a test that installs the fake host.** In this test, the calls to `bootGame`, `start` and `over` stand in for a game page's own code. Replace them with the code that starts your page, so that `host.log` records what the page sends:
+1. **Write a test that installs the fake host.** In this test, the calls to `bootGame` and `Haptic.impact` stand in for a game page's own code. Replace them with the code that starts your page, so that `host.log` records what the page sends:
 
    ```ts
    import { afterEach, expect, it, vi } from 'vitest';
+   import { App, Haptic } from '@skkuverse/miniapp';
    import { bootGame } from '@skkuverse/miniapp/game';
    import { checkGameContract, createFakeHost } from '@skkuverse/miniapp/testing';
 
    afterEach(() => vi.unstubAllGlobals());
 
-   it('keeps the game contract for one run', async () => {
+   it('keeps the game contract and pauses when the page is hidden', async () => {
      vi.stubGlobal('window', new EventTarget());
-     const host = createFakeHost();
+     const host = createFakeHost({ capabilities: ['haptic'] });
      host.install();
-     const game = bootGame({ onInit: () => {} });
+     const onPause = vi.fn();
+     const stop = bootGame({ onPause });
      await host.flush();
-     game.start();
-     game.over({ score: 120, ticks: 600, hit: null, revives: 0, revivesLeft: 0 });
+     await App.ready();
+     Haptic.impact('light');
+     host.visibility(false);
+     expect(onPause).toHaveBeenCalledTimes(1);
+     expect(host.methods()).toEqual(['app.ready', 'haptic.impact']);
      expect(checkGameContract(host.log)).toEqual([]);
-     game.dispose();
+     stop();
    });
    ```
 
@@ -53,11 +58,11 @@ audience: public
    pnpm exec game-contract <id>       # one game
    ```
 
-   It plays each page twice: once with the host there from the start, and once with a host that appears only after the page gave up looking. It exits 1 and names each rule a page broke, so a games repository can run it in CI to keep every game to the contract.
+   It plays each page once. The host appears a moment after the page loads, the runner presses the button of the first screen and plays for a minute of page time, and it hides the page, shows it again and presses Android's back button along the way. It exits 1 and names each rule a page broke, so a games repository can run it in CI to keep every game to the contract.
 
 ## Related
 
 - [Wave run demo](https://spencer0124.github.io/skkuverse-miniapp/examples/wave-run/), a playable game on the fake host, with a live panel of every message the page and the app trade
 - [game-contract README](../../packages/game-contract/README.md), for the rules and the exit codes of `game-contract`
-- [protocol.md](../reference/protocol.md), for the game protocol the contract checks
+- [protocol.md](../reference/protocol.md), for the protocol the contract checks
 - [Ship a miniapp](ship-a-miniapp.md), for where a test sits on a miniapp's way to the app

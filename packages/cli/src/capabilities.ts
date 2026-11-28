@@ -21,8 +21,8 @@ interface MethodGrant {
  * domain is the namespace of a wire method, capitalised: `haptic.impact` is
  * `Haptic.impact()` in the SDK, and `ads.showRewarded` is `Ads.showRewarded()`.
  * A domain needs the capability each of its methods is granted under. A method
- * granted to every page, such as `app.ready`, or to the game lifecycle, needs
- * none, so its domain is left out and a page may use it with nothing declared.
+ * granted to every page, such as `app.ready`, needs none, so its domain is left
+ * out and a page may use it with nothing declared.
  * The map is read from the registry, so a method added there is found with no
  * change here.
  */

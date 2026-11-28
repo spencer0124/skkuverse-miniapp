@@ -8,6 +8,7 @@
     "../miniapp/src/index.ts",
     "../miniapp/src/protocol/index.ts",
     "../miniapp/src/game/index.ts",
+    "../miniapp/src/game/ui/index.ts",
     "../miniapp/src/manifest/index.ts",
     "../miniapp/src/react/index.ts",
     "../miniapp/src/react/ui/index.ts",

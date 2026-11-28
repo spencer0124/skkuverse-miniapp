@@ -1,23 +1,29 @@
 /** How long a run lasts. */
 export const RUN_MS = 10_000;
 
-export type Phase = 'ready' | 'running' | 'over';
+export type Phase = 'ready' | 'running' | 'paused' | 'over';
 
 export interface Run {
   readonly phase: Phase;
   readonly score: number;
-  /** Time charged to the run. A pause holds it. */
+  /** Time charged to the run. Only a running run is charged, so a pause holds it. */
   readonly elapsed: number;
 }
 
+/** Before the first run, with the start screen up. */
 export const start = (): Run => ({ phase: 'ready', score: 0, elapsed: 0 });
 
-/** A press: the first one begins the run, the next ones score, and one after the end goes back to the start screen. */
-export function press(run: Run): Run {
-  if (run.phase === 'ready') return { phase: 'running', score: 0, elapsed: 0 };
-  if (run.phase === 'running') return { ...run, score: run.score + 1 };
-  return start();
-}
+/** A new run, from the start screen's button or the result screen's. */
+export const begin = (): Run => ({ phase: 'running', score: 0, elapsed: 0 });
+
+/** A press scores during a run and does nothing outside one. */
+export const press = (run: Run): Run => (run.phase === 'running' ? { ...run, score: run.score + 1 } : run);
+
+/** The run stops where it is: the page was hidden, or the player went back. */
+export const pause = (run: Run): Run => (run.phase === 'running' ? { ...run, phase: 'paused' } : run);
+
+/** A paused run goes on from where it stopped. */
+export const resume = (run: Run): Run => (run.phase === 'paused' ? { ...run, phase: 'running' } : run);
 
 /** The run `ms` later. Nothing moves unless it is running, and it ends at `RUN_MS` exactly. */
 export function advance(run: Run, ms: number): Run {

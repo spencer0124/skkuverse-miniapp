@@ -29,11 +29,10 @@ describe('domainCapabilities', () => {
     assert.deepEqual(CAPABILITIES.filter((capability) => !covered.includes(capability)), []);
   });
 
-  it('leaves out the game lifecycle and a method granted to every page', () => {
+  it('leaves out a method granted to every page', () => {
     const methods = [
       { name: 'app.ready', grant: 'every-page' },
       { name: 'app.close', grant: 'every-page' },
-      { name: 'game.start', grant: 'game' },
       { name: 'haptic.impact', grant: 'haptic' },
     ];
     assert.deepEqual(domains(methods, ['haptic', 'shell']), { Haptic: ['haptic'] });

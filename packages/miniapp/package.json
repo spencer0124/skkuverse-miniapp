@@ -4,7 +4,7 @@
   "description": "The skkuverse miniapp SDK: the web↔app bridge protocol, a typed client for it, and React bindings.",
   "license": "Apache-2.0",
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": ["**/*.css"],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -19,6 +19,11 @@
       "types": "./dist/game/index.d.ts",
       "import": "./dist/game/index.js"
     },
+    "./game/ui": {
+      "types": "./dist/game/ui/index.d.ts",
+      "import": "./dist/game/ui/index.js"
+    },
+    "./game/ui/style.css": "./dist/game/ui/style.css",
     "./manifest": {
       "types": "./dist/manifest/index.d.ts",
       "import": "./dist/manifest/index.js"
@@ -55,7 +60,7 @@
   "scripts": {
     "build": "tsup",
     "typecheck": "tsc --noEmit",
-    "lint": "publint && attw --pack . --profile esm-only",
+    "lint": "publint && attw --pack . --profile esm-only --exclude-entrypoints ./game/ui/style.css",
     "test": "vitest run --update=none",
     "schema:gen": "vitest run test/schema.test.ts --update",
     "schema:check": "vitest run test/schema.test.ts --update=none"

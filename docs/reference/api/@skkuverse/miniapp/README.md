@@ -131,6 +131,17 @@ declare it: the host serves it to any page it hosts.
 
 #### Type Declaration
 
+##### canClose
+
+> **canClose**: () => `boolean`
+
+Whether `close()` works now: true once `ready()` has resolved, because `close()` throws `not_ready` before. Unlike
+`isSupported()`, which is true as soon as the host object is there. A page draws its leave button on this.
+
+###### Returns
+
+`boolean`
+
 ##### info
 
 > **info**: () => [`HostInfo`](interfaces/HostInfo.md) = `hostInfo`
@@ -172,13 +183,20 @@ Wait for the host, tell it the page has rendered, and open the page's calls.
 Call it once the page has rendered its first screen: the host holds every
 event until it hears this, then delivers them in order.
 
-Resolves once the injected host object is there, however late the app
-injects it, after sending `app.ready`. Rejects with `unsupported` when none
-appears within `waitMs`, as in a plain browser, and a later call looks
-again. Every other call throws `not_ready` until this resolves, and every
-other domain's `isSupported()` is false until then. One page, one
-handshake: a call while it is pending, or after it resolved, returns the
-same promise, and its `options` apply to the first search only.
+Resolves once the injected host object is there, after sending `app.ready`.
+Rejects with `unsupported` when none appears within `waitMs`, as in a plain
+browser, so a page can draw its fallback. Every other call throws
+`not_ready` until the handshake is done, and every other domain's
+`isSupported()` is false until then.
+
+The SDK never stops looking for the host, however late the app injects it
+(Android can inject it again after a slow load): after the rejection it
+goes on, slowly, and when the host comes it does the handshake itself, so
+`isSupported()`, `useSupported` and `onReadyChange` turn on, the events the
+host held reach the page, and a call to `ready()` resolves. One search runs
+at a time: a call after a rejection takes over from it, with its own
+`options`. One page, one handshake: a call while it is pending, or after
+it resolved, returns the same promise.
 
 A page that renders inside `MiniappRoot` need not call it: the root does,
 once it has mounted.

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 // Each published entry promises what it does not pull in: `./protocol`,
-// `./game`, `./testing` and `.` have no dependencies at all, `./manifest`
+// `./game`, `./game/ui`, `./testing` and `.` have no dependencies at all, `./manifest`
 // imports `zod` and nothing else, and `./react` must work without
 // `@skkuverse/ui` installed. Each is checked on the source import graph, which
 // is what the bundler follows.
@@ -65,6 +65,15 @@ describe('entry boundaries', () => {
     expect([...externalImports(`${src}/game/index.ts`)]).toEqual([]);
   });
 
+  it('./game/ui imports nothing, and never reaches the generator that reads the design tokens', () => {
+    expect([...externalImports(`${src}/game/ui/index.ts`)]).toEqual([]);
+    expect([...reachableFiles(`${src}/game/ui/index.ts`)].map((file) => file.slice(src.length + 1)).sort()).toEqual([
+      'game/ui/classes.ts',
+      'game/ui/index.ts',
+      'game/ui/screens.ts',
+    ]);
+  });
+
   it('./testing imports nothing', () => {
     expect([...externalImports(`${src}/testing/index.ts`)]).toEqual([]);
   });
@@ -78,7 +87,7 @@ describe('entry boundaries', () => {
   });
 
   it('no other entry reaches zod', () => {
-    for (const entry of ['protocol', 'game', 'testing', 'react', 'react/ui']) {
+    for (const entry of ['protocol', 'game', 'game/ui', 'testing', 'react', 'react/ui']) {
       expect(externalImports(`${src}/${entry}/index.ts`).has('zod'), entry).toBe(false);
     }
     expect(externalImports(`${src}/index.ts`).has('zod')).toBe(false);
@@ -99,7 +108,7 @@ describe('entry boundaries', () => {
   // the file they need.
   it('a page never reaches the files only the app needs', () => {
     const appOnly = ['protocol/index.ts', 'protocol/messages.ts', 'protocol/host.ts'].map((file) => `${src}/${file}`);
-    for (const entry of ['index', 'game/index', 'react/index']) {
+    for (const entry of ['index', 'game/index', 'game/ui/index', 'react/index']) {
       const reached = reachableFiles(`${src}/${entry}.ts`);
       expect(
         appOnly.filter((file) => reached.has(file)).map((file) => file.slice(src.length + 1)),

@@ -32,7 +32,7 @@ afterAll(() => {
   rmSync(scratch, { recursive: true, force: true });
 });
 
-/** The contract run of a page whose runs end only when someone plays them, as a game ships it. */
+/** The contract run of a page that a press on its first screen does not play, as a game ships it. */
 const PLAYER = `export default {
   play(input: { press(): void }): void {
     input.press();
@@ -106,7 +106,7 @@ function install(layout: string, project: string): void {
   cpSync(join(template, 'src'), join(project, 'games/demo/src'), { recursive: true });
   cpSync(join(template, 'index.html'), join(project, 'games/demo/index.html'));
   writeFileSync(join(project, 'games/played/contract.player.ts'), PLAYER);
-  cpSync(join(import.meta.dirname, 'fixtures/double-over.ts'), join(project, 'broken/double-over.ts'));
+  cpSync(join(import.meta.dirname, 'fixtures/stale-game-over.ts'), join(project, 'broken/stale-game-over.ts'));
 
   // The SDK and tokens come from this workspace, so the test does not depend on what npm holds.
   const local = { '@skkuverse/miniapp': `file:${tarballs.sdk}`, '@skkuverse/tokens': `file:${tarballs.tokens}` };
@@ -157,8 +157,8 @@ describe.each(['pnpm', 'npm'])('game-contract installed by %s', (layout) => {
   it("plays a game's runs with its contract.player.ts", () => {
     const { status, out } = contract('played');
     expect(out).toContain('✓ 1 page(s) keep the game contract');
-    // The template scores a press during a run; only the player presses then.
-    expect(out).toMatch(/game\.over score=[1-9]/);
+    // The template taps the device on a press during a run; only the player presses then.
+    expect(out).toMatch(/page sent: .*haptic\.impact/);
     expect(status).toBe(0);
   });
 
@@ -169,15 +169,15 @@ describe.each(['pnpm', 'npm'])('game-contract installed by %s', (layout) => {
   });
 
   it('names the rule a broken page breaks', () => {
-    const { status, out } = contract('--entry', 'broken/double-over.ts', '--html', 'games/demo/index.html', '--name', 'double-over');
-    expect(out).toContain('one-over-per-run');
-    expect(out).toContain('✗ broke the game contract: double-over; double-over, host after onNoHost');
+    const { status, out } = contract('--entry', 'broken/stale-game-over.ts', '--html', 'games/demo/index.html', '--name', 'stale-game-over');
+    expect(out).toContain('every-message-parses');
+    expect(out).toContain('✗ broke the game contract: stale-game-over');
     expect(status).toBe(1);
   });
 
   it('reports a page it could not load as a runner error, not as a broken contract', () => {
     const { status, out } = contract('--entry', 'games/demo/src/missing.ts', '--html', 'games/demo/index.html', '--name', 'missing');
-    expect(out).toContain('✗ runner error, contract not checked: missing; missing, host after onNoHost');
+    expect(out).toContain('✗ runner error, contract not checked: missing');
     expect(out).not.toContain('broke the game contract');
     expect(status).toBe(2);
   });

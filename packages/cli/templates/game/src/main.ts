@@ -1,104 +1,115 @@
 /*
  * __ID__'s page. A starting point: tap as often as you can in ten seconds.
  *
- * The page draws every screen, the start screen and the result included. The
- * app draws only its bar with the close button, and answers what the page asks
- * of it: haptic taps, and the events that say the page was hidden.
+ * The page draws every screen. The game is on the canvas, and the start, pause and result screens are the shared ones
+ * from @skkuverse/miniapp/game/ui. The app draws only its bar with the close button.
  *
- * It reaches the app through the SDK. bootGame (spec G2) installs the page
- * guard, waits for the host and reports the run with game.start and game.over.
- * Every other call is a domain, Haptic here, and its capability is in the
- * manifest (spec C1).
+ * It boots through bootGame (spec G2): bootGame installs the page guard, sends app.ready and hands the page what the
+ * app tells it, which is that the page was hidden or shown (pause and resume) and that the player pressed Android's
+ * back button. Every other call is a domain, Haptic here, and its capability is in the manifest (spec C1).
  */
-import { App, Haptic, type HapticStyle } from '@skkuverse/miniapp';
+import { App, Haptic, Viewport, type HapticStyle } from '@skkuverse/miniapp';
 import { bootGame } from '@skkuverse/miniapp/game';
+import { createPauseScreen, createResultScreen, createStartScreen } from '@skkuverse/miniapp/game/ui';
+import '@skkuverse/miniapp/game/ui/style.css';
 import { best } from './best';
 import { report } from './report';
-import { advance, press, remaining, start, type Run } from './run';
+import { advance, begin, pause, press, remaining, resume, start, type Run } from './run';
 import './style.css';
-
-/** 60 Hz ticks, the unit game.over reports. */
-const TICK_MS = 1000 / 60;
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('index.html has no <canvas id="game">');
 const context = canvas.getContext('2d');
 
 let run: Run = start();
-let top = best();
-/** Hidden by the app, or paused from its sheet: either way the clock stands still. */
-let hidden = false;
-let paused = false;
 let last: number | null = null;
 let size = { width: 0, height: 0, dpr: 1 };
 
-const game = bootGame({
-  // Until game.init arrives, game.start() refuses: no run before the host speaks.
-  onInit: () => draw(),
-  // The app's own buttons: play again from its result sheet, and back to the title.
-  onRestart: () => {
-    run = start();
-    onPress();
-  },
-  onReset: () => {
-    run = start();
-    draw();
-  },
+/** A browser has no app to leave, and until the handshake is done a call to the app throws. */
+const leave = () => {
+  if (App.canClose()) App.close();
+};
+/** Drawn only while `App.close()` works, so a player is never offered a button that does nothing. */
+const LEAVE = { label: 'Leave', onPress: leave, available: App.canClose };
+
+const startScreen = createStartScreen({
+  title: '__ID__',
+  subtitle: 'Tap as often as you can in ten seconds.',
+  startLabel: 'Start',
+  onStart: play,
+});
+const pauseScreen = createPauseScreen({
+  title: 'Paused',
+  resumeLabel: 'Resume',
+  onResume: resumeRun,
+  secondary: [LEAVE],
+});
+const resultScreen = createResultScreen({
+  title: 'Time is up',
+  scoreLabel: 'Score',
+  restartLabel: 'Play again',
+  onRestart: play,
+  secondary: [LEAVE],
+});
+
+bootGame({
+  // The page was hidden: stop the clock and wait behind the pause screen, which the player resumes by tapping.
   onPause: () => {
-    paused = true;
-    last = null;
+    if (run.phase === 'running') holdRun();
   },
-  onResume: () => {
-    paused = false;
-    last = null;
+  // Taking the back button means offering a way out.
+  onBack: () => {
+    if (run.phase === 'running') holdRun();
+    else if (run.phase === 'paused') resumeRun();
+    else leave();
   },
-  onViewport: () => fit(),
+  // The app can come after the page has drawn a screen. Draw Leave on the one that is up.
+  onReady: () => {
+    pauseScreen.refresh();
+    resultScreen.refresh();
+  },
 });
-
-// Calls to the app open once ready() resolves, and ready() rejects outside the app.
-let live = false;
-
-// The page pauses itself while the app hides it.
-App.subscribe('app.visibility', ({ visible }) => {
-  hidden = !visible;
-  last = null;
-});
+Viewport.subscribe(() => fit());
 
 function buzz(style: HapticStyle): void {
-  if (live && Haptic.isSupported()) Haptic.impact(style);
+  if (Haptic.isSupported()) Haptic.impact(style);
 }
 
-function onPress(): void {
-  if (run.phase === 'ready') {
-    if (!game.start()) return;
-    // The first frame of a run charges nothing: the time since the last run's final frame was spent on the screens between.
-    last = null;
-  }
-  const wasRunning = run.phase === 'running';
-  run = press(run);
-  if (wasRunning) buzz('light');
-  draw();
+function play(): void {
+  startScreen.hide();
+  resultScreen.hide();
+  run = begin();
+  last = null;
+}
+
+function holdRun(): void {
+  run = pause(run);
+  pauseScreen.show();
+}
+
+function resumeRun(): void {
+  pauseScreen.hide();
+  run = resume(run);
+  last = null;
 }
 
 function finish(): void {
-  game.over({ score: run.score, ticks: Math.round(run.elapsed / TICK_MS), hit: 'time', revives: 0, revivesLeft: 0 });
+  const { score } = run;
+  const top = best();
+  resultScreen.show({ score: String(score), best: score > top ? 'New best!' : `Best ${top}` });
   buzz('success');
-  report(run.score).then(
-    (kept) => {
-      top = kept;
-      draw();
-    },
-    () => undefined,
-  );
+  report(score).catch(() => undefined);
 }
 
 canvas.addEventListener('pointerdown', (event) => {
   event.preventDefault();
-  onPress();
+  if (run.phase !== 'running') return;
+  run = press(run);
+  buzz('light');
 });
 
 function frame(now: number): void {
-  if (run.phase === 'running' && !hidden && !paused) {
+  if (run.phase === 'running') {
     run = advance(run, last === null ? 0 : now - last);
     last = now;
     if (run.phase === 'over') finish();
@@ -115,37 +126,20 @@ function fit(): void {
   draw();
 }
 
-function line(text: string, y: number, px: number, weight = 700): void {
-  if (!context) return;
-  context.font = `${weight} ${px}px system-ui, sans-serif`;
-  context.fillText(text, size.width / 2, y);
-}
-
 function draw(): void {
   if (!context) return;
   const { width, height, dpr } = size;
-  const middle = height / 2;
   context.setTransform(dpr, 0, 0, dpr, 0, 0);
   context.clearRect(0, 0, width, height);
   context.fillStyle = '#1b1d1f';
   context.textAlign = 'center';
   context.textBaseline = 'middle';
-  if (run.phase === 'ready') {
-    line('__ID__', middle - 40, 32);
-    line('Tap to start', middle + 8, 18, 500);
-    line(`Best ${top}`, middle + 40, 16, 500);
-  } else if (run.phase === 'running') {
-    line(String(run.score), middle, 64);
-    context.fillRect(width * 0.2, middle + 56, width * 0.6 * remaining(run), 6);
-  } else {
-    line(`Score ${run.score}`, middle - 24, 40);
-    line(`Best ${top}`, middle + 16, 18, 500);
-    line('Tap to play again', middle + 48, 16, 500);
-  }
+  context.font = '700 64px system-ui, sans-serif';
+  context.fillText(String(run.score), width / 2, height / 2);
+  context.fillRect(width * 0.2, height / 2 + 56, width * 0.6 * remaining(run), 6);
 }
 
 window.addEventListener('resize', fit);
 fit();
+startScreen.show({ best: `Best ${best()}` });
 requestAnimationFrame(frame);
-// The first screen is drawn, so tell the app.
-App.ready().then(() => (live = true), () => undefined);

@@ -53,7 +53,7 @@ describe('checkApp for a game', () => {
   });
 
   it('G2: posting to the bridge itself fails', () => {
-    const page = `${BOOTS}window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'game.over' }));\n`;
+    const page = `${BOOTS}window.ReactNativeWebView.postMessage(JSON.stringify({ method: 'app.ready' }));\n`;
     const findings = checkApp(game('a', { 'src/main.ts': page }));
     assert.deepEqual(findings.map((f) => f.rule), ['G2']);
     assert.match(findings[0]!.message, /^src\/main\.ts:3 /);

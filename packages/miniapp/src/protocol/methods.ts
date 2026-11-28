@@ -1,16 +1,16 @@
-import { capabilityState, type Capability, type CapabilityMap, type CapabilityState, type Presentation } from './capability';
+import { capabilityState, type Capability, type CapabilityMap, type CapabilityState } from './capability';
 import { guards } from './params';
 
 /**
- * What unlocks a method: a capability the page's manifest declares, the
- * `game` presentation, which implies the game lifecycle, or `every-page`,
- * which no manifest has to declare because the host serves it to any page it
- * hosts.
+ * What unlocks a method: a capability the page's manifest declares, or
+ * `every-page`, which no manifest has to declare because the host serves it
+ * to any page it hosts. The presentation grants nothing: it only picks the
+ * host's bar.
  * WHY: a page cannot detect `every-page`, because the host's map has no key for it. Protocol 3 therefore closes the
  * set: a host that speaks protocol 3 serves every `every-page` method. A later method that every page may use takes
  * a capability key of its own, which a page reads from the host's map, and `test/methods.test.ts` pins the set.
  */
-export type Grant = Capability | 'game' | 'every-page';
+export type Grant = Capability | 'every-page';
 
 interface Entry {
   /** `<namespace>.<verb>`. */
@@ -119,16 +119,6 @@ export const METHODS = [
     maxParamsBytes: SMALL,
     guard: guards.adsShowRewarded,
   },
-  /** The page can be shown. `rect` is where the host may anchor its title. */
-  { name: 'game.ready', grant: 'game', kind: 'notify', maxParamsBytes: SMALL, guard: guards.gameReady },
-  /** A run began. Never before `game.init`. */
-  { name: 'game.start', grant: 'game', kind: 'notify', maxParamsBytes: SMALL, guard: guards.gameStart },
-  /** The run moved to another phase. */
-  { name: 'game.phase', grant: 'game', kind: 'notify', maxParamsBytes: SMALL, guard: guards.gamePhase },
-  /** A rectangle the host draws over moved, after a resize for example. */
-  { name: 'game.layout', grant: 'game', kind: 'notify', maxParamsBytes: SMALL, guard: guards.gameLayout },
-  /** The run ended. */
-  { name: 'game.over', grant: 'game', kind: 'notify', maxParamsBytes: SMALL, guard: guards.gameOver },
 ] as const satisfies readonly (NotifyEntry | RequestEntry)[];
 
 export type MethodEntry = (typeof METHODS)[number];
@@ -155,17 +145,14 @@ export const MAX_PARAMS_BYTES = Math.max(...METHODS.map((entry) => entry.maxPara
 
 /** What a host knows about the page it hosts. */
 export interface PageGrants {
-  readonly presentation: Presentation;
   readonly capabilities: CapabilityMap;
 }
 
 /**
  * Whether the host serves `entry` to this page: `granted`, or the reason it
- * does not. A `game` method is `not_declared` for a page that is not a game,
- * and an `every-page` method is always `granted`.
+ * does not. An `every-page` method is always `granted`.
  */
 export function grantState(entry: MethodEntry, page: PageGrants): CapabilityState {
   if (entry.grant === 'every-page') return 'granted';
-  if (entry.grant === 'game') return page.presentation === 'game' ? 'granted' : 'not_declared';
   return capabilityState(page.capabilities, entry.grant);
 }
