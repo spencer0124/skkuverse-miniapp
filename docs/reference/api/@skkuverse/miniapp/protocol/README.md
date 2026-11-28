@@ -33,6 +33,15 @@ audience: public
 
 ***
 
+### CapabilityMap
+
+> **CapabilityMap** = `Readonly`\<`Partial`\<`Record`\<[`Capability`](#capability), [`CapabilityState`](#capabilitystate)\>\>\>
+
+What the host injects: the state of each capability it knows. A key it leaves
+out reads as `unsupported`, so a host older than the SDK is still a host.
+
+***
+
 ### CapabilityState
 
 > **CapabilityState** = `"granted"` \| `"not_declared"` \| `"unsupported"`
@@ -40,7 +49,9 @@ audience: public
 What the host says about one capability.
 - `granted`: the manifest declares it and this host serves it.
 - `not_declared`: the manifest does not declare it.
-- `unsupported`: the manifest declares it and this host cannot serve it.
+- `unsupported`: the manifest declares it and this host cannot serve it, or the
+  host's map does not name it. The usual cause is a host older than this SDK,
+  which has never heard of a newer capability.
 
 ***
 
@@ -331,6 +342,7 @@ from it, and the docs list it, so none of them can disagree about a method.
 ## Functions
 
 - [callableName](functions/callableName.md)
+- [capabilityState](functions/capabilityState.md)
 - [findMethod](functions/findMethod.md)
 - [grantState](functions/grantState.md)
 - [hostBootstrapScript](functions/hostBootstrapScript.md)

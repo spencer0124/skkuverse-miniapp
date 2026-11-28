@@ -165,13 +165,13 @@ Before the page's own script runs, the app injects `hostBootstrapScript({ capabi
 window.skkuverse = Object.freeze({
   protocol: 3,             // envelope version, not a feature list
   presentation: 'shell',   // or 'game': how the app hosts this page
-  capabilities: { haptic: 'granted', share: 'not_declared', ... },  // every capability
+  capabilities: { haptic: 'granted', share: 'not_declared', ... },  // a key an older app lacks reads as unsupported
   getViewport(),           // current viewport, a fresh copy
   receive(json),           // app → page delivery
 });
 ```
 
-A capability is `granted` when the page's manifest declares it and this app serves it, `not_declared` when the manifest does not declare it, and `unsupported` when the manifest declares it and this app cannot serve it. It is `not_declared` when both apply, because the page asked for nothing and is not told what the app lacks. `resolveCapabilities(declared, supported)` builds the map, so the app and the fake host apply the rule once. A boolean could not tell the last two apart, and a page that reads `unsupported` knows an older app is the reason. The SDK takes a host object that does not have this shape, such as one from the previous protocol version, for no host.
+A capability is `granted` when the page's manifest declares it and this app serves it, `not_declared` when the manifest does not declare it, and `unsupported` when the manifest declares it and this app cannot serve it. It is `not_declared` when both apply, because the page asked for nothing and is not told what the app lacks. `resolveCapabilities(declared, supported)` builds the map, so the app and the fake host apply the rule once. A boolean could not tell the last two apart, and a page that reads `unsupported` knows an older app is the reason. A host older than the SDK has never heard of a newer capability and leaves its key out of the map. The SDK reads a missing key, and a value that is none of the three states, as `unsupported`, and the host is still a host, so the page keeps every capability the app does serve. The SDK takes a host object for no host when its `protocol` is not a number, its `presentation` is neither `shell` nor `game`, or its `capabilities` is not a map, as in an object from the previous protocol version.
 
 `receive` belongs to the app, not the SDK. On `viewport.changed` it updates its state and the CSS variables. Then it dispatches `skkuverse:message` on `window` with the message as `detail`, and the SDK listens for that event. Because the object is frozen, a page script cannot replace it.
 

@@ -16,9 +16,9 @@ runs. Its presence is what "inside the app" means.
 
 ### capabilities
 
-> **capabilities**: `Readonly`\<`Record`\<[`Capability`](../README.md#capability), [`CapabilityState`](../README.md#capabilitystate)\>\>
+> **capabilities**: [`CapabilityMap`](../README.md#capabilitymap)
 
-What this host says about each capability for this page.
+What this host says about each capability for this page. A key it leaves out reads as `unsupported`.
 
 ***
 
