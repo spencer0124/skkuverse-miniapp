@@ -44,10 +44,24 @@ interface Target {
 
 class UsageError extends RunnerError {}
 
+/** Whether the package's manifest says `presentation: "game"`. The runner judges shell pages only, and a game now lives under `apps/` too. */
+function isGame(dir: string): boolean {
+  try {
+    const manifest: unknown = JSON.parse(readFileSync(join(dir, 'public', 'skkuverse.json'), 'utf8'));
+    return typeof manifest === 'object' && manifest !== null && (manifest as { presentation?: unknown }).presentation === 'game';
+  } catch {
+    return false;
+  }
+}
+
 function repositoryTargets(root: string, ids: string[]): Target[] {
   const config = loadConfig(root);
   const folder = join(root, 'apps');
-  const named = ids.length > 0 ? ids : existsSync(folder) ? readdirSync(folder, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort() : [];
+  const all = existsSync(folder) ? readdirSync(folder, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort() : [];
+  for (const id of ids) {
+    if (isGame(join(folder, id))) throw new UsageError(`${id} is a game, and miniapp-contract judges shell pages`);
+  }
+  const named = ids.length > 0 ? ids : all.filter((id) => !isGame(join(folder, id)));
   return named.map((id) => {
     const entry = entryOf(config, id);
     if (!entry) throw new UsageError(`${id} is not under "apps" in ${CONFIG_FILE}`);
@@ -71,6 +85,7 @@ function rootOf(root: string | undefined): string {
 }
 
 function folderTarget(dir: string, id = basename(resolve(dir))): Target {
+  if (isGame(dir)) throw new UsageError(`${id} is a game, and miniapp-contract judges shell pages`);
   return { id, dir: resolve(dir), productionOrigin: `https://${hostFor(id, undefined)}`, operatorPaths: [], queryParams: [] };
 }
 

@@ -18,11 +18,16 @@ export type ManifestRead =
 export function readManifest(dir: string): ManifestRead {
   const path = join(dir, MANIFEST_SOURCE);
   if (!existsSync(path)) return { status: 'missing' };
-  const bytes = statSync(path).size;
-  if (bytes > MAX_MANIFEST_BYTES) {
-    return { status: 'invalid', problems: [`${MANIFEST_SOURCE} is ${bytes} bytes; the registry reads at most ${MAX_MANIFEST_BYTES}`] };
+  let text: string;
+  try {
+    const bytes = statSync(path).size;
+    if (bytes > MAX_MANIFEST_BYTES) {
+      return { status: 'invalid', problems: [`${MANIFEST_SOURCE} is ${bytes} bytes; the registry reads at most ${MAX_MANIFEST_BYTES}`] };
+    }
+    text = readFileSync(path, 'utf8');
+  } catch (error) {
+    return { status: 'invalid', problems: [`${MANIFEST_SOURCE} cannot be read: ${(error as Error).message}`] };
   }
-  const text = readFileSync(path, 'utf8');
   let json: unknown;
   try {
     json = JSON.parse(text);

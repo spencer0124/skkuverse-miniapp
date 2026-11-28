@@ -12,7 +12,8 @@
  */
 import { App, Haptic, type HapticStyle } from '@skkuverse/miniapp';
 import { bootGame } from '@skkuverse/miniapp/game';
-import { best, report } from './report';
+import { best } from './best';
+import { report } from './report';
 import { advance, press, remaining, start, type Run } from './run';
 import './style.css';
 
@@ -25,7 +26,9 @@ const context = canvas.getContext('2d');
 
 let run: Run = start();
 let top = best();
+/** Hidden by the app, or paused from its sheet: either way the clock stands still. */
 let hidden = false;
+let paused = false;
 let last: number | null = null;
 let size = { width: 0, height: 0, dpr: 1 };
 
@@ -40,6 +43,14 @@ const game = bootGame({
   onReset: () => {
     run = start();
     draw();
+  },
+  onPause: () => {
+    paused = true;
+    last = null;
+  },
+  onResume: () => {
+    paused = false;
+    last = null;
   },
   onViewport: () => fit(),
 });
@@ -58,7 +69,11 @@ function buzz(style: HapticStyle): void {
 }
 
 function onPress(): void {
-  if (run.phase === 'ready' && !game.start()) return;
+  if (run.phase === 'ready') {
+    if (!game.start()) return;
+    // The first frame of a run charges nothing: the time since the last run's final frame was spent on the screens between.
+    last = null;
+  }
   const wasRunning = run.phase === 'running';
   run = press(run);
   if (wasRunning) buzz('light');
@@ -83,7 +98,7 @@ canvas.addEventListener('pointerdown', (event) => {
 });
 
 function frame(now: number): void {
-  if (run.phase === 'running' && !hidden) {
+  if (run.phase === 'running' && !hidden && !paused) {
     run = advance(run, last === null ? 0 : now - last);
     last = now;
     if (run.phase === 'over') finish();

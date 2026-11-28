@@ -141,6 +141,34 @@ describe('the fixtures', () => {
   });
 });
 
+describe('a game under apps/', () => {
+  /** A repository whose apps/<id> holds a built page and the manifest `presentation` names. */
+  function withManifest(presentation: string): string {
+    const root = repository(fixture('good'), {}, 'good');
+    mkdirSync(join(root, 'apps', 'good', 'public'), { recursive: true });
+    writeFileSync(join(root, 'apps', 'good', 'public', 'skkuverse.json'), JSON.stringify({ presentation }));
+    return root;
+  }
+
+  test('is left out of the packages the runner judges, and refused when named', async () => {
+    const root = withManifest('game');
+    const all = await contract(['--root', root, '--json']);
+    assert.equal(all.status, 0, all.stderr);
+    assert.equal(all.stdout, '');
+    const named = await contract(['--root', root, 'good', '--json']);
+    assert.equal(named.status, 2);
+    assert.match(named.stderr, /good is a game, and miniapp-contract judges shell pages/);
+    const folder = await contract(['--dir', join(root, 'apps', 'good'), '--json']);
+    assert.equal(folder.status, 2);
+    assert.match(folder.stderr, /is a game/);
+  });
+
+  test('is judged when its manifest says shell', async () => {
+    const run = parsed(await contract(['--root', withManifest('shell'), '--json']));
+    assert.equal(run.status, 0, run.stderr);
+  });
+});
+
 describe('N4 CORS', () => {
   let backend: Sink;
   let answer: (request: IncomingMessage) => { status: number; headers?: Record<string, string> } = () => ({ status: 204 });

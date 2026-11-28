@@ -23,7 +23,7 @@ calls needs its capability in the manifest, and `check` reads both together (C1
 and C2). It calls `App.ready()` once the first screen is drawn. It ships no
 headers of its own: `ship` writes the game headers (G4).
 
-`src/report.ts` is where a finished run leaves the page.
+`src/report.ts` is where a finished run leaves the page, and `src/best.ts` keeps the best score.
 
 ## Deployment
 

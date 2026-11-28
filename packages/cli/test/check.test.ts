@@ -197,6 +197,13 @@ describe('M1: the manifest parses strictly', () => {
     assert.deepEqual(rules(m({ ...shellManifest('a'), backend: { kind: 'firebase', functions: ['submit'] } })), ['M1']);
   });
 
+  it('reports a manifest it cannot read, and goes on to the next package', () => {
+    const unreadable = target('a', { 'public/skkuverse.json': null, 'public/skkuverse.json/x': '' });
+    const found = checkApp(unreadable).filter((f) => f.rule === 'M1').map((f) => f.message);
+    assert.equal(found.length, 1);
+    assert.match(found[0]!, /^public\/skkuverse\.json cannot be read: /);
+  });
+
   it('fails text that is not JSON, and a file over the registry cap', () => {
     const notJson = target('a', { 'public/skkuverse.json': '{', 'dist/skkuverse.json': '{' });
     assert.deepEqual(problems(notJson).length, 1);
@@ -289,6 +296,8 @@ describe('C1, C2: the capabilities a page needs are the ones it declares', () =>
       "import { type Share } from '@skkuverse/miniapp';\nlet s: Share;\n",
       "import type { Share } from '@skkuverse/miniapp';\n",
       "// Share.open() is how a page shares\nexport {};\n",
+      "import { Share } from '@skkuverse/miniapp';\nexport type { Share };\n",
+      "import { Share } from '@skkuverse/miniapp';\nexport { type Share };\n",
       "import { Share } from './share';\nShare.open();\n",
       "const handler = { Share: 1 };\nobject.Share = handler;\n",
     ];
@@ -394,6 +403,7 @@ describe('T1 to T3: what a page may not do', () => {
       "import x from 'https://esm.sh/x';",
       "export * from 'http://cdn.example/x.js';",
       "importScripts('https://cdn.example/x.js');",
+      "importScripts('/local.js', 'https://cdn.example/x.js');",
     ];
     for (const source of cases) assert.deepEqual(found(source), ['T2'], source);
   });

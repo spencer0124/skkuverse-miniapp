@@ -85,7 +85,11 @@ const offOrigin = (node: ts.Node | undefined) => {
   return text !== undefined && leavesOrigin(text);
 };
 
-/** Whether the first argument of a `jsx(...)` or `createElement(...)` call is `iframe` and its props name a `src` off the origin. */
+/**
+ * Whether a call has the shape of an element factory making an `<iframe>` of a
+ * `src` off the origin: `iframe`, then a props object. The callee is not read,
+ * because a bundler renames the `jsx` and `createElement` it imports.
+ */
 function isForeignFrameElement(args: readonly ts.Expression[]): boolean {
   const [tag, props] = args;
   if (literalText(tag) !== 'iframe' || props === undefined || !ts.isObjectLiteralExpression(props)) return false;
@@ -139,7 +143,7 @@ export function scriptFacts(sf: ts.SourceFile): ScriptFacts {
     if (callee.kind === ts.SyntaxKind.ImportKeyword) return reference(args[0], 'import()', node);
     const name = dotted(callee);
     if (name === 'require') reference(args[0], 'require', node);
-    else if (name === 'importScripts') reference(args[0], 'importScripts', node);
+    else if (name === 'importScripts') for (const arg of args) reference(arg, 'importScripts', node);
     if (isForeignFrameElement(args)) navigates('renders an <iframe> of another origin', node);
     if (name === undefined) {
       // `(0, eval)(code)`, the form a minifier writes for an indirect eval.
@@ -204,6 +208,8 @@ export function sdkDomainUses(sf: ts.SourceFile, domains: ReadonlySet<string>): 
     if (ts.isPropertyAccessExpression(parent) && parent.name === node) return false;
     if ((ts.isPropertyAssignment(parent) || ts.isPropertyDeclaration(parent) || ts.isMethodDeclaration(parent)) && parent.name === node) return false;
     if (ts.isImportSpecifier(parent) || ts.isImportClause(parent) || ts.isNamespaceImport(parent)) return false;
+    // A type-only export is erased, so it calls nothing.
+    if (ts.isExportSpecifier(parent) && (parent.isTypeOnly || parent.parent.parent.isTypeOnly)) return false;
     if (ts.isQualifiedName(parent) || ts.isTypeQueryNode(parent) || ts.isTypeReferenceNode(parent)) return false;
     if ((ts.isParameter(parent) || ts.isVariableDeclaration(parent) || ts.isBindingElement(parent)) && parent.name === node) return false;
     if (ts.isBindingElement(parent) && parent.propertyName === node) return false;
