@@ -244,10 +244,10 @@ function refuse(code: ProtocolError['code'], message: string): never {
  * state the host reports (`not_declared`, or `unsupported`, which is also what
  * a page outside the app gets), then `invalid_params` for params that weigh
  * more than the method's limit in UTF-8 bytes, that cannot be serialized, or
- * that the method's guard refuses. Returns the params the guard rebuilt, which
- * are what is sent.
+ * that the method's guard refuses, and `cancelled` for a `signal` that has
+ * already aborted. Returns the params the guard rebuilt, which are what is sent.
  */
-function admit(entry: MethodEntry, params: object): object {
+function admit(entry: MethodEntry, params: object, signal?: AbortSignal): object {
   if (!channel().readied) refuse('not_ready', `${entry.name} called before ready()`);
   const state = stateOf(entry);
   if (state !== 'granted') refuse(state, `${entry.name} is ${state}`);
@@ -262,7 +262,17 @@ function admit(entry: MethodEntry, params: object): object {
     refuse('invalid_params', `${entry.name} params are ${bytes} bytes, over ${entry.maxParamsBytes}`);
   }
   const rebuilt = entry.guard(params as Record<string, unknown>);
-  return rebuilt ?? refuse('invalid_params', `${entry.name} params refused`);
+  if (rebuilt === null) refuse('invalid_params', `${entry.name} params refused`);
+  if (signal?.aborted) refuse('cancelled', `${entry.name} was cancelled before it was sent`);
+  return rebuilt;
+}
+
+/**
+ * Hold a request to the gate without sending it: throws the `MiniappError` `request` would throw before it posts, and
+ * returns when it would post. A domain that answers a call itself uses it, so it refuses what the gate refuses first.
+ */
+export function checkRequest<M extends RequestMethod>(method: M, params: RequestParams[M], signal?: AbortSignal): void {
+  admit(findMethod(method)!, params, signal);
 }
 
 function post(message: unknown): void {
@@ -312,8 +322,7 @@ export function request<M extends RequestMethod>(
     if (wait !== null && (!Number.isInteger(wait) || wait < 1 || wait > MAX_TIMEOUT_MS)) {
       return refuse('invalid_params', `timeoutMs must be a whole number from 1 to ${MAX_TIMEOUT_MS}, got ${wait}`);
     }
-    const rebuilt = admit(entry, params);
-    if (signal?.aborted) return reject(new MiniappError({ code: 'cancelled', message: `${method} was cancelled before it was sent` }));
+    const rebuilt = admit(entry, params, signal);
     const ch = channel();
     listen(ch);
     ch.counter += 1;

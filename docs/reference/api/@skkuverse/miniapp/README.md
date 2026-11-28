@@ -147,10 +147,12 @@ is true, and pass the `rewardId` to your backend, which confirms it: a script in
 so it is display state and never proof.
 
 A second call while one is waiting on the app resolves `rate_limited` at once and posts nothing, so a double tap
-asks for one ad.
+asks for one ad. It still rejects what any call rejects first: `not_ready`, `not_declared`, `invalid_params`, and
+`cancelled` for a `signal` that has already aborted.
 
-It waits for the app's one response with no timeout: the page is hidden while the ad runs, and a clock that fired
-would void an ad the player watched. It rejects only when the call could not complete (`busy` while another ad
+Once the app has acked, it waits for the app's one response with no timeout: the page is hidden while the ad
+runs, and a clock that fired would void an ad the player watched. An app that never acks still rejects it
+`internal` after the ack window. It rejects only when the call could not complete (`busy` while another ad
 shows, `cancelled`, `internal`), and when the app answers with something that is no outcome. Never read a
 rejection as a grant.
 

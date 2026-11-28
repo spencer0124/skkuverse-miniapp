@@ -293,6 +293,31 @@ describe('Ads.showRewarded, with an ad already waiting', () => {
     expect(next.value).toEqual({ granted: true, rewardId: 'test-reward-2' });
   });
 
+  it('still refuses what the gate refuses before it answers rate_limited: a bad placement, and a signal that already aborted', async () => {
+    const ad = slowAd();
+    const host = await inApp({ showRewarded: ad.showRewarded });
+    watch(Ads.showRewarded({ placement: 'revive' }));
+    await host.flush();
+
+    const badPlacement = watch(Ads.showRewarded({ placement: 'Revive' }));
+    const aborted = watch(Ads.showRewarded({ placement: 'revive', signal: AbortSignal.abort() }));
+    await host.flush();
+
+    expect(badPlacement.error).toMatchObject({ code: 'invalid_params' });
+    expect(aborted.error).toMatchObject({ code: 'cancelled' });
+    expect(posted(host, 'ads.showRewarded')).toBe(1);
+  });
+
+  it('rejects not_ready for a second call made before ready(), as it does the first, and not rate_limited', async () => {
+    const host = await inApp({ showRewarded: () => GRANT }, {}, { readied: false });
+
+    const calls = [watch(Ads.showRewarded({ placement: 'revive' })), watch(Ads.showRewarded({ placement: 'revive' }))];
+    await host.flush();
+
+    expect(calls.map((call) => (call.error as MiniappError).code)).toEqual(['not_ready', 'not_ready']);
+    expect(host.methods()).toEqual([]);
+  });
+
   it.each(['internal', 'busy'] as const)('takes the next call once the host answered the last with %s', async (code) => {
     const host = await inApp({ showRewarded: () => GRANT });
     host.use({ 'ads.showRewarded': code }, { once: true });
@@ -634,7 +659,8 @@ describe('Ads availability, around an ad the host shows', () => {
   });
 
   it('says nothing about a placement the script did not declare ready', async () => {
-    const host = await inApp({ showRewarded: () => GRANT, available: { revive: false } });
+    let grants = 0;
+    const host = await inApp({ showRewarded: () => ({ granted: true, rewardId: `test-reward-${++grants}` }), available: { revive: false } });
 
     await Ads.showRewarded({ placement: 'revive' });
     await Ads.showRewarded({ placement: 'double-coins' });
