@@ -318,24 +318,8 @@ The presets and the failure modes are two tables. A field passed beside `preset`
 | `no-host` | none | - | No host ever appears: `install()` does nothing, as in a plain browser. |
 | `late-host` | every method | inset top 91 px, bottom 34 px | The host appears 15000 ms after `install()`, later than a game page waits before it calls `onNoHost`. |
 | `slow-init` | every method | inset top 91 px, bottom 34 px | The host answers `game.ready` with `game.init` 2000 ms late. |
-| `old-host:<version>` | what that release grants, below | inset top 91 px, bottom 34 px | An app built on an older SDK release, so a page meets the methods it lacks. |
 
 <!-- docs-gen:end host-presets -->
-
-`old-host:<version>` grants every method added up to that release of `@skkuverse/miniapp`, which is what an app built on it grants:
-
-<!-- docs-gen:begin old-host-versions -->
-
-| Version | Methods it added |
-| --- | --- |
-| `old-host:0.2.0` | `haptic.impact`, `link.open`, `map.openPlace`, `miniapp.open`, `analytics.track`, `app.ready` and `shell.set` |
-| `old-host:0.2.1` | none |
-| `old-host:0.3.0` | `share.open` |
-| `old-host:0.4.0` | `game.ready`, `game.start`, `game.phase`, `game.layout`, `game.haptic` and `game.over` |
-| `old-host:0.4.1` | none |
-| `old-host:0.4.2` | none |
-
-<!-- docs-gen:end old-host-versions -->
 
 A failure mode changes only the method it names. A named method joins the host's capabilities, because `request()` rejects a method the host does not grant with `unsupported` before it posts anything, and without that every failure mode would measure the grant check. A request with no mode resolves `null`.
 
