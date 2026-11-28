@@ -4,4 +4,4 @@
  * `@skkuverse/miniapp/react/ui`.
  */
 export { MiniappRoot, useMiniappRoot, openInAppUrl, type MiniappRootProps } from './MiniappRoot';
-export { useIsInApp, useCapabilities, useCanOpenMap, useCanOpenMiniapp, useViewport } from './hooks';
+export { useIsInApp, useCapabilities, useSupported, useViewport } from './hooks';

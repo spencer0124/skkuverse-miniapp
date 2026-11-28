@@ -72,4 +72,4 @@ Declared capabilities this host cannot serve, which a page meets as `unsupported
 
 ### viewport?
 
-> `optional` **viewport?**: [`Viewport`](../../interfaces/Viewport.md)
+> `optional` **viewport?**: [`Viewport`](../../protocol/interfaces/Viewport.md)

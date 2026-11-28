@@ -285,7 +285,14 @@ export const transforms = {
   'capability-table': () => {
     const { methods, capabilities } = protocolData();
     const unlocks = (grant) => sentenceList(methods.filter((method) => method.grant === grant).map((method) => code(method.name)));
-    return table(['Grant', 'Unlocks'], [...capabilities.map((capability) => [code(capability), unlocks(capability)]), ['the `game` presentation', unlocks('game')]]);
+    return table(
+      ['Grant', 'Unlocks'],
+      [
+        ...capabilities.map((capability) => [code(capability), unlocks(capability)]),
+        [`${code('every-page')}, no capability`, unlocks('every-page')],
+        ['the `game` presentation', unlocks('game')],
+      ],
+    );
   },
 
   'event-table': () => {
@@ -309,6 +316,8 @@ export const transforms = {
     const count = protocolData().methods.filter((method) => method.kind === 'request').length;
     return count === 0 ? 'No request method exists' : `${capitalize(word(count))} request method${count === 1 ? '' : 's'} exist${count === 1 ? 's' : ''}`;
   },
+
+  'host-wait': () => seconds(numberConstant('packages/miniapp/src/watch-host.ts', 'HOST_WAIT_MS')),
 
   'haptic-count': () => word(literalUnion(PARAMS, 'HapticStyle').length),
 

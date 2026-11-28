@@ -100,6 +100,23 @@ describe('parseMessage, game notifications', () => {
     }
   });
 
+  it('drops a map keyed by a name every object inherits, which would shadow its own methods', () => {
+    const inherited = Object.getOwnPropertyNames(Object.prototype).filter((name) => /^[a-zA-Z][a-zA-Z0-9]{0,23}$/.test(name));
+    expect(inherited).toEqual(expect.arrayContaining(['toString', 'valueOf', 'hasOwnProperty', 'constructor', 'isPrototypeOf']));
+    for (const name of inherited) {
+      expect(over({ ...BASE, stats: { [name]: 1 } }), `stats.${name}`).toEqual(PLAIN);
+      expect(over({ ...BASE, stats: { kpm: 1 }, telemetry: { pauses: 0, [name]: 1 } }), `telemetry.${name}`).toEqual({
+        method: 'game.over',
+        params: { ...BASE, stats: { kpm: 1 } },
+      });
+    }
+    // A key that only begins with one of those names is a plain key.
+    expect(over({ ...BASE, stats: { toStringCount: 2, constructors: 3 } })).toEqual({
+      method: 'game.over',
+      params: { ...BASE, stats: { toStringCount: 2, constructors: 3 } },
+    });
+  });
+
   it('carries a telemetry map beside stats, and drops a malformed one alone', () => {
     expect(over({ ...BASE, stats: { kpm: 1 }, telemetry: { minKeyMs: 38, bulkInputs: 2 } })).toEqual({
       method: 'game.over',

@@ -35,9 +35,10 @@ export interface Viewport {
   chrome: Chrome;
 }
 
-export const ZERO_INSETS: Readonly<Insets> = Object.freeze({ top: 0, bottom: 0, left: 0, right: 0 });
+// WHY: `/* @__PURE__ */` lets a bundler drop the constants a page does not read, which it cannot tell of a bare call.
+export const ZERO_INSETS: Readonly<Insets> = /* @__PURE__ */ Object.freeze({ top: 0, bottom: 0, left: 0, right: 0 });
 
-export const ZERO_VIEWPORT: Readonly<Viewport> = Object.freeze({
+export const ZERO_VIEWPORT: Readonly<Viewport> = /* @__PURE__ */ Object.freeze({
   safeArea: ZERO_INSETS,
   contentSafeArea: ZERO_INSETS,
   chrome: 'opaque',

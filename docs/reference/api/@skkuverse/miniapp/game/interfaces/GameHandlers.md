@@ -140,7 +140,7 @@ canvas or other layout done in script.
 
 ##### viewport
 
-[`Viewport`](../../interfaces/Viewport.md)
+[`Viewport`](../../protocol/interfaces/Viewport.md)
 
 #### Returns
 

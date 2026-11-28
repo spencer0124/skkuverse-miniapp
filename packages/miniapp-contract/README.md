@@ -128,7 +128,7 @@ line to print, prints nothing. Each object has the fields of
 `spec`, the heading of the spec that defines the rule.
 
 ```json
-{"id":"club","kind":"app","rule":"N1","level":"error","message":"a click on <a> \"site\" in / navigated to https://example.org/ with no link.open for it. Inside the app, leave the page through openUrl() or handleLinkClick()","spec":"docs/reference/miniapp-spec.md#page"}
+{"id":"club","kind":"app","rule":"N1","level":"error","message":"a click on <a> \"site\" in / navigated to https://example.org/ with no link.open for it. Inside the app, leave the page through Link.open() or Link.handleClick()","spec":"docs/reference/miniapp-spec.md#page"}
 ```
 
 A finding with the level `warn` does not fail the run. The runner prints one for each

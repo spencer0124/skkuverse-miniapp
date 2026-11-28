@@ -11,9 +11,21 @@ audience: public
 
 ## Interfaces
 
-- [BootOptions](interfaces/BootOptions.md)
 - [GameClient](interfaces/GameClient.md)
 - [GameHandlers](interfaces/GameHandlers.md)
+
+## Type Aliases
+
+### BootOptions
+
+> **BootOptions** = `HostWatchOptions`
+
+The client a game page boots through: `bootGame` finds the host, says
+`game.ready`, waits for `game.init`, reports the run and hands the host's
+events to the page. It imports no package, so a game's bundle carries
+nothing beyond this SDK's own code.
+
+`installPageGuard` is what `bootGame` installs first.
 
 ## Variables
 
@@ -21,7 +33,7 @@ audience: public
 
 > `const` **HOST\_POLL\_MS**: `50` = `50`
 
-How often `bootGame` looks for the host while it is not there yet.
+How often `watchHost` looks for the host while it is not there yet.
 
 ***
 
@@ -29,7 +41,7 @@ How often `bootGame` looks for the host while it is not there yet.
 
 > `const` **HOST\_SLOW\_POLL\_MS**: `1000` = `1_000`
 
-How often `bootGame` keeps looking for the host after `HOST_WAIT_MS`.
+How often `watchHost` keeps looking for the host after `HOST_WAIT_MS`.
 
 ***
 
@@ -37,7 +49,9 @@ How often `bootGame` keeps looking for the host after `HOST_WAIT_MS`.
 
 > `const` **HOST\_WAIT\_MS**: `10000` = `10_000`
 
-How long `bootGame` looks every `HOST_POLL_MS` before it calls `onNoHost`.
+How long `watchHost` looks every `HOST_POLL_MS` before it says the host did not come.
+WHY: Android can run the host's first bootstrap on a document it then replaces, and the app injects it again once
+loading ends, which a slow network makes late. 10 s covers that and still bounds a plain browser's wait.
 
 ## Functions
 
@@ -84,4 +98,4 @@ Re-exports [HapticStyle](../README.md#hapticstyle)
 
 ### Viewport
 
-Re-exports [Viewport](../interfaces/Viewport.md)
+Re-exports [Viewport](../protocol/interfaces/Viewport.md)

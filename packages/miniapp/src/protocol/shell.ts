@@ -38,7 +38,7 @@ export interface ShellConfig {
 /** What `shell.set` may change at runtime. `bar` is layout, so manifest only. */
 export type ShellPatch = Partial<Pick<ShellConfig, 'header' | 'statusBar' | 'background'>>;
 
-export const DEFAULT_SHELL: Readonly<ShellConfig> = Object.freeze({
+export const DEFAULT_SHELL: Readonly<ShellConfig> = /* @__PURE__ */ Object.freeze({
   bar: 'bottom',
   header: 'opaque',
   statusBar: 'dark',

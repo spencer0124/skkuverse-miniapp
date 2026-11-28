@@ -13,9 +13,38 @@ Events the app sends, keyed by name, valued by data.
 
 ## Extends
 
+- [`PageHostEvents`](PageHostEvents.md)
 - [`GameHostEvents`](GameHostEvents.md)
 
 ## Properties
+
+### app.back
+
+> **app.back**: `Record`\<`string`, `never`\>
+
+The player pressed Android's back button. The page decides what it means: pause a run, close a sheet or leave.
+
+#### Inherited from
+
+[`PageHostEvents`](PageHostEvents.md).[`app.back`](PageHostEvents.md#appback)
+
+***
+
+### app.visibility
+
+> **app.visibility**: `object`
+
+The page was hidden or shown again: the app went to the background, or another screen covers it. A page that runs a clock pauses itself while it is not visible.
+
+#### visible
+
+> **visible**: `boolean`
+
+#### Inherited from
+
+[`PageHostEvents`](PageHostEvents.md).[`app.visibility`](PageHostEvents.md#appvisibility)
+
+***
 
 ### game.init
 
@@ -91,4 +120,10 @@ The player's sound setting changed.
 
 ### viewport.changed
 
-> **viewport.changed**: [`Viewport`](../../interfaces/Viewport.md)
+> **viewport.changed**: [`Viewport`](Viewport.md)
+
+The safe-area insets changed, after a rotation for example.
+
+#### Inherited from
+
+[`PageHostEvents`](PageHostEvents.md).[`viewport.changed`](PageHostEvents.md#viewportchanged)

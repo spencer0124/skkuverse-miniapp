@@ -39,8 +39,8 @@ to a request is logged as the event `response`, with the response as its data.
 
 The protocol contract every game page keeps, by name:
 
-- `every-message-parses`: each message parses as a `game.*` notification or `haptic.impact`.
-- `first-message-ready`: the first message is `game.ready`.
+- `every-message-parses`: each message parses as an `app.*` or `game.*` notification or `haptic.impact`.
+- `first-message-ready`: the first message that is not an `app.*` one is `game.ready`.
 - `no-start-before-init`: no `game.start` before the host sent `game.init`.
 - `start-before-over`: every `game.over` belongs to a run that `game.start` began.
 - `one-over-per-run`: at most one `game.over` per run.
@@ -128,7 +128,7 @@ otherwise, and the host serves the game methods to a game alone. Pass
 
 ###### granted.viewport
 
-> `readonly` **viewport**: [`Viewport`](../interfaces/Viewport.md) = `IPHONE_VIEWPORT`
+> `readonly` **viewport**: [`Viewport`](../protocol/interfaces/Viewport.md) = `IPHONE_VIEWPORT`
 
 ##### late-host
 
@@ -152,7 +152,7 @@ otherwise, and the host serves the game methods to a game alone. Pass
 
 ###### late-host.viewport
 
-> `readonly` **viewport**: [`Viewport`](../interfaces/Viewport.md) = `IPHONE_VIEWPORT`
+> `readonly` **viewport**: [`Viewport`](../protocol/interfaces/Viewport.md) = `IPHONE_VIEWPORT`
 
 ##### no-host
 
@@ -188,7 +188,7 @@ otherwise, and the host serves the game methods to a game alone. Pass
 
 ###### nothing-granted.viewport
 
-> `readonly` **viewport**: [`Viewport`](../interfaces/Viewport.md) = `IPHONE_VIEWPORT`
+> `readonly` **viewport**: [`Viewport`](../protocol/interfaces/Viewport.md) = `IPHONE_VIEWPORT`
 
 ##### slow-init
 
@@ -212,13 +212,13 @@ otherwise, and the host serves the game methods to a game alone. Pass
 
 ###### slow-init.viewport
 
-> `readonly` **viewport**: [`Viewport`](../interfaces/Viewport.md) = `IPHONE_VIEWPORT`
+> `readonly` **viewport**: [`Viewport`](../protocol/interfaces/Viewport.md) = `IPHONE_VIEWPORT`
 
 ***
 
 ### IPHONE\_VIEWPORT
 
-> `const` **IPHONE\_VIEWPORT**: [`Viewport`](../interfaces/Viewport.md)
+> `const` **IPHONE\_VIEWPORT**: [`Viewport`](../protocol/interfaces/Viewport.md)
 
 The iPhone overlay layout of the app's shell: 47 px of status bar plus a 44 px
 header on top (inset 91 px), and a 34 px home indicator at the bottom. Measured

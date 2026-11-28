@@ -12,9 +12,9 @@ test('templates/game keeps the game contract', async () => {
     load: () => import(/* @vite-ignore */ template('src/main.ts')),
   });
   assertContract(result);
-  // Three scripted runs, each started and ended once, after one handshake.
+  // Three scripted runs, each started and ended once, after one handshake: app.ready, then game.ready.
   const methods = result.host.methods();
-  expect(methods[0]).toBe('game.ready');
+  expect(methods.slice(0, 2)).toEqual(['app.ready', 'game.ready']);
   expect(methods.filter((m) => m === 'game.start')).toHaveLength(3);
   expect(methods.filter((m) => m === 'game.over')).toHaveLength(3);
 });

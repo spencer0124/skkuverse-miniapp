@@ -19,8 +19,10 @@ export {
   type GameOver,
   type GameInit,
   type HostEvents,
+  type PageHostEvents,
   type GameHostEvents,
   type HostEvent,
+  type PageHostEvent,
   type GameHostEvent,
   type GameEventMessage,
 } from './events';
@@ -50,7 +52,15 @@ export {
   type RequestParams,
   type PageGrants,
 } from './methods';
-export { CAPABILITIES, resolveCapabilities, type Capability, type CapabilityState, type Presentation } from './capability';
+export {
+  CAPABILITIES,
+  capabilityState,
+  resolveCapabilities,
+  type Capability,
+  type CapabilityMap,
+  type CapabilityState,
+  type Presentation,
+} from './capability';
 export { ID_PATTERN, FUNCTION_NAME_PATTERN, callableName } from './callable';
 export {
   DEFAULT_SHELL,

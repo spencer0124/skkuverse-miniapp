@@ -102,7 +102,7 @@ describe('the fixtures', () => {
       kind: 'app',
       rule: 'N1',
       level: 'error',
-      message: 'a click on <a> "site" in / navigated to https://example.org/ with no link.open for it. Inside the app, leave the page through openUrl() or handleLinkClick()',
+      message: 'a click on <a> "site" in / navigated to https://example.org/ with no link.open for it. Inside the app, leave the page through Link.open() or Link.handleClick()',
       spec: 'docs/reference/miniapp-spec.md#page',
     });
   });

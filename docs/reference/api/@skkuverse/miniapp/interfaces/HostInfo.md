@@ -9,6 +9,20 @@ audience: public
 
 # Interface: HostInfo
 
+The skkuverse miniapp SDK.
+
+Every call is a method of a domain: `Haptic.impact()`, `Link.open()`,
+`Share.open()`. A page awaits `App.ready()` once it has rendered, and every
+other call throws a `MiniappError` until it resolves. A call the host does not
+serve throws one too, with `not_declared` when the manifest does not name the
+capability and `unsupported` when this app cannot serve it, and so does a call
+outside the app. Each domain's `isSupported()` says which before a page draws
+the button that makes the call.
+
+`@skkuverse/miniapp/protocol` is the contract alone, `@skkuverse/miniapp/react`
+the root component and hooks, `@skkuverse/miniapp/react/ui` the SDS-styled
+components.
+
 ## Properties
 
 ### capabilities

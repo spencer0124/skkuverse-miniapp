@@ -13,7 +13,7 @@ audience: public
 
 ### capabilities
 
-> **capabilities**: `Readonly`\<`Record`\<[`Capability`](../README.md#capability), [`CapabilityState`](../README.md#capabilitystate)\>\>
+> **capabilities**: [`CapabilityMap`](../README.md#capabilitymap)
 
 `resolveCapabilities` builds it from the registry's manifest and what the host supports.
 
@@ -37,4 +37,4 @@ in any frame but the top one. Required for a game host.
 
 ### viewport
 
-> **viewport**: [`Viewport`](../../interfaces/Viewport.md)
+> **viewport**: [`Viewport`](Viewport.md)

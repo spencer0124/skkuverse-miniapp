@@ -20,7 +20,7 @@ test('templates/game keeps the game contract with a host that comes after onNoHo
   );
   assertContract(result);
   const methods = result.host.methods();
-  expect(methods[0]).toBe('game.ready');
+  expect(methods.slice(0, 2)).toEqual(['app.ready', 'game.ready']);
   expect(methods.filter((m) => m === 'game.start')).toHaveLength(3);
   expect(methods.filter((m) => m === 'game.over')).toHaveLength(3);
 });
