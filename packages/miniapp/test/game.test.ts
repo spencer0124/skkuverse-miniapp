@@ -270,6 +270,27 @@ describe('reporting', () => {
     client.over({ score: 1, ticks: 1, hit: null, revives: 0, revivesLeft: 0 });
     expect(sent).toEqual([]);
   });
+
+  it('is a no-op while the host is injected but the handshake is not done: the window before the next search tick', async () => {
+    const { client } = boot();
+    await vi.advanceTimersByTimeAsync(1_020);
+    hostArrives();
+    const rect = { x: 10, y: 20, width: 300, height: 400 };
+
+    expect(() => {
+      client.layout(rect);
+      client.haptic('light');
+      client.phase('ready');
+      client.over({ score: 1, ticks: 1, hit: null, revives: 0, revivesLeft: 0 });
+    }).not.toThrow();
+    expect(sent).toEqual([]);
+
+    await vi.advanceTimersByTimeAsync(60);
+    expect(methods()).toEqual(['app.ready', 'game.ready']);
+    client.layout(rect);
+    client.haptic('light');
+    expect(methods()).toEqual(['app.ready', 'game.ready', 'game.layout', 'haptic.impact']);
+  });
 });
 
 describe('the page guard and audio', () => {

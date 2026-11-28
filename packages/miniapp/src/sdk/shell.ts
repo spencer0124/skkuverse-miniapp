@@ -1,10 +1,10 @@
 import type { ShellPatch } from '../protocol/shell';
-import { isGranted, notify } from '../transport';
+import { isCallable, notify } from '../transport';
 
 /** The bar the app draws around the page. Needs the `shell` capability. */
 export const Shell = {
-  /** Whether the app lets this page change its bar. */
-  isSupported: () => isGranted('shell.set'),
+  /** Whether the app lets this page change its bar: true once `App.ready()` has resolved and the app grants `shell`. */
+  isSupported: () => isCallable('shell.set'),
 
   /**
    * Change the bar mid-session: `header: 'overlay'` to play full-bleed,

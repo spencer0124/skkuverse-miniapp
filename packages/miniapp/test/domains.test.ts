@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Analytics, App, Haptic, Link, Map, Miniapp, MiniappError, Share, Shell, Viewport } from '../src';
+import { Analytics, App, CampusMap, Haptic, Link, Miniapp, MiniappError, Share, Shell, Viewport } from '../src';
 import type { Capability, Viewport as ViewportState } from '../src/protocol';
 import { createFakeHost, IPHONE_VIEWPORT, type FakeHost, type FakeHostOptions } from '../src/testing';
 
@@ -82,7 +82,7 @@ describe('the gate', () => {
     const host = await inApp();
     Haptic.impact('light');
     Link.open('https://example.com', { appUrl: 'spotify:track:1' });
-    Map.openPlace('event:42');
+    CampusMap.openPlace('event:42');
     Miniapp.open('mukja/menu');
     Share.open({ url: 'https://skkuverse.com/p/m/x', text: 'hi' });
     Analytics.track('spin', { n: 1 });
@@ -105,7 +105,7 @@ describe('the gate', () => {
     const host = await inApp();
     expect(error(() => Share.open({ url: 'skkuverse:///m/x' }))).toMatchObject({ code: 'invalid_params' });
     expect(error(() => Haptic.impact('huge' as never))).toMatchObject({ code: 'invalid_params' });
-    expect(error(() => Map.openPlace(''))).toMatchObject({ code: 'invalid_params' });
+    expect(error(() => CampusMap.openPlace(''))).toMatchObject({ code: 'invalid_params' });
     expect(host.methods()).toEqual(['app.ready']);
   });
 
@@ -141,7 +141,7 @@ describe('the gate', () => {
 
 describe('outside the app', () => {
   it('reports every domain unsupported, and refuses every call', () => {
-    for (const domain of [App, Haptic, Link, Map, Miniapp, Share, Analytics, Shell, Viewport]) {
+    for (const domain of [App, Haptic, Link, CampusMap, Miniapp, Share, Analytics, Shell, Viewport]) {
       expect(domain.isSupported()).toBe(false);
     }
     expect(App.info()).toMatchObject({ inApp: false, protocol: 0 });
@@ -208,14 +208,14 @@ describe('a host older than the SDK', () => {
     expect(Link.isSupported()).toBe(false);
     Haptic.impact('light');
     expect(error(() => Link.open('https://example.com'))).toMatchObject({ name: 'MiniappError', code: 'unsupported' });
-    expect(error(() => Map.openPlace('event:1'))).toMatchObject({ code: 'unsupported' });
+    expect(error(() => CampusMap.openPlace('event:1'))).toMatchObject({ code: 'unsupported' });
     expect(posted.map((message) => message.method)).toEqual(['app.ready', 'haptic.impact']);
   });
 
   it('is still a host with an empty map: every capability is unsupported, and the handshake still goes out', async () => {
     const posted = olderHost({});
     await expect(App.ready()).resolves.toMatchObject({ inApp: true });
-    for (const domain of [Haptic, Link, Map, Miniapp, Share, Analytics, Shell]) expect(domain.isSupported()).toBe(false);
+    for (const domain of [Haptic, Link, CampusMap, Miniapp, Share, Analytics, Shell]) expect(domain.isSupported()).toBe(false);
     expect(App.isSupported()).toBe(true);
     expect(posted.map((message) => message.method)).toEqual(['app.ready']);
   });
@@ -249,7 +249,7 @@ describe('isSupported', () => {
   it('is true only for a capability whose state is granted', async () => {
     await inApp({ capabilities: ['haptic', 'share', 'map'], unsupported: ['share'] });
     expect(Haptic.isSupported()).toBe(true);
-    expect(Map.isSupported()).toBe(true);
+    expect(CampusMap.isSupported()).toBe(true);
     expect(Share.isSupported()).toBe(false);
     expect(Link.isSupported()).toBe(false);
     expect(Miniapp.isSupported()).toBe(false);
@@ -263,10 +263,31 @@ describe('isSupported', () => {
     expect(Viewport.isSupported()).toBe(true);
   });
 
-  it('can be read before ready(): the host injects the capabilities before the page loads', async () => {
-    await inApp({ capabilities: ['haptic'] }, { readied: false });
+  it('means callable now: false for every gated domain until ready() resolves, then the capability state', async () => {
+    const host = await inApp({ capabilities: ['haptic', 'share', 'map'], unsupported: ['share'] }, { readied: false });
+    const gated = [Haptic, Link, CampusMap, Miniapp, Share, Analytics, Shell];
+    for (const domain of gated) expect(domain.isSupported()).toBe(false);
+    expect(error(() => Haptic.impact('light'))).toMatchObject({ code: 'not_ready' });
+
+    await App.ready();
     expect(Haptic.isSupported()).toBe(true);
+    expect(CampusMap.isSupported()).toBe(true);
+    expect(Share.isSupported()).toBe(false);
     expect(Link.isSupported()).toBe(false);
+    expect(host.methods()).toEqual(['app.ready']);
+  });
+
+  it('stays false for a page that never calls ready(), though the host is there and grants the capability', async () => {
+    await inApp({ capabilities: ['haptic'] }, { readied: false });
+    expect(Haptic.isSupported()).toBe(false);
+    expect(error(() => Haptic.impact('light'))).toMatchObject({ code: 'not_ready' });
+  });
+
+  it('is true for App and Viewport as soon as the host is there, which is what ready() and the viewport read need', async () => {
+    await inApp({ capabilities: [] }, { readied: false });
+    expect(App.isSupported()).toBe(true);
+    expect(Viewport.isSupported()).toBe(true);
+    expect(Viewport.get()).toEqual(IPHONE_VIEWPORT);
   });
 });
 
@@ -291,6 +312,19 @@ describe('Link.handleClick', () => {
     const preventDefault = vi.fn();
     Link.handleClick({ preventDefault }, 'https://example.com');
     expect(preventDefault).not.toHaveBeenCalled();
+  });
+
+  it('leaves the anchor to the browser before ready() resolves, and throws nothing', async () => {
+    const host = await inApp({}, { readied: false });
+    const preventDefault = vi.fn();
+    expect(() => Link.handleClick({ preventDefault }, 'https://example.com')).not.toThrow();
+    expect(preventDefault).not.toHaveBeenCalled();
+    expect(host.methods()).toEqual([]);
+
+    await App.ready();
+    Link.handleClick({ preventDefault }, 'https://example.com');
+    expect(preventDefault).toHaveBeenCalledOnce();
+    expect(host.messages.at(-1)).toEqual({ method: 'link.open', params: { url: 'https://example.com' } });
   });
 });
 

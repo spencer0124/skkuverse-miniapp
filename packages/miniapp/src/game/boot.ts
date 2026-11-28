@@ -2,7 +2,7 @@ import { MESSAGE_EVENT, parseGameEvent, type GameInit } from '../protocol/events
 import type { GameOver, GamePhase, GameRect, HapticStyle } from '../protocol/params';
 import { isViewport, type Viewport } from '../protocol/viewport';
 import { App } from '../sdk/app';
-import { host, isGranted, notify } from '../transport';
+import { host, isCallable, notify } from '../transport';
 import { watchHost, type HostWatchOptions } from '../watch-host';
 import { installPageGuard } from './guard';
 
@@ -52,7 +52,7 @@ export interface GameHandlers {
 
 export type BootOptions = HostWatchOptions;
 
-/** What a page reports through. Every call is a no-op outside a game host. */
+/** What a page reports through. Every call is a no-op outside a game host, and before its `App.ready()` has resolved. */
 export interface GameClient {
   /** What `game.init` said, or null before it arrived. */
   readonly init: GameInit | null;
@@ -162,8 +162,8 @@ export function bootGame(handlers: GameHandlers, options: BootOptions = {}): Gam
     options,
   );
 
-  /** A call is a no-op outside a game host, as it always has been. */
-  const live = () => isGranted('game.ready');
+  /** A call is a no-op outside a game host that has finished the handshake, as it always has been. */
+  const live = () => isCallable('game.ready');
 
   return {
     get init() {
@@ -181,7 +181,7 @@ export function bootGame(handlers: GameHandlers, options: BootOptions = {}): Gam
       if (live()) notify('game.layout', { rect });
     },
     haptic(style) {
-      if (isGranted('haptic.impact')) notify('haptic.impact', { style });
+      if (isCallable('haptic.impact')) notify('haptic.impact', { style });
     },
     over(result) {
       if (live()) notify('game.over', result);

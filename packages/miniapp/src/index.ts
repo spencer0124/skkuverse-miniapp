@@ -17,7 +17,7 @@ export { MiniappError, type HostInfo } from './transport';
 export { App, type AppEvent, type ReadyOptions } from './sdk/app';
 export { Haptic, type HapticStyle } from './sdk/haptic';
 export { Link, type LinkOptions } from './sdk/link';
-export { Map } from './sdk/map';
+export { CampusMap } from './sdk/campus-map';
 export { Miniapp } from './sdk/miniapp';
 export { Share, type ShareOptions } from './sdk/share';
 export { Analytics } from './sdk/analytics';

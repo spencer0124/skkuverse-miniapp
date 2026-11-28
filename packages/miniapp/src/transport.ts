@@ -87,8 +87,10 @@ type Pending = { resolve(value: unknown): void; reject(error: MiniappError): voi
 /** What one page's transport remembers. It belongs to the window, so a page that is loaded again starts over. */
 export interface Channel {
   ready: Promise<HostInfo> | undefined;
-  /** Whether `ready()` resolved: the host is there and has been told. */
+  /** Whether `ready()` resolved: the host is there and has been told. Every call but the handshake's own waits for it. */
   readied: boolean;
+  /** Called once, when `readied` becomes true. The hooks follow it, so a button drawn before it is redrawn after. */
+  readyListeners: Set<() => void>;
   /** Whether the host was last told that the page handles the back button. */
   intercepting: boolean;
   pending: Map<string, Pending>;
@@ -104,10 +106,23 @@ export function channel(): Channel {
   const key = typeof window === 'undefined' ? NO_WINDOW : window;
   let found = channels.get(key);
   if (!found) {
-    found = { ready: undefined, readied: false, intercepting: false, pending: new Map(), listeners: new Map(), listening: false, counter: 0 };
+    found = { ready: undefined, readied: false, readyListeners: new Set(), intercepting: false, pending: new Map(), listeners: new Map(), listening: false, counter: 0 };
     channels.set(key, found);
   }
   return found;
+}
+
+/** Call every callback, so one that throws does not stop the rest. Its error still surfaces, on a microtask of its own. */
+function callEach<A>(callbacks: Iterable<(arg: A) => void>, arg: A): void {
+  for (const callback of [...callbacks]) {
+    try {
+      callback(arg);
+    } catch (error) {
+      queueMicrotask(() => {
+        throw error;
+      });
+    }
+  }
 }
 
 function listen(ch: Channel): void {
@@ -130,7 +145,7 @@ function listen(ch: Channel): void {
       if (!callbacks || callbacks.size === 0) return;
       const data = parsePageEvent(msg.event as PageHostEvent, msg.data);
       if (data === null) return;
-      for (const cb of [...callbacks]) cb(data);
+      callEach(callbacks, data);
     }
   });
 }
@@ -147,8 +162,44 @@ export function isGranted(method: Method): boolean {
   return entry !== undefined && stateOf(entry) === 'granted';
 }
 
-/** What the SDK itself sends while it brings the page up, before `ready()` resolves: the handshake, and the back button's interception. */
-const BEFORE_READY: ReadonlySet<Method> = new Set<Method>(['app.ready', 'app.interceptBack']);
+/**
+ * Whether a call of `method` would pass the gate now: the page is ready and the host grants it. This is what a
+ * domain's `isSupported()` answers, so a button drawn on it is a button whose call works.
+ */
+export function isCallable(method: Method): boolean {
+  return channel().readied && isGranted(method);
+}
+
+/**
+ * Call `listener` once, when the page becomes ready. The one signal a hook follows, instead of polling `isCallable`:
+ * the host's capabilities never change after it is injected, so readiness is the only thing that turns a call on.
+ * Returns the function that stops it.
+ */
+export function onReadyChange(listener: () => void): () => void {
+  const { readyListeners } = channel();
+  readyListeners.add(listener);
+  return () => {
+    readyListeners.delete(listener);
+  };
+}
+
+/**
+ * Run the sends that bring the page up with the gate open to them, then announce that the page is ready. A send that
+ * throws shuts the gate again and announces nothing.
+ * WHY: the gate opens before the sends, because the fake host delivers the events it held while it takes `app.ready`,
+ * and a handler of one must be able to call the SDK, as it can when the real host delivers them a moment later.
+ */
+export function handshake(sends: () => void): void {
+  const ch = channel();
+  ch.readied = true;
+  try {
+    sends();
+  } catch (error) {
+    ch.readied = false;
+    throw error;
+  }
+  callEach(ch.readyListeners, undefined);
+}
 
 function refuse(code: ProtocolError['code'], message: string): never {
   throw new MiniappError({ code, message });
@@ -164,11 +215,9 @@ function refuse(code: ProtocolError['code'], message: string): never {
  * are what is sent.
  */
 function admit(entry: MethodEntry, params: object): object {
-  if (!channel().readied && !BEFORE_READY.has(entry.name)) {
-    refuse('not_ready', `${entry.name} was called before ready() resolved`);
-  }
+  if (!channel().readied) refuse('not_ready', `${entry.name} called before ready()`);
   const state = stateOf(entry);
-  if (state !== 'granted') refuse(state, `${entry.name} is not available here: ${state}`);
+  if (state !== 'granted') refuse(state, `${entry.name} is ${state}`);
   let bytes: number;
   try {
     // A page runs in a web view or a browser, and every one has `TextEncoder`: the app's own engine, which may not, parses with `utf8Bytes`.
@@ -177,10 +226,10 @@ function admit(entry: MethodEntry, params: object): object {
     return refuse('invalid_params', `${entry.name} params cannot be serialized`);
   }
   if (bytes > entry.maxParamsBytes) {
-    refuse('invalid_params', `${entry.name} params weigh ${bytes} bytes, over its limit of ${entry.maxParamsBytes}`);
+    refuse('invalid_params', `${entry.name} params are ${bytes} bytes, over ${entry.maxParamsBytes}`);
   }
   const rebuilt = entry.guard(params as Record<string, unknown>);
-  return rebuilt ?? refuse('invalid_params', `${entry.name} params are not what the method takes`);
+  return rebuilt ?? refuse('invalid_params', `${entry.name} params refused`);
 }
 
 function post(message: unknown): void {

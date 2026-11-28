@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { resolveCapabilities } from '../src/protocol';
-import { Haptic, Map } from '../src';
+import { App, CampusMap, Haptic } from '../src';
 import { MiniappRoot, useIsInApp, useSupported } from '../src/react';
 
 // Server rendering needs no DOM. The layout effect that sets CSS variables
@@ -14,7 +14,7 @@ function Probe() {
 function Support() {
   return (
     <span>
-      {useSupported(Haptic) ? 'haptic' : 'no-haptic'} {useSupported(Map) ? 'map' : 'no-map'}
+      {useSupported(Haptic) ? 'haptic' : 'no-haptic'} {useSupported(CampusMap) ? 'map' : 'no-map'}
     </span>
   );
 }
@@ -78,26 +78,43 @@ describe('MiniappRoot', () => {
     expect(html).toContain('in-app');
   });
 
-  it('tells a page which domains the app serves it', () => {
-    const win = Object.assign(new EventTarget(), {
-      ReactNativeWebView: { postMessage: () => {} },
-      skkuverse: {
-        protocol: 3,
-        presentation: 'shell',
-        capabilities: resolveCapabilities(['haptic', 'map'], ['haptic']),
-        getViewport: () => null,
-        receive: () => {},
-      },
+  describe('which domains the app serves a page', () => {
+    function appServing() {
+      const win = Object.assign(new EventTarget(), {
+        ReactNativeWebView: { postMessage: () => {} },
+        skkuverse: {
+          protocol: 3,
+          presentation: 'shell',
+          capabilities: resolveCapabilities(['haptic', 'map'], ['haptic']),
+          getViewport: () => null,
+          receive: () => {},
+        },
+      });
+      vi.stubGlobal('window', win);
+      vi.stubGlobal('location', { hostname: 'mukja.mini.skkuverse.com' });
+    }
+    const render = () =>
+      renderToString(
+        <MiniappRoot id="mukja">
+          <Support />
+        </MiniappRoot>,
+      );
+
+    it('says none until the page is ready, whatever the host grants', () => {
+      appServing();
+      const html = render();
+      expect(html).toContain('no-haptic');
+      expect(html).toContain('no-map');
     });
-    vi.stubGlobal('window', win);
-    vi.stubGlobal('location', { hostname: 'mukja.mini.skkuverse.com' });
-    const html = renderToString(
-      <MiniappRoot id="mukja">
-        <Support />
-      </MiniappRoot>,
-    );
-    expect(html).toContain('haptic');
-    expect(html).toContain('no-map');
+
+    it('says which once the page is ready', async () => {
+      appServing();
+      await App.ready();
+      const html = render();
+      expect(html).toContain('haptic');
+      expect(html).not.toContain('no-haptic');
+      expect(html).toContain('no-map');
+    });
   });
 
   it('makes hooks throw outside it', () => {

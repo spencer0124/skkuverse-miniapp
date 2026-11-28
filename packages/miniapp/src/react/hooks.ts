@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { App } from '../sdk/app';
 import { Viewport } from '../sdk/viewport';
-import type { HostInfo } from '../transport';
+import { onReadyChange, type HostInfo } from '../transport';
 import { useMiniappRoot } from './MiniappRoot';
 
 // The app injects `window.skkuverse` before the page's script runs, so whether
 // the page is in the app, and what it grants, cannot change during a page's
-// life. Each is read once, on mount. The viewport does change, and is followed.
+// life: each is read once, on mount. Two things do change: whether a call works
+// yet, which turns on when `App.ready()` resolves (`useSupported`), and the
+// viewport (`useViewport`).
 
 export function useIsInApp(): boolean {
   useMiniappRoot();
@@ -19,12 +21,15 @@ export function useCapabilities(): HostInfo {
 }
 
 /**
- * Whether the app serves a domain to this page: `useSupported(Map)`. A button
- * that calls the domain must not be drawn otherwise.
+ * Whether a domain's calls work now: `useSupported(CampusMap)`. False until
+ * `App.ready()` resolves, and the component renders again when it does. A
+ * button that calls the domain must not be drawn otherwise.
  */
 export function useSupported(domain: { isSupported(): boolean }): boolean {
   useMiniappRoot();
-  return useState(() => domain.isSupported())[0];
+  const read = () => domain.isSupported();
+  // WHY: a miniapp renders on the client only, so the server snapshot is the same read.
+  return useSyncExternalStore(onReadyChange, read, read);
 }
 
 /** The current viewport, re-rendering when the app reports a change. */

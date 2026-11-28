@@ -5,7 +5,7 @@ export type Viewport = ViewportState;
 
 /** Where content may go, relative to the WebView. */
 export const Viewport = {
-  /** Whether the app reports the viewport. Outside it every inset is zero. */
+  /** Whether the app reports the viewport: true once the host object is there, and reading it needs no `App.ready()`. Outside it every inset is zero. */
   isSupported: isInApp,
 
   /**

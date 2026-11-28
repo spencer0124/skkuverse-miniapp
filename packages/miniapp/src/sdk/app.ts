@@ -1,5 +1,5 @@
 import type { PageHostEvents } from '../protocol/events';
-import { channel, host, hostInfo, isGranted, listenerCount, MiniappError, notify, subscribe, type HostInfo } from '../transport';
+import { channel, handshake, host, hostInfo, isGranted, listenerCount, MiniappError, notify, subscribe, type HostInfo } from '../transport';
 import { watchHost, type HostWatchOptions } from '../watch-host';
 
 /** How long `App.ready` looks for the host, and how often. */
@@ -8,11 +8,14 @@ export type ReadyOptions = HostWatchOptions;
 /** The events the host sends every page about the app around it. */
 export type AppEvent = 'app.back' | 'app.visibility';
 
-/** Tell the host whether the page handles the back button, when that differs from what it was last told. */
+/**
+ * Tell the host whether the page handles the back button, when that differs from what it was last told. Not before
+ * `ready()`: until then the host keeps its default, and `ready()` announces a subscriber that came first.
+ */
 function syncInterception(): void {
   const ch = channel();
   const wanted = listenerCount('app.back') > 0;
-  if (!host() || wanted === ch.intercepting) return;
+  if (!ch.readied || wanted === ch.intercepting) return;
   notify('app.interceptBack', { enabled: wanted });
   ch.intercepting = wanted;
 }
@@ -22,7 +25,10 @@ function syncInterception(): void {
  * declare it: the host serves it to any page it hosts.
  */
 export const App = {
-  /** Whether the page runs inside the app. */
+  /**
+   * Whether the page runs inside the app: true once the host object is there, before `ready()` resolves, because
+   * `ready()` is what it opens. A page that calls `close()` waits for `ready()` first.
+   */
   isSupported: () => isGranted('app.ready'),
 
   /** What the host says about this page and each capability, or that no host is there. */
@@ -36,9 +42,13 @@ export const App = {
    * Resolves once the injected host object is there, however late the app
    * injects it, after sending `app.ready`. Rejects with `unsupported` when none
    * appears within `waitMs`, as in a plain browser, and a later call looks
-   * again. Every other call throws `not_ready` until this resolves. One page,
-   * one handshake: a call while it is pending, or after it resolved, returns
-   * the same promise.
+   * again. Every other call throws `not_ready` until this resolves, and every
+   * other domain's `isSupported()` is false until then. One page, one
+   * handshake: a call while it is pending, or after it resolved, returns the
+   * same promise, and its `options` apply to the first search only.
+   *
+   * A page that renders inside `MiniappRoot` need not call it: the root does,
+   * once it has mounted.
    */
   ready(options: ReadyOptions = {}): Promise<HostInfo> {
     const ch = channel();
@@ -49,18 +59,19 @@ export const App = {
         host,
         () => {
           try {
-            syncInterception();
-            notify('app.ready', {});
+            handshake(() => {
+              syncInterception();
+              notify('app.ready', {});
+            });
           } catch (error) {
             reject(error);
             return;
           }
-          ch.readied = true;
           resolve(hostInfo());
         },
         () => {
           stop?.();
-          reject(new MiniappError({ code: 'unsupported', message: 'no host appeared: this page is not in the app' }));
+          reject(new MiniappError({ code: 'unsupported', message: 'no host appeared: not in the app' }));
         },
         options,
       );
@@ -92,7 +103,14 @@ export const App = {
    */
   subscribe<E extends AppEvent>(event: E, handler: (data: PageHostEvents[E]) => void): () => void {
     const off = subscribe(event, handler);
-    if (event === 'app.back') syncInterception();
+    if (event === 'app.back') {
+      try {
+        syncInterception();
+      } catch (error) {
+        off();
+        throw error;
+      }
+    }
     return () => {
       off();
       if (event === 'app.back') syncInterception();

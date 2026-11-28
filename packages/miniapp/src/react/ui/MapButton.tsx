@@ -1,25 +1,26 @@
 import type { ReactNode } from 'react';
 import { Button, type ButtonProps } from '@skkuverse/ui';
-import { Map as MapDomain } from '../../sdk/map';
+import { CampusMap } from '../../sdk/campus-map';
 import { useSupported } from '../hooks';
 
 export interface MapButtonProps extends Omit<ButtonProps, 'onClick' | 'children'> {
-  /** `[<kind>:]<placeId>`, as `Map.openPlace` takes it. */
+  /** `[<kind>:]<placeId>`, as `CampusMap.openPlace` takes it. */
   place: string;
   children: ReactNode;
 }
 
 /**
  * Opens the app's campus map on `place`, closing this page. Renders nothing
- * unless the host app says it can: in a plain browser there is no map to open,
- * and a button that does nothing is worse than none.
+ * until the map can be opened, which is once `App.ready()` has resolved and the
+ * app serves `map`: in a plain browser there is no map to open, and a button
+ * that does nothing is worse than none.
  *
  * Defaults to a full-width weak primary button. Every `Button` prop overrides
- * them; for a different element altogether, use `useSupported(Map)` and
- * `Map.openPlace` directly.
+ * them; for a different element altogether, use `useSupported(CampusMap)` and
+ * `CampusMap.openPlace` directly.
  */
 export function MapButton({ place, children, ...rest }: MapButtonProps) {
-  const canOpen = useSupported(MapDomain);
+  const canOpen = useSupported(CampusMap);
   if (!canOpen) return null;
   return (
     // `block` at full width, as BottomCTA does it, rather than `display="full"`:
@@ -33,7 +34,7 @@ export function MapButton({ place, children, ...rest }: MapButtonProps) {
       style={{ width: '100%' }}
       containerStyle={{ borderRadius: 16 }}
       {...rest}
-      onClick={() => MapDomain.openPlace(place)}
+      onClick={() => CampusMap.openPlace(place)}
     >
       {children}
     </Button>

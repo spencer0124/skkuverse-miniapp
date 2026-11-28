@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App, Haptic, MiniappError, Viewport } from '../src';
 import { HOST_WAIT_MS } from '../src/game';
 import { createFakeHost, IPHONE_VIEWPORT, type FakeHost, type FakeHostOptions } from '../src/testing';
+import { listenerCount, onReadyChange } from '../src/transport';
 
 type Page = EventTarget & Record<string, unknown>;
 let win: Page;
@@ -131,6 +132,79 @@ describe('App.ready', () => {
   });
 });
 
+describe('the readiness signal', () => {
+  it('tells a listener once, when ready() resolves, and not before', async () => {
+    vi.useFakeTimers();
+    const host = app({ hostDelayMs: 1_000 });
+    host.install();
+    const told = vi.fn();
+    onReadyChange(told);
+    const ready = App.ready();
+    await vi.advanceTimersByTimeAsync(900);
+    expect(told).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(200);
+    await ready;
+    expect(told).toHaveBeenCalledOnce();
+    await App.ready();
+    expect(told).toHaveBeenCalledOnce();
+  });
+
+  it('stops telling a listener that unsubscribed', async () => {
+    const host = app();
+    host.install();
+    const told = vi.fn();
+    onReadyChange(told)();
+    await App.ready();
+    expect(told).not.toHaveBeenCalled();
+  });
+
+  it('says nothing and leaves the calls off when the handshake cannot be sent, and tells the next attempt', async () => {
+    const host = app();
+    host.install();
+    const sent = win.ReactNativeWebView as { postMessage(message: string): void };
+    win.ReactNativeWebView = {
+      postMessage() {
+        throw new Error('the web view is gone');
+      },
+    };
+    const told = vi.fn();
+    onReadyChange(told);
+
+    expect(await rejection(App.ready())).toMatchObject({ name: 'MiniappError', code: 'internal' });
+    expect(told).not.toHaveBeenCalled();
+    expect(() => Haptic.impact('light')).toThrow(expect.objectContaining({ code: 'not_ready' }));
+    expect(Haptic.isSupported()).toBe(false);
+
+    win.ReactNativeWebView = sent;
+    await expect(App.ready()).resolves.toMatchObject({ inApp: true });
+    expect(told).toHaveBeenCalledOnce();
+    expect(Haptic.isSupported()).toBe(true);
+  });
+
+  it('lets one listener throw without stopping the next, and surfaces its error on a microtask', async () => {
+    const host = app();
+    host.install();
+    const surfaced: unknown[] = [];
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation((task) => {
+      try {
+        task();
+      } catch (error) {
+        surfaced.push(error);
+      }
+    });
+    const boom = new Error('a hook threw');
+    const next = vi.fn();
+    onReadyChange(() => {
+      throw boom;
+    });
+    onReadyChange(next);
+    await App.ready();
+    queue.mockRestore();
+    expect(next).toHaveBeenCalledOnce();
+    expect(surfaced).toEqual([boom]);
+  });
+});
+
 describe('events the host holds until app.ready', () => {
   it('delivers them when the page says app.ready, in the order they happened', async () => {
     const host = app();
@@ -151,15 +225,31 @@ describe('events the host holds until app.ready', () => {
     expect(seen.at(-1)).toEqual(['visibility', false]);
   });
 
-  it('does not lose an app.back pressed before the page said app.ready', async () => {
+  it('does not lose an app.back pressed once the host has the interception and not yet app.ready', async () => {
+    const host = app();
+    host.install();
+    const back = vi.fn();
+    App.subscribe('app.back', back);
+    const pressed: boolean[] = [];
+    host.onMessage((message) => {
+      if (message !== null && 'method' in message && message.method === 'app.ready') pressed.push(host.back());
+    });
+
+    await App.ready();
+    expect(pressed).toEqual([true]);
+    expect(back).toHaveBeenCalledOnce();
+  });
+
+  it('leaves an app.back pressed before the page said app.ready to the host: the page has not said it handles the button', async () => {
     const host = app();
     host.install();
     const back = vi.fn();
     App.subscribe('app.back', back);
 
-    expect(host.back()).toBe(true);
-    expect(back).not.toHaveBeenCalled();
+    expect(host.back()).toBe(false);
     await App.ready();
+    expect(back).not.toHaveBeenCalled();
+    expect(host.back()).toBe(true);
     expect(back).toHaveBeenCalledOnce();
   });
 
@@ -222,11 +312,62 @@ describe('back interception', () => {
     expect(back).toHaveBeenCalledOnce();
   });
 
-  it('needs no capability and no ready(): a page may subscribe first', async () => {
+  it('needs no capability: a page whose manifest declares nothing may intercept', async () => {
     const host = app({ capabilities: [] });
     host.install();
+    await App.ready();
     expect(() => App.subscribe('app.back', () => {})).not.toThrow();
     expect(interceptions(host)).toEqual([true]);
+  });
+
+  it('sends nothing for a page that subscribes but never calls ready(), so the host keeps its default back', async () => {
+    const host = app();
+    host.install();
+    const off = App.subscribe('app.back', () => {});
+    off();
+    App.subscribe('app.back', () => {});
+    expect(host.methods()).toEqual([]);
+    expect(host.back()).toBe(false);
+  });
+
+  it('announces a subscriber that came before ready() exactly once, at ready, before app.ready', async () => {
+    const host = app();
+    host.install();
+    App.subscribe('app.back', () => {});
+    App.subscribe('app.back', () => {});
+    await App.ready();
+    expect(host.messages).toEqual([
+      { method: 'app.interceptBack', params: { enabled: true } },
+      { method: 'app.ready', params: {} },
+    ]);
+  });
+
+  it('announces nothing at ready when the only subscriber left before it', async () => {
+    const host = app();
+    host.install();
+    App.subscribe('app.back', () => {})();
+    await App.ready();
+    expect(host.messages).toEqual([{ method: 'app.ready', params: {} }]);
+  });
+
+  it('removes the listener and rethrows when it cannot tell the host the page handles the button', async () => {
+    const host = app();
+    host.install();
+    await App.ready();
+    const sent = win.ReactNativeWebView as { postMessage(message: string): void };
+    win.ReactNativeWebView = {
+      postMessage() {
+        throw new Error('the web view is gone');
+      },
+    };
+    expect(() => App.subscribe('app.back', () => {})).toThrow(expect.objectContaining({ name: 'MiniappError', code: 'internal' }));
+    expect(listenerCount('app.back')).toBe(0);
+
+    win.ReactNativeWebView = sent;
+    const back = vi.fn();
+    App.subscribe('app.back', back);
+    expect(host.back()).toBe(true);
+    expect(back).toHaveBeenCalledOnce();
   });
 
   it('says so to a host that appears after the page subscribed, before app.ready', async () => {
@@ -241,6 +382,36 @@ describe('back interception', () => {
       { method: 'app.interceptBack', params: { enabled: true } },
       { method: 'app.ready', params: {} },
     ]);
+  });
+});
+
+describe('event dispatch', () => {
+  it('runs every handler of an event when one throws, and surfaces the error on a microtask', async () => {
+    const host = app();
+    host.install();
+    await App.ready();
+    const surfaced: unknown[] = [];
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation((task) => {
+      try {
+        task();
+      } catch (error) {
+        surfaced.push(error);
+      }
+    });
+    const boom = new Error('a handler threw');
+    const before = vi.fn();
+    const after = vi.fn();
+    App.subscribe('app.visibility', before);
+    App.subscribe('app.visibility', () => {
+      throw boom;
+    });
+    App.subscribe('app.visibility', after);
+
+    expect(() => host.visibility(false)).not.toThrow();
+    queue.mockRestore();
+    expect(before).toHaveBeenCalledWith({ visible: false });
+    expect(after).toHaveBeenCalledWith({ visible: false });
+    expect(surfaced).toEqual([boom]);
   });
 });
 

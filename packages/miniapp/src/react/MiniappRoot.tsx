@@ -1,6 +1,7 @@
-import { createContext, useContext, useLayoutEffect, useMemo, type CSSProperties, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, type CSSProperties, type ReactNode } from 'react';
 import { CssTypo, SdsColors } from '@skkuverse/tokens';
 import { viewportCssVars, type Viewport } from '../protocol/viewport';
+import { App } from '../sdk/app';
 import { isInApp } from '../transport';
 
 export interface MiniappRootProps {
@@ -74,12 +75,21 @@ function browserVars(): Record<string, string> {
   return vars;
 }
 
+/** A failed handshake leaves every call off, and no React render is the place to say so: it goes to the console. */
+function reportReadyFailure(error: unknown): void {
+  console.warn('@skkuverse/miniapp: App.ready() failed, so calls to the app stay off.', error);
+}
+
 /**
  * The root every miniapp renders inside. Outside the app it blocks by default
  * (see `browser`). It also guarantees the `--sv-*` CSS variables exist: the
  * app sets them before the page loads, and outside it they are set here, to
  * the browser's `env(safe-area-inset-*)` or to `mockViewport`, so
  * `var(--sv-inset-top)` never falls through.
+ *
+ * Once it has mounted it calls `App.ready()`, the handshake that turns on every
+ * other call, so a page under it need not. A failure is logged with
+ * `console.warn`, never thrown into React, and `ready()` can be called again.
  */
 export function MiniappRoot({ id, browser = 'block', dev, mockViewport, children }: MiniappRootProps) {
   const inApp = isInApp();
@@ -91,6 +101,10 @@ export function MiniappRoot({ id, browser = 'block', dev, mockViewport, children
     if (devMode && mockViewport) applyVars(viewportCssVars(mockViewport), mockViewport.chrome);
     else applyVars(browserVars(), 'opaque');
   }, [inApp, devMode, mockViewport]);
+
+  useEffect(() => {
+    App.ready().catch(reportReadyFailure);
+  }, []);
 
   if (!inApp && browser === 'block' && !devMode) return <BrowserGate id={id} />;
 
