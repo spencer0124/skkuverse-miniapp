@@ -1,6 +1,9 @@
 /**
  * Plays a game page against the SDK's fake host and holds it to the protocol
- * contract (`checkGameContract` from `@skkuverse/miniapp/testing`).
+ * contract (`checkGameContract` from `@skkuverse/miniapp/testing`). A game draws every
+ * screen and speaks no protocol of its own, so what the runner can judge is what the
+ * page sends the app: that it says `app.ready` once the host is there, and that every
+ * message it posts parses.
  *
  * It runs inside vitest, in node with a happy-dom window, not in a browser:
  *
@@ -24,17 +27,15 @@
  *   page guard drops untrusted input, and in happy-dom every event is
  *   untrusted, so the mark stands in for a real finger. Nothing else is
  *   trusted, except what a game's player dispatches through `PlayerInput`.
- * - A game whose runs do not end on their own (a pile that must be filled, a
- *   route that must be typed) ships a player next to its page,
- *   `games/<id>/contract.player.ts`, whose default export is a
- *   `ContractPlayer`: it keeps playing while a run plays out.
+ * - A game that a press on its first screen does not play (a route that must
+ *   be typed) ships a player next to its page, `games/<id>/contract.player.ts`,
+ *   whose default export is a `ContractPlayer`: it keeps playing during the session.
  *
  * A browser (Playwright) would add pixels and real layout, not protocol
  * coverage, and costs a browser download in CI; the visual check stays manual.
  */
 import { BrowserErrorCaptureEnum, Window } from 'happy-dom';
 import { vi } from 'vitest';
-import { HOST_SLOW_POLL_MS, HOST_WAIT_MS } from '@skkuverse/miniapp/game';
 import {
   checkGameContract,
   createFakeHost,
@@ -61,30 +62,20 @@ export interface PlayerInput {
 }
 
 /**
- * A game's player, for a game whose runs need playing to end. Each part is
+ * A game's player, for a game that a press on its first screen does not play. Each part is
  * optional; the runner presses where it always does for what is left out.
  */
 export interface ContractPlayer {
-  /** Begin a run from the title. Defaults to a press. */
+  /** Begin the session from the first screen. Defaults to a press on the button of the screen on show, else on the page. */
   start?(input: PlayerInput): void;
-  /** Called every step while a run plays out, until it sends `game.over`: tap, type, aim. */
+  /** Called every step while the session lasts: tap, type, aim. */
   play?(input: PlayerInput): void;
-  /**
-   * `game.restart` takes this game back to its title rather than into a run,
-   * as a keyboard game's must (iOS raises the keyboard only inside a tap on
-   * the page); the runner then starts run 2 from the title with `start`.
-   */
-  restartToTitle?: boolean;
 }
 
 export interface ContractOptions {
-  /** How long a run may take to end on its own before the runner gives up. Defaults to 5 minutes. */
-  runCapMs?: number;
-  /**
-   * How late the host appears after the page boots, to exercise `bootGame`'s
-   * wait. Defaults to 300 ms; `LATE_HOST_MS` is a host that comes after the page
-   * has heard `onNoHost`.
-   */
+  /** How much page time the session plays. Defaults to a minute. */
+  playMs?: number;
+  /** How late the host appears after the page boots, to exercise `App.ready()`'s wait. Defaults to 300 ms. */
   hostDelayMs?: number;
 }
 
@@ -92,7 +83,7 @@ export interface ContractOptions {
  * What the runner itself checks beyond the contract: that the script could
  * play.
  */
-export type RunnerRule = 'host-found' | 'run-starts' | 'run-ends';
+export type RunnerRule = 'host-found';
 
 export interface RunnerProblem {
   rule: RunnerRule;
@@ -103,20 +94,13 @@ export interface ContractResult {
   host: FakeHost;
   /** The contract's violations, by rule. */
   violations: ContractViolation[];
-  /** Where the scripted session could not go on (a run that never started or never ended). */
+  /** Where the scripted session could not go on: a page that never found the host. */
   problems: RunnerProblem[];
 }
 
 const STEP_MS = 500;
-/**
- * A host that appears after `bootGame` stopped its fast search and called
- * `onNoHost`: Android can inject the host's bootstrap again once a slow load
- * ends. The page must leave its no-host state when `game.init` comes after
- * all, and play as it would have.
- */
-export const LATE_HOST_MS = HOST_WAIT_MS + 5_000;
-/** How long the page may take to send `game.ready` once the host is there: one slow poll, and a second. */
-const HOST_FOUND_MS = HOST_SLOW_POLL_MS + 1_000;
+/** How long the page may take to send `app.ready` once the host is there: its search polls every 50 ms. */
+const HOST_FOUND_MS = 1_000;
 /** The clock and timers the page sees, faked before the page boots. */
 const FAKED = ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'performance', 'Date'] as const;
 /** A display's frame. */
@@ -131,29 +115,25 @@ const runnerSetTimeout = globalThis.setTimeout;
 /**
  * The scripted session:
  *
- * 1. The page loads with no host; the host appears `hostDelayMs` after it has
- *    loaded, which with `LATE_HOST_MS` is after the page has heard `onNoHost`.
- * 2. Before `game.init`, a press: the page must not start a run.
- * 3. Run 1 starts on a press; mid-run the host pauses, waits, resumes and
- *    turns the sound off; the run plays out to its end.
- * 4. Run 2 starts on `game.restart` and plays out.
- * 5. `game.reset` back to the title; run 3 starts on a press and plays out.
+ * 1. The page loads with no host; the host appears `hostDelayMs` after it has loaded, and the page must send
+ *    `app.ready` within a second.
+ * 2. The first screen is pressed, or played by the game's player, and the session plays for `playMs`.
+ * 3. A second in, the app hides the page for five seconds, shows it again, and presses Android's back button once.
  *
- * A game's player (`ContractPage.player`) starts the runs it presses for, plays
- * each run while it plays out, and may send run 2 through the title.
+ * Every message the page posted must parse (`checkGameContract`). A game's player (`ContractPage.player`) starts the
+ * session and plays each step of it.
  */
 export async function runContract(page: ContractPage, options: ContractOptions = {}): Promise<ContractResult> {
-  const runCapMs = options.runCapMs ?? 5 * 60_000;
+  const playMs = options.playMs ?? 60_000;
   const problems: RunnerProblem[] = [];
 
   vi.useFakeTimers({ toFake: [...FAKED] });
   mount(page.html);
   const player = page.player ?? {};
   const input: PlayerInput = { document, press, dispatch: trusted };
-  const startRun = () => (player.start ? player.start(input) : press());
+  const startSession = () => (player.start ? player.start(input) : pressFirstScreen());
   // A game declares `haptic`, so the runner's host serves the taps a page sends.
-  const host = createFakeHost({ init: false, capabilities: ['haptic'] });
-  const count = (method: string) => host.methods().filter((m) => m === method).length;
+  const host = createFakeHost({ capabilities: ['haptic'] });
   const advance = async (ms: number) => {
     await vi.advanceTimersByTimeAsync(ms);
     await host.flush();
@@ -163,71 +143,23 @@ export async function runContract(page: ContractPage, options: ContractOptions =
   await advance(options.hostDelayMs ?? 300);
   host.install();
   await advance(HOST_FOUND_MS);
-  if (count('game.ready') === 0) {
-    problems.push({ rule: 'host-found', detail: `no game.ready within ${HOST_FOUND_MS} ms of the host appearing` });
+  if (!host.methods().includes('app.ready')) {
+    problems.push({ rule: 'host-found', detail: `no app.ready within ${HOST_FOUND_MS} ms of the host appearing` });
     return { host, violations: checkGameContract(host.log), problems };
   }
 
-  // A press before game.init: a page that starts here breaks no-start-before-init.
-  startRun();
-  await advance(1_000);
-  host.init();
-  await advance(1_000);
-
-  /** Plays a run until a game.over beyond `before`, the count from before the run began. */
-  const playOut = async (run: string, before: number) => {
-    for (let waited = 0; count('game.over') === before; waited += STEP_MS) {
-      if (waited >= runCapMs) {
-        problems.push({ rule: 'run-ends', detail: `${run} sent no game.over within ${runCapMs} ms` });
-        return false;
-      }
-      player.play?.(input);
-      await advance(STEP_MS);
+  startSession();
+  for (let played = 0; played < playMs; played += STEP_MS) {
+    if (played === 1_000) {
+      host.visibility(false);
+      await advance(5_000);
+      host.visibility(true);
+      host.back();
     }
-    return true;
-  };
-  /**
-   * Starts a run. Resolves to the game.over count from before it started, so a
-   * run that ends while it is begun still ends; `null` when it did not start.
-   */
-  const begin = async (run: string, start: () => void) => {
-    const overs = count('game.over');
-    const before = count('game.start');
-    start();
-    await advance(1_000);
-    if (count('game.start') > before) return overs;
-    problems.push({ rule: 'run-starts', detail: `${run} sent no game.start` });
-    return null;
-  };
-
-  const run1 = await begin('run 1 (a press on the title)', startRun);
-  if (run1 === null) return finish();
-  await advance(1_000);
-  host.pause();
-  await advance(5_000);
-  host.resume();
-  host.sound(false);
-  await advance(1_000);
-  if (!(await playOut('run 1', run1))) return finish();
-  host.sound(true);
-
-  let run2: number | null;
-  if (player.restartToTitle) {
-    host.restart();
-    await advance(1_000);
-    run2 = await begin('run 2 (a press after game.restart took it to the title)', startRun);
-  } else run2 = await begin('run 2 (game.restart)', () => host.restart());
-  if (run2 === null || !(await playOut('run 2', run2))) return finish();
-
-  host.reset();
-  await advance(1_000);
-  const run3 = await begin('run 3 (a press after game.reset)', startRun);
-  if (run3 === null || !(await playOut('run 3', run3))) return finish();
-  return finish();
-
-  function finish(): ContractResult {
-    return { host, violations: checkGameContract(host.log), problems };
+    player.play?.(input);
+    await advance(STEP_MS);
   }
+  return { host, violations: checkGameContract(host.log), problems };
 }
 
 /**
@@ -291,6 +223,14 @@ function mount(html: string): void {
   win.HTMLCanvasElement.prototype.getContext = function getContext(this: HTMLCanvasElement) {
     return stubContext(this);
   } as never;
+}
+
+/**
+ * What starts a page without a player of its own: a press on the button of the screen on show, or when no screen is
+ * up, a press on the page itself. The shared start screens of `@skkuverse/miniapp/game/ui` are dialogs.
+ */
+function pressFirstScreen(): void {
+  press(document.querySelector('[role="dialog"]:not([hidden]) button'));
 }
 
 /**

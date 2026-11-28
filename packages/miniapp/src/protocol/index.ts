@@ -8,24 +8,7 @@
  * `capability.ts`, safe areas in `viewport.ts`, and the injected
  * `window.skkuverse` in `host.ts`.
  */
-export {
-  MESSAGE_EVENT,
-  GAME_EVENTS,
-  parseGameEvent,
-  type HapticStyle,
-  type GamePhase,
-  type GameRect,
-  type GameStats,
-  type GameOver,
-  type GameInit,
-  type HostEvents,
-  type PageHostEvents,
-  type GameHostEvents,
-  type HostEvent,
-  type PageHostEvent,
-  type GameHostEvent,
-  type GameEventMessage,
-} from './events';
+export { MESSAGE_EVENT, type HapticStyle, type HostEvents, type PageHostEvents, type HostEvent, type PageHostEvent } from './events';
 export {
   parseMessage,
   type ErrorCode,

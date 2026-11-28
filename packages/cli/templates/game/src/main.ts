@@ -1,82 +1,105 @@
 /*
  * __ID__'s page. A starting point: tap as often as you can in ten seconds.
  *
- * The page owns gameplay; the host owns everything a run is worth. The title,
- * the pause card, the result, the best score and any leaderboard are drawn by
- * the app over this page, so the page draws only the game itself.
+ * The page draws every screen. The game is on the canvas, and the start, pause and result screens are the shared ones
+ * from @skkuverse/miniapp/game/ui. The app draws only its bar with the close button.
  *
- * It reaches the app only through bootGame (spec G2): bootGame installs the
- * page guard, waits for the host, sends game.ready and hands the page
- * game.init. The page reports game.start, game.phase and game.over through
- * it and obeys pause, resume, sound, reset and restart.
+ * It boots through bootGame (spec G2): bootGame installs the page guard, sends app.ready and hands the page what the
+ * app tells it, which is that the page was hidden or shown (pause and resume) and that the player pressed Android's
+ * back button.
  */
-import { bootGame, type GamePhase } from '@skkuverse/miniapp/game';
+import { App, Haptic, Viewport } from '@skkuverse/miniapp';
+import { bootGame } from '@skkuverse/miniapp/game';
+import { createPauseScreen, createResultScreen, createStartScreen } from '@skkuverse/miniapp/game/ui';
+import '@skkuverse/miniapp/game/ui/style.css';
 import './style.css';
 
 const RUN_MS = 10_000;
-/** 60 Hz ticks, the unit game.over reports. */
-const TICK_MS = 1000 / 60;
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('index.html has no <canvas id="game">');
 const context = canvas.getContext('2d');
 
-let phase: GamePhase = 'ready';
+type Phase = 'ready' | 'running' | 'paused' | 'crashed';
+let phase: Phase = 'ready';
 let score = 0;
+let best = 0;
 /** Time charged to the run, so a pause holds the clock. */
 let elapsed = 0;
 let last: number | null = null;
 let size = { width: 0, height: 0, dpr: 1 };
 
-const game = bootGame({
-  // Until game.init arrives, game.start() refuses: no run before the host speaks.
-  onInit: () => draw(),
-  onPause: () => setPhase(phase === 'running' ? 'paused' : phase),
-  onResume: () => {
-    if (phase !== 'paused') return;
-    last = null;
-    setPhase('running');
-  },
-  onReset: () => {
-    if (phase !== 'crashed') return;
-    score = 0;
-    elapsed = 0;
-    setPhase('ready');
-  },
-  onRestart: () => {
-    if (phase === 'crashed') run();
-  },
-  onViewport: () => fit(),
+/** A browser has no app to leave. */
+const leave = () => {
+  if (App.info().inApp) App.close();
+};
+
+const start = createStartScreen({
+  title: '__ID__',
+  subtitle: 'Tap as often as you can in ten seconds.',
+  startLabel: 'Start',
+  onStart: run,
+});
+const pause = createPauseScreen({
+  title: 'Paused',
+  resumeLabel: 'Resume',
+  onResume: resume,
+  secondary: { label: 'Leave', onPress: leave },
+});
+const result = createResultScreen({
+  title: 'Time is up',
+  scoreLabel: 'Score',
+  restartLabel: 'Play again',
+  onRestart: run,
+  secondary: { label: 'Leave', onPress: leave },
 });
 
-function setPhase(next: GamePhase): void {
-  if (phase === next) return;
-  phase = next;
-  game.phase(next);
-  draw();
-}
+bootGame({
+  // The page was hidden: stop the clock and wait behind the pause screen, which the player resumes by tapping.
+  onPause: () => {
+    if (phase === 'running') pauseRun();
+  },
+  // Taking the back button means offering a way out.
+  onBack: () => {
+    if (phase === 'running') pauseRun();
+    else if (phase === 'paused') resume();
+    else leave();
+  },
+});
+Viewport.subscribe(() => fit());
 
 function run(): void {
-  if (!game.start()) return;
+  start.hide();
+  result.hide();
   score = 0;
   elapsed = 0;
   last = null;
-  setPhase('running');
+  phase = 'running';
+}
+
+function pauseRun(): void {
+  phase = 'paused';
+  pause.show();
+}
+
+function resume(): void {
+  pause.hide();
+  last = null;
+  phase = 'running';
 }
 
 function over(): void {
-  setPhase('crashed');
-  // One game.over a run.
-  game.over({ score, ticks: Math.round(elapsed / TICK_MS), hit: 'time', revives: 0, revivesLeft: 0 });
+  phase = 'crashed';
+  const record = score > best;
+  best = Math.max(best, score);
+  result.show({ score: String(score), best: record ? 'New best!' : `Best ${best}` });
 }
 
 canvas.addEventListener('pointerdown', (event) => {
   event.preventDefault();
-  if (phase === 'ready') run();
-  else if (phase === 'running') {
-    score += 1;
-    game.haptic('light');
-  }
+  if (phase !== 'running') return;
+  score += 1;
+  if (Haptic.isSupported()) Haptic.impact('light');
 });
 
 function frame(now: number): void {
@@ -113,4 +136,5 @@ function draw(): void {
 
 window.addEventListener('resize', fit);
 fit();
+start.show();
 requestAnimationFrame(frame);

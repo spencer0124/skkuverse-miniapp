@@ -5,7 +5,7 @@
  */
 import { bootGame } from '@skkuverse/miniapp/game';
 
-bootGame({ onInit() {} });
+bootGame({ onPause() {} });
 
 document.querySelector('#game')?.addEventListener('pointerdown', () => {
   throw new TypeError('page bug in a press handler');

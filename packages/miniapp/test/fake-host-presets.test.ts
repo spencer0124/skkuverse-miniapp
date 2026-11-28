@@ -1,20 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HOST_WAIT_MS } from '../src/game';
+import { HOST_WAIT_MS } from '../src/watch-host';
 import { CAPABILITIES } from '../src/protocol';
 
 type Page = EventTarget & Record<string, unknown>;
 type Sdk = typeof import('../src');
 type Transport = typeof import('../src/transport');
-type Game = typeof import('../src/game');
 type Testing = typeof import('../src/testing');
 
 let win: Page;
 let sdk: Sdk;
 let transport: Transport;
-let game: Game;
 let testing: Testing;
 let hosts: ReturnType<Testing['createFakeHost']>[];
-let clients: ReturnType<Game['bootGame']>[];
 
 // The transport attaches its window listener once per module instance, and the bootstrap defines
 // `window.skkuverse` as non-configurable, so each case gets a fresh window and fresh modules.
@@ -24,15 +21,12 @@ beforeEach(async () => {
   vi.stubGlobal('window', win);
   sdk = await import('../src');
   transport = await import('../src/transport');
-  game = await import('../src/game');
   testing = await import('../src/testing');
   hosts = [];
-  clients = [];
 });
 
 afterEach(() => {
   for (const host of hosts) host.dispose();
-  for (const client of clients) client.dispose();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -41,12 +35,6 @@ function host(options?: Parameters<Testing['createFakeHost']>[0]) {
   const created = testing.createFakeHost(options);
   hosts.push(created);
   return created;
-}
-
-function boot(handlers: Partial<Parameters<Game['bootGame']>[0]> = {}) {
-  const client = game.bootGame({ onInit: () => {}, ...handlers });
-  clients.push(client);
-  return client;
 }
 
 const granted = () =>
@@ -90,41 +78,21 @@ describe('presets', () => {
     expect(sdk.App.info().inApp).toBe(false);
   });
 
-  it('late-host: a game page gives up first, then finds the host and reaches game.init', async () => {
+  it('late-host: App.ready() gives up first, and a later call finds the host', async () => {
     vi.useFakeTimers();
-    const onNoHost = vi.fn();
-    const onInit = vi.fn();
     const h = host({ preset: 'late-host' });
-    boot({ onNoHost, onInit });
     h.install();
     expect(testing.HOST_PRESETS['late-host'].hostDelayMs).toBeGreaterThan(HOST_WAIT_MS);
 
+    const first = sdk.App.ready().catch((error: unknown) => error);
     await vi.advanceTimersByTimeAsync(HOST_WAIT_MS + 1_000);
-    expect(onNoHost).toHaveBeenCalledTimes(1);
+    expect(await first).toMatchObject({ code: 'unsupported' });
     expect(h.installed).toBe(false);
-    expect(onInit).not.toHaveBeenCalled();
 
     await vi.advanceTimersByTimeAsync(testing.HOST_PRESETS['late-host'].hostDelayMs);
     expect(h.installed).toBe(true);
-    expect(onInit).toHaveBeenCalledTimes(1);
-    expect(h.methods()).toEqual(['app.ready', 'game.ready']);
-    expect(onNoHost).toHaveBeenCalledTimes(1);
-  });
-
-  it('slow-init: the host is there at once and game.init comes late', async () => {
-    vi.useFakeTimers();
-    const onInit = vi.fn();
-    const h = host({ preset: 'slow-init' });
-    h.install();
-    boot({ onInit });
-    const late = testing.HOST_PRESETS['slow-init'].initDelayMs;
-
-    await vi.advanceTimersByTimeAsync(late - 1);
-    expect(h.methods()).toEqual(['app.ready', 'game.ready']);
-    expect(onInit).not.toHaveBeenCalled();
-
-    await vi.advanceTimersByTimeAsync(1);
-    expect(onInit).toHaveBeenCalledTimes(1);
+    await sdk.App.ready();
+    expect(h.methods()).toEqual(['app.ready']);
   });
 
   it('a host whose page does not declare share: Share posts nothing and says why', async () => {
@@ -151,7 +119,7 @@ describe('presets', () => {
     expect(() => testing.createFakeHost({ preset: 'toString' as never })).toThrow(/unknown host preset/);
   });
 
-  it('without a preset the host is the one the game contract has always seen: a game that declares nothing', () => {
+  it('without a preset the host presents a game that declares nothing', () => {
     const h = host();
     h.install();
 
@@ -305,7 +273,7 @@ describe('use and resetHandlers', () => {
 describe('dispose', () => {
   const echo = () => callBackend();
 
-  it('cancels a delayed install and a delayed game.init', async () => {
+  it('cancels a delayed install', async () => {
     vi.useFakeTimers();
     const late = host({ preset: 'late-host' });
     late.install();
@@ -314,22 +282,6 @@ describe('dispose', () => {
 
     expect(late.installed).toBe(false);
     expect(win.skkuverse).toBeUndefined();
-  });
-
-  it('cancels a game.init that is still on its way', async () => {
-    vi.useFakeTimers();
-    const onInit = vi.fn();
-    const h = host({ preset: 'slow-init' });
-    h.install();
-    boot({ onInit });
-    await vi.advanceTimersByTimeAsync(0);
-    expect(h.methods()).toEqual(['app.ready', 'game.ready']);
-
-    h.dispose();
-    await vi.advanceTimersByTimeAsync(5_000);
-
-    expect(onInit).not.toHaveBeenCalled();
-    expect(h.log.some((entry) => entry.from === 'host')).toBe(false);
   });
 
   it('cancels a slowMs answer that is still on its way', async () => {
@@ -365,15 +317,14 @@ describe('delay validation', () => {
 
   it.each(bad)('rejects %s for every delay, naming the field', (value) => {
     expect(() => testing.createFakeHost({ hostDelayMs: value })).toThrow(/hostDelayMs/);
-    expect(() => testing.createFakeHost({ initDelayMs: value })).toThrow(/initDelayMs/);
     expect(() => testing.createFakeHost({ failureModes: { 'backend.call': { slowMs: value } } })).toThrow(/slowMs/);
     const h = host({ capabilities: ['backend'] });
     expect(() => h.use({ 'backend.call': { slowMs: value } })).toThrow(/slowMs/);
   });
 
   it('throws a RangeError, and 2147483647 is still allowed', () => {
-    expect(() => testing.createFakeHost({ initDelayMs: -Infinity })).toThrow(RangeError);
-    expect(() => testing.createFakeHost({ initDelayMs: 2 ** 31 - 1, hostDelayMs: 2 ** 31 - 1 })).not.toThrow();
+    expect(() => testing.createFakeHost({ hostDelayMs: -Infinity })).toThrow(RangeError);
+    expect(() => testing.createFakeHost({ hostDelayMs: 2 ** 31 - 1 })).not.toThrow();
   });
 
   it('use() throws before it records anything', async () => {
@@ -384,20 +335,12 @@ describe('delay validation', () => {
     await expect(callBackend()).resolves.toBeNull();
   });
 
-  it('Infinity means never, for hostDelayMs, initDelayMs and slowMs', async () => {
+  it('Infinity means never, for hostDelayMs', async () => {
     vi.useFakeTimers();
-    const onInit = vi.fn();
     const never = host({ capabilities: ['backend'], hostDelayMs: Infinity });
     never.install();
     await vi.advanceTimersByTimeAsync(2 ** 31);
     expect(never.installed).toBe(false);
-
-    const noInit = host({ capabilities: ['backend'], initDelayMs: Infinity });
-    noInit.install();
-    boot({ onInit });
-    await vi.advanceTimersByTimeAsync(2 ** 31);
-    expect(noInit.log.some((entry) => entry.from === 'host')).toBe(false);
-    expect(onInit).not.toHaveBeenCalled();
   });
 
   it('slowMs Infinity never answers', async () => {

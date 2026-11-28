@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App, Haptic, MiniappError, Viewport } from '../src';
-import { HOST_WAIT_MS } from '../src/game';
+import { HOST_WAIT_MS } from '../src/watch-host';
 import { createFakeHost, IPHONE_VIEWPORT, type FakeHost, type FakeHostOptions } from '../src/testing';
 import { listenerCount, onReadyChange } from '../src/transport';
 
