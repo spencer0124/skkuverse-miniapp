@@ -1,3 +1,4 @@
+import { PLACEMENT_PATTERN } from './ads';
 import { isRecord } from './params';
 import { isViewport, type Viewport } from './viewport';
 
@@ -6,7 +7,7 @@ import { isViewport, type Viewport } from './viewport';
 export type { HapticStyle } from './params';
 
 /**
- * Events the host sends every page. The page draws every screen, so the host
+ * Events the host sends a page. The page draws every screen, so the host
  * tells it what the player did to the app around it, and the page decides.
  */
 export interface PageHostEvents {
@@ -18,6 +19,12 @@ export interface PageHostEvents {
   'app.visibility': { visible: boolean };
   /** The safe-area insets changed, after a rotation for example. */
   'viewport.changed': Viewport;
+  /**
+   * An ad for `placement` is loaded and ready to show, or it is not any more. Sent only to a page that declares
+   * `ads.rewarded`: once for each placement the page may offer, when it is ready, and again at each change. The host
+   * sends `available: false` as soon as it starts to show the ad, and `true` once the next one has loaded.
+   */
+  'ads.availability': { placement: string; available: boolean };
 }
 
 /** Events the app sends, keyed by name, valued by data. */
@@ -43,5 +50,9 @@ export function parsePageEvent(event: PageHostEvent, data: unknown): PageHostEve
       return isRecord(data) && typeof data.visible === 'boolean' ? { visible: data.visible } : null;
     case 'viewport.changed':
       return isViewport(data) ? data : null;
+    case 'ads.availability':
+      return isRecord(data) && typeof data.placement === 'string' && PLACEMENT_PATTERN.test(data.placement) && typeof data.available === 'boolean'
+        ? { placement: data.placement, available: data.available }
+        : null;
   }
 }

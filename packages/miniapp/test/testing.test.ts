@@ -6,6 +6,7 @@ import { type Viewport } from '../src/protocol';
 import {
   assertGameContract,
   BOUND_FIXTURES,
+  CallableError,
   checkGameContract,
   createFakeHost,
   GameContractError,
@@ -243,6 +244,300 @@ describe('the fake host answering a request', () => {
     expect(host.methods()).toEqual(['backend.call', 'cancel']);
     expect(host.messages.at(-1)).toEqual({ cancel: { id: 'r1' } });
     expect(hostSaid(host)).toEqual(['ack']);
+  });
+});
+
+describe('the fake host\'s handlers', () => {
+  const settle = async (host: ReturnType<typeof createFakeHost>) => {
+    host.install();
+    post({ method: 'app.ready', params: {} });
+    await host.flush();
+  };
+  /** The responses the host sent, in order. */
+  const answers = (host: ReturnType<typeof createFakeHost>) =>
+    host.log.flatMap((entry) => (entry.from === 'host' && entry.event === 'response' ? [entry.data] : []));
+
+  it('declares and grants the capability a handler serves, though the page declares nothing', () => {
+    const host = createFakeHost({ capabilities: [], backend: { submit: () => 1 }, ads: {} });
+    host.install();
+    const sk = win.skkuverse as { capabilities: Record<string, string> };
+
+    expect(sk.capabilities).toMatchObject({ backend: 'granted', 'ads.rewarded': 'granted', leaderboard: 'not_declared' });
+  });
+
+  it('keeps the grant of a handler whose capability the preset lists as unsupported', () => {
+    const host = createFakeHost({ capabilities: ['backend'], unsupported: ['backend'], backend: { submit: () => 1 } });
+    host.install();
+
+    expect((win.skkuverse as { capabilities: Record<string, string> }).capabilities.backend).toBe('granted');
+  });
+
+  it('answers a backend.call with the stub\'s result, and a name no stub has with not_declared and no ack', async () => {
+    const host = createFakeHost({ backend: { submit: (data) => ({ got: data }) } });
+    await settle(host);
+
+    post({ id: 'r1', method: 'backend.call', params: { fn: 'submit', data: { n: 1 } } });
+    post({ id: 'r2', method: 'backend.call', params: { fn: 'refund' } });
+    await host.flush();
+
+    expect(answers(host)).toEqual([
+      { id: 'r2', ok: false, error: { code: 'not_declared', message: expect.stringContaining('refund') } },
+      { id: 'r1', ok: true, result: { got: { n: 1 } } },
+    ]);
+  });
+
+  it('answers a stub that throws CallableError with the backend code, and any other throw with internal', async () => {
+    const host = createFakeHost({
+      backend: {
+        denied: () => {
+          throw new CallableError('permission-denied');
+        },
+        broken: () => {
+          throw new RangeError('boom');
+        },
+      },
+    });
+    await settle(host);
+
+    post({ id: 'r1', method: 'backend.call', params: { fn: 'denied' } });
+    post({ id: 'r2', method: 'backend.call', params: { fn: 'broken' } });
+    await host.flush();
+
+    expect(answers(host)).toEqual([
+      { id: 'r1', ok: false, error: { code: 'backend', message: 'permission-denied', data: { code: 'permission-denied' } } },
+      { id: 'r2', ok: false, error: { code: 'internal', message: 'boom' } },
+    ]);
+  });
+
+  it('answers ads.showRewarded with the script\'s outcome, which sees the placement', async () => {
+    const host = createFakeHost({ ads: { showRewarded: ({ placement }) => ({ granted: true, rewardId: `test-${placement}` }) } });
+    await settle(host);
+    post({ id: 'r1', method: 'ads.showRewarded', params: { placement: 'revive' } });
+    await host.flush();
+    expect(answers(host)).toEqual([{ id: 'r1', ok: true, result: { granted: true, rewardId: 'test-revive' } }]);
+  });
+
+  it('delivers ads.available as availability events once the page is ready, and not before', async () => {
+    const host = createFakeHost({ ads: { available: { revive: true, 'double-coins': false } } });
+    host.install();
+    expect(host.log).toEqual([]);
+
+    post({ method: 'app.ready', params: {} });
+
+    expect(host.log.filter((entry) => entry.from === 'host')).toEqual([
+      { from: 'host', event: 'ads.availability', data: { placement: 'revive', available: true } },
+      { from: 'host', event: 'ads.availability', data: { placement: 'double-coins', available: false } },
+    ]);
+  });
+
+  it('refuses an ads.available key that is no placement, at creation', () => {
+    expect(() => createFakeHost({ ads: { available: { Revive: true } } })).toThrow(/Revive/);
+    expect(() => createFakeHost({ ads: { available: { 'ad unit 3': true } } })).toThrow(/no placement/);
+  });
+
+  it.each([-1, Number.NaN, 2 ** 31, 1.5e10])('refuses a lateMs of %s, as it does a slowMs', (lateMs) => {
+    expect(() => createFakeHost({ failureModes: { 'backend.call': { lateMs } } })).toThrow(/lateMs/);
+  });
+
+  it('takes a late request when the page has not cancelled, and drops it when it has', async () => {
+    vi.useFakeTimers();
+    const submit = vi.fn(() => 'ok');
+    const host = createFakeHost({ backend: { submit }, failureModes: { 'backend.call': { lateMs: 3_000 } } });
+    await settle(host);
+
+    post({ id: 'r1', method: 'backend.call', params: { fn: 'submit' } });
+    post({ id: 'r2', method: 'backend.call', params: { fn: 'submit' } });
+    post({ cancel: { id: 'r2' } });
+    await vi.advanceTimersByTimeAsync(2_999);
+    expect(submit).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(host.log.flatMap((entry) => (entry.from === 'host' && entry.event === 'ack' ? [(entry.data as { ack: { id: string } }).ack.id] : []))).toEqual(['r1']);
+    expect(answers(host)).toEqual([{ id: 'r1', ok: true, result: 'ok' }]);
+  });
+
+  it('remembers a cancel for an id it has not seen, and drops the request that comes for it', async () => {
+    vi.useFakeTimers();
+    const submit = vi.fn(() => 'ok');
+    const host = createFakeHost({ backend: { submit }, failureModes: { 'backend.call': { lateMs: 100 } } });
+    await settle(host);
+
+    post({ cancel: { id: 'r9' } });
+    post({ id: 'r9', method: 'backend.call', params: { fn: 'submit' } });
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    expect(submit).not.toHaveBeenCalled();
+    expect(answers(host)).toEqual([]);
+  });
+
+  describe('an ad that is already showing', () => {
+    const show = (id: string, placement = 'revive') => post({ id, method: 'ads.showRewarded', params: { placement } });
+    const GRANTED = { granted: true, rewardId: 'test-1' } as const;
+
+    it('refuses a concurrent show with busy and no ack, and grants one ad', async () => {
+      let finish!: (outcome: typeof GRANTED) => void;
+      const showRewarded = vi.fn(() => new Promise<typeof GRANTED>((resolve) => (finish = resolve)));
+      const host = createFakeHost({ ads: { showRewarded } });
+      await settle(host);
+
+      show('r1');
+      show('r2');
+      show('r3', 'double-coins');
+      await host.flush();
+      finish(GRANTED);
+      await host.flush();
+
+      expect(showRewarded).toHaveBeenCalledTimes(1);
+      expect(host.grants).toEqual([{ placement: 'revive', rewardId: 'test-1' }]);
+      expect(host.log.flatMap((entry) => (entry.from === 'host' && entry.event === 'ack' ? [(entry.data as { ack: { id: string } }).ack.id] : []))).toEqual(['r1']);
+      expect(answers(host)).toEqual([
+        { id: 'r2', ok: false, error: expect.objectContaining({ code: 'busy' }) },
+        { id: 'r3', ok: false, error: expect.objectContaining({ code: 'busy' }) },
+        { id: 'r1', ok: true, result: GRANTED },
+      ]);
+    });
+
+    it('shows the next ad once the last one ended', async () => {
+      const showRewarded = vi.fn(() => GRANTED);
+      const host = createFakeHost({ ads: { showRewarded } });
+      await settle(host);
+
+      show('r1');
+      await host.flush();
+      show('r2');
+      await host.flush();
+
+      expect(showRewarded).toHaveBeenCalledTimes(2);
+      expect(answers(host).map((answer) => (answer as { ok: boolean }).ok)).toEqual([true, true]);
+    });
+
+    it('is not held by a script that throws', async () => {
+      const showRewarded = vi.fn().mockRejectedValueOnce(new Error('no ad')).mockReturnValueOnce(GRANTED);
+      const host = createFakeHost({ ads: { showRewarded } });
+      await settle(host);
+
+      show('r1');
+      await host.flush();
+      show('r2');
+      await host.flush();
+
+      expect(answers(host)).toEqual([
+        { id: 'r1', ok: false, error: expect.objectContaining({ code: 'internal' }) },
+        { id: 'r2', ok: true, result: GRANTED },
+      ]);
+    });
+
+    it('frees the slot at once when a request is cancelled before its ad started: a show right after is not busy', async () => {
+      vi.useFakeTimers();
+      const showRewarded = vi.fn(() => GRANTED);
+      const host = createFakeHost({ ads: { showRewarded }, failureModes: { 'ads.showRewarded': { slowMs: 1_000 } } });
+      await settle(host);
+
+      show('r1');
+      await vi.advanceTimersByTimeAsync(200);
+      post({ cancel: { id: 'r1' } });
+      show('r2');
+      await vi.advanceTimersByTimeAsync(2_000);
+
+      expect(showRewarded).toHaveBeenCalledTimes(1);
+      expect(answers(host)).toEqual([{ id: 'r2', ok: true, result: GRANTED }]);
+    });
+
+    it('does not let a cancelled request\'s delayed start free the slot of the request that took it', async () => {
+      vi.useFakeTimers();
+      let finish!: (outcome: typeof GRANTED) => void;
+      const showRewarded = vi.fn(() => new Promise<typeof GRANTED>((resolve) => (finish = resolve)));
+      const host = createFakeHost({ ads: { showRewarded }, failureModes: { 'ads.showRewarded': { slowMs: 1_000 } } });
+      await settle(host);
+
+      show('r1');
+      await vi.advanceTimersByTimeAsync(100);
+      post({ cancel: { id: 'r1' } });
+      show('r2');
+      await vi.advanceTimersByTimeAsync(950);
+      show('r3');
+      await vi.advanceTimersByTimeAsync(150);
+
+      expect(answers(host)).toEqual([{ id: 'r3', ok: false, error: expect.objectContaining({ code: 'busy' }) }]);
+      finish(GRANTED);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(showRewarded).toHaveBeenCalledTimes(1);
+      expect(answers(host).at(-1)).toEqual({ id: 'r2', ok: true, result: GRANTED });
+    });
+
+    it('keeps the slot of an ad that started, whatever a cancel says: a show during it is busy', async () => {
+      let finish!: (outcome: typeof GRANTED) => void;
+      const showRewarded = vi.fn(() => new Promise<typeof GRANTED>((resolve) => (finish = resolve)));
+      const host = createFakeHost({ ads: { showRewarded } });
+      await settle(host);
+
+      show('r1');
+      await host.flush();
+      post({ cancel: { id: 'r1' } });
+      show('r2');
+      await host.flush();
+      finish(GRANTED);
+      await host.flush();
+
+      expect(showRewarded).toHaveBeenCalledTimes(1);
+      expect(answers(host)).toEqual([{ id: 'r2', ok: false, error: expect.objectContaining({ code: 'busy' }) }]);
+      expect(host.grants).toEqual([{ placement: 'revive', rewardId: 'test-1' }]);
+    });
+
+    it('is not held by a request cancelled before its ad started', async () => {
+      vi.useFakeTimers();
+      const showRewarded = vi.fn(() => GRANTED);
+      const host = createFakeHost({ ads: { showRewarded }, failureModes: { 'ads.showRewarded': { slowMs: 1_000 } } });
+      await settle(host);
+
+      show('r1');
+      post({ cancel: { id: 'r1' } });
+      await vi.advanceTimersByTimeAsync(2_000);
+      show('r2');
+      await vi.advanceTimersByTimeAsync(2_000);
+
+      expect(showRewarded).toHaveBeenCalledTimes(1);
+      expect(answers(host)).toEqual([{ id: 'r2', ok: true, result: GRANTED }]);
+    });
+  });
+
+  it('records a cancel for an id it never saw and does nothing else with it: the next request still works', async () => {
+    const showRewarded = vi.fn(() => ({ granted: true, rewardId: 'test-1' }) as const);
+    const host = createFakeHost({ ads: { showRewarded } });
+    await settle(host);
+
+    post({ cancel: { id: 'never-seen' } });
+    post({ id: 'r1', method: 'ads.showRewarded', params: { placement: 'revive' } });
+    await host.flush();
+
+    expect(host.methods()).toEqual(['app.ready', 'cancel', 'ads.showRewarded']);
+    expect(answers(host)).toEqual([{ id: 'r1', ok: true, result: { granted: true, rewardId: 'test-1' } }]);
+  });
+
+  it.each([
+    ['at creation', () => createFakeHost({ failureModes: { 'ads.showRewarded': 'rate_limited' } })],
+    ['in use()', () => createFakeHost({ ads: {} }).use({ 'ads.showRewarded': 'rate_limited' })],
+  ])('refuses the rate_limited error code for ads.showRewarded %s: pacing is the decline reason', (_where, make) => {
+    expect(make).toThrow(/decline/);
+  });
+
+  it('still lets another request method fail with the rate_limited error code', () => {
+    expect(() => createFakeHost({ failureModes: { 'backend.call': 'rate_limited' } })).not.toThrow();
+  });
+
+  it('opens a ranking on leaderboard.open only for a page that is granted it', async () => {
+    const granted = createFakeHost({ capabilities: ['leaderboard'] });
+    await settle(granted);
+    post({ method: 'leaderboard.open', params: {} });
+    expect(granted.leaderboardOpen).toBe(true);
+    granted.dispose();
+
+    const refused = createFakeHost({ capabilities: ['haptic'] });
+    await settle(refused);
+    post({ method: 'leaderboard.open', params: {} });
+    expect(refused.leaderboardOpen).toBe(false);
+    expect(refused.log.some((entry) => entry.from === 'host' && entry.event === 'app.visibility')).toBe(false);
   });
 });
 

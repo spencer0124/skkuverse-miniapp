@@ -272,13 +272,28 @@ describe('backend', () => {
 });
 
 describe('capabilities', () => {
-  it('names the nine a page may ask for', () => {
-    expect([...CAPABILITIES]).toEqual(['haptic', 'link', 'map', 'miniapp', 'share', 'analytics', 'shell', 'backend', 'ads.rewarded']);
+  it('names the ten a page may ask for', () => {
+    expect([...CAPABILITIES]).toEqual(['haptic', 'link', 'map', 'miniapp', 'share', 'analytics', 'shell', 'backend', 'ads.rewarded', 'leaderboard']);
   });
 
   it('accept each one but backend, which has its own rule', () => {
     const rest = CAPABILITIES.filter((capability) => capability !== 'backend');
     expect(parseManifest(withBackend({ kind: 'none' }, [...rest])).capabilities).toEqual(rest);
+  });
+
+  it('accept leaderboard on its own, in either presentation, and keep it as written', () => {
+    for (const base of [shellApp(), gameApp()]) {
+      const manifest = edit(base, (m) => {
+        m.capabilities = ['leaderboard'];
+        m.backend = { kind: 'none' };
+      });
+      expect(parseManifest(manifest).capabilities).toEqual(['leaderboard']);
+    }
+  });
+
+  it('do not take a misspelled leaderboard, naming the entry', () => {
+    expect(paths(withBackend({ kind: 'none' }, ['leaderboards' as Capability]))).toEqual(['capabilities[0]']);
+    expect(paths(withBackend({ kind: 'none' }, ['ads.rewarded', 'leaderBoard' as Capability]))).toEqual(['capabilities[1]']);
   });
 
   it('are required, and each must be known', () => {

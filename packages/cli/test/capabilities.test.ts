@@ -21,6 +21,7 @@ describe('domainCapabilities', () => {
       Shell: ['shell'],
       Backend: ['backend'],
       Ads: ['ads.rewarded'],
+      Leaderboard: ['leaderboard'],
     });
   });
 

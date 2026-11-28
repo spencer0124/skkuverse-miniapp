@@ -22,7 +22,7 @@ Each rule has an ID, a kind and the packages it applies to. The kind says who en
 
 The **For** column says which packages a rule applies to: `shell` for a package whose manifest says `presentation: "shell"`, `game` for one that says `"game"`, `both` for either. A rule for one is never checked against the other.
 
-<!-- docs-gen:begin spec-rule-count -->The spec holds 30 rules: 28 are checked and 2 are for review.<!-- docs-gen:end spec-rule-count -->
+<!-- docs-gen:begin spec-rule-count -->The spec holds 36 rules: 28 are checked and 8 are for review.<!-- docs-gen:end spec-rule-count -->
 
 Numeric limits are not repeated here. Each rule names the file that owns its value.
 
@@ -116,6 +116,19 @@ A package declares where its server side lives in `backend.kind`: `none`, `fireb
 | N4 | checked | shell | The backend URL is absolute and comes from a `VITE_*` variable in a committed `.env.production`, which holds public values only. The backend allows the miniapp's origin through CORS. Authentication uses a token, not a cookie, because the iOS web view blocks third-party cookies. `miniapp-contract` records each `fetch`, XHR, EventSource and WebSocket to another origin in every load it makes, and fails on an origin that no `VITE_*` value names, on a request that asks to send cookies, and on a backend whose answer to the CORS preflight a browser on the miniapp's origin sends (or to a simple `GET` or `HEAD` itself) does not allow the request. It sends no `POST`, `PUT`, `PATCH` or `DELETE`, and warns about a simple `POST` instead. It does not read the code, so that the URL comes from a `VITE_*` variable, that `.env.production` is committed and that it holds public values only are the operator's to review: the runner takes the origins from that file when it exists. It judges a `fetch` or XHR a Worker makes, but its cookie check runs only in the top window, so it misses a Worker's request that asks for cookies, and it refuses and warns about a WebSocket a Worker opens without judging it. It does not judge a beacon or an image, and it reaches a backend over the network |
 | B1 | checked | both | **First-party only.** A package whose manifest says `backend.kind` is `pages` keeps a Pages Functions backend in `functions/` with its `wrangler.toml`, served on its own origin under `/api/*` and deployed in the same `ship`. A `functions/` directory under any other `backend.kind` fails the check |
 | B2 | checked | both | With `backend.kind` `firebase`, no script under `src/` imports `firebase`, `firebase/*` or `@firebase/*`. The host calls the callables that `backend.functions` lists for the page, through `Backend.call`, so the page holds no Firebase credential. `check` reads an `import`, an `export … from`, an `import()` and a `require` with a literal specifier, types included, and does not see a specifier the code computes |
+
+## Ads
+
+A page may offer a rewarded ad. The page draws the offer and the app runs the ad and decides the grant ([protocol](protocol.md#rewarded-ads)), so these rules are about where a page puts the offer and what it does with the answer. They follow the placement rules of the ad networks behind the app's ads, as Apps in Toss states them. No tool reads where a page puts an offer, so the operator reviews each one before a first release and when a release touches the page's ads.
+
+| Rule | Kind | For | Requirement |
+| --- | --- | --- | --- |
+| A1 | review | both | No offer on a screen that is only passing through: an intro, a loading screen, a cutscene or a popup. The offer sits on a screen the player reached on purpose and can wait on, such as the result screen after a run |
+| A2 | review | both | No offer beside a control or over the play area. The offer is a screen of its own, `createRewardedOfferScreen` from `@skkuverse/miniapp/game/ui` or the same shape, and never a button next to the controls, where a tap meant for the page could start an ad |
+| A3 | review | both | A click earns nothing, and an ad never starts by itself. The offer says what the player gets before they press anything, and an ad starts only from a press on its watch button. The page never asks the player to click the ad, and never rewards a click |
+| A4 | review | both | The offer never blocks leaving. It has a decline button that is always on, and a page that handles `app.back` treats it as a decline while an offer is up |
+| A5 | review | both | A page holds no ad unit id: it names a placement, and the app maps it to the unit it holds. Tests and development builds run against `createFakeHost`, whose ads are scripted, so no test shows a live ad |
+| A6 | review | both | Show a reward only on `granted: true`, never for a decline, a rejection or a call still in flight. The page's own `granted` is display state and never proof, because a script in the page can forge the SDK's outcome. A reward that matters, such as a ranked score, is confirmed by a backend that accepts a `rewardId` only after it checks the app's record of the grant: the app records every grant outside the page before it answers `granted: true`, and a `rewardId` is single-use and bound to the user, the miniapp id and the placement, so an id the page made up, replayed or took from another miniapp gains nothing. The page passes the outcome's `rewardId` to a backend its manifest declares (`Backend.call`). The record and the check live outside this repository ([protocol](protocol.md#what-makes-a-rewardid-count)) |
 
 ## What the platform writes
 

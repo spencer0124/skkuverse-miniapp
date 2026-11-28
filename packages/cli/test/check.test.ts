@@ -271,7 +271,16 @@ describe('C1, C2: the capabilities a page needs are the ones it declares', () =>
     assert.deepEqual(need('Haptic'), ['haptic']);
     assert.deepEqual(need('Ads'), ['ads.rewarded']);
     assert.deepEqual(need('Backend'), ['backend']);
+    assert.deepEqual(need('Leaderboard'), ['leaderboard']);
     assert.deepEqual(need('CampusMap'), ['map']);
+  });
+
+  it('C1: Leaderboard.open() needs the leaderboard capability', () => {
+    const open = "import { Leaderboard } from '@skkuverse/miniapp';\nexport const show = () => Leaderboard.open();\n";
+    const found = checkApp(withShare([], open));
+    assert.deepEqual(found.map((f) => [f.rule, f.level]), [['C1', 'error']]);
+    assert.match(found[0]!.message, /^src\/share\.ts:2 uses Leaderboard, which needs the capability "leaderboard"/);
+    assert.deepEqual(rules(withShare(['leaderboard'], open)), []);
   });
 
   it('C1: leaves the host handshake and a page\'s own Map alone', () => {

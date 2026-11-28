@@ -12,6 +12,8 @@ export const CLASS = {
   scoreLabel: 'sv-game-score-label',
   scoreValue: 'sv-game-score-value',
   best: 'sv-game-best',
+  reward: 'sv-game-reward',
+  hint: 'sv-game-hint',
   stats: 'sv-game-stats',
   actions: 'sv-game-actions',
   button: 'sv-game-button',
