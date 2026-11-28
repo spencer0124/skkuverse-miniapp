@@ -9,7 +9,7 @@ audience: public
 
 # Class: MiniappError
 
-Thrown by `request` when the app answers with an error, or never answers.
+Thrown by a call the host does not serve, that the page made too early or with params the method refuses, and by a request the host answers with an error or never answers.
 
 ## Extends
 

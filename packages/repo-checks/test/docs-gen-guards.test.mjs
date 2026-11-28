@@ -96,6 +96,63 @@ export function boot(): Client { return { start() { notify('game.start', {}); } 
     assert.deepEqual(senders.get('game.start'), ['Client.start()']);
   });
 
+  it('names a method of a constant by the constant, with no type to name it', () => {
+    const senders = withSources(
+      { 'a.ts': `declare function notify(m: string, p: object): void;\nexport const Haptic = { impact(style: string) { notify('haptic.impact', { style }); } };\n` },
+      (dir) => methodSenders('a.ts', dir),
+    );
+
+    assert.deepEqual(senders.get('haptic.impact'), ['Haptic.impact()']);
+  });
+
+  it('names a method of a constant that is wrapped in `as const` or `satisfies`', () => {
+    const senders = withSources(
+      {
+        'a.ts': `declare function notify(m: string, p: object): void;
+export const Link = { open(url: string) { notify('link.open', { url }); } } as const;
+export const Map = { openPlace(place: string) { notify('map.openPlace', { place }); } } satisfies object;
+`,
+      },
+      (dir) => methodSenders('a.ts', dir),
+    );
+
+    assert.deepEqual(senders.get('link.open'), ['Link.open()']);
+    assert.deepEqual(senders.get('map.openPlace'), ['Map.openPlace()']);
+  });
+
+  it('credits the methods that call a private helper, as it credits the exported functions that do', () => {
+    const senders = withSources(
+      {
+        'a.ts': `declare function notify(m: string, p: object): void;
+function sync(): void { notify('app.interceptBack', { enabled: true }); }
+function again(): void { sync(); }
+export const App = {
+  subscribe() { again(); },
+  ready() { sync(); },
+  close() { return 1; },
+};
+`,
+      },
+      (dir) => methodSenders('a.ts', dir),
+    );
+
+    assert.deepEqual(senders.get('app.interceptBack'), ['App.subscribe()', 'App.ready()']);
+  });
+
+  it('does not credit a method that calls an exported function, which is named itself', () => {
+    const senders = withSources(
+      {
+        'a.ts': `declare function notify(m: string, p: object): void;
+export function send(): void { notify('app.close', {}); }
+export const App = { close() { send(); } };
+`,
+      },
+      (dir) => methodSenders('a.ts', dir),
+    );
+
+    assert.deepEqual(senders.get('app.close'), ['send()']);
+  });
+
   it('fails for a method of an unannotated object', () => {
     withSources(
       { 'a.ts': `declare function notify(m: string, p: object): void;\nexport function boot() { return { start() { notify('game.start', {}); } }; }\n` },

@@ -15,11 +15,11 @@ audience: public
 
 ### a
 
-[`Viewport`](../../interfaces/Viewport.md)
+[`Viewport`](../interfaces/Viewport.md)
 
 ### b
 
-[`Viewport`](../../interfaces/Viewport.md)
+[`Viewport`](../interfaces/Viewport.md)
 
 ## Returns
 

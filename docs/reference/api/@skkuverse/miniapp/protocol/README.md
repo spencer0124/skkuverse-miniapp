@@ -20,8 +20,10 @@ audience: public
 - [HostEvents](interfaces/HostEvents.md)
 - [HostGlobal](interfaces/HostGlobal.md)
 - [PageGrants](interfaces/PageGrants.md)
+- [PageHostEvents](interfaces/PageHostEvents.md)
 - [ProtocolError](interfaces/ProtocolError.md)
 - [Request](interfaces/Request.md)
+- [Viewport](interfaces/Viewport.md)
 
 ## Type Aliases
 
@@ -114,10 +116,12 @@ A small map of finite numbers under plain keys, in the game's own vocabulary.
 
 ### Grant
 
-> **Grant** = [`Capability`](#capability) \| `"game"`
+> **Grant** = [`Capability`](#capability) \| `"game"` \| `"every-page"`
 
-What unlocks a method: a capability the page's manifest declares, or the
-`game` presentation, which implies the game lifecycle.
+What unlocks a method: a capability the page's manifest declares, the
+`game` presentation, which implies the game lifecycle, or `every-page`,
+which no manifest has to declare because the host serves it to any page it
+hosts.
 
 ***
 
@@ -165,6 +169,21 @@ and `events.ts`, the shell manifest in `shell.ts`, capabilities in
 > **NotifyParams** = `{ [M in NotifyMethod]: ParamsOf<M> }`
 
 The params each notification carries, keyed by method.
+
+***
+
+### PageHostEvent
+
+> **PageHostEvent** = keyof [`PageHostEvents`](interfaces/PageHostEvents.md)
+
+The miniapp ↔ app contract, and nothing else: no DOM at import time, no
+React, no dependencies. The app imports it for the parser and the scripts it
+injects, skkuverse-server for the manifest parser, and the SDK for the types.
+
+The methods are in `methods.ts`, the messages around them in `messages.ts`
+and `events.ts`, the shell manifest in `shell.ts`, capabilities in
+`capability.ts`, safe areas in `viewport.ts`, and the injected
+`window.skkuverse` in `host.ts`.
 
 ***
 
@@ -290,7 +309,7 @@ The DOM event the host's `receive` dispatches on `window`, with the message as `
 
 ### METHODS
 
-> `const` **METHODS**: readonly \[\{ `grant`: `"haptic"`; `guard`: (`p`) => \{ `style`: [`HapticStyle`](../README.md#hapticstyle); \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"haptic.impact"`; \}, \{ `grant`: `"link"`; `guard`: (`p`) => \{ `appUrl?`: `string`; `url`: `string`; \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"link.open"`; \}, \{ `grant`: `"map"`; `guard`: (`p`) => \{ `place`: `string`; \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"map.openPlace"`; \}, \{ `grant`: `"miniapp"`; `guard`: (`p`) => \{ `target`: `string`; \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"miniapp.open"`; \}, \{ `grant`: `"share"`; `guard`: (`p`) => \{ `text?`: `string`; `url`: `string`; \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"share.open"`; \}, \{ `grant`: `"analytics"`; `guard`: (`p`) => \{ `event`: `string`; `params?`: `Record`\<`string`, `unknown`\>; \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"analytics.track"`; \}, \{ `grant`: `"shell"`; `guard`: () => `Record`\<`string`, `never`\>; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"app.ready"`; \}, \{ `grant`: `"shell"`; `guard`: (`p`) => `Partial`\<`Pick`\<[`ShellConfig`](../interfaces/ShellConfig.md), `"header"` \| `"statusBar"` \| `"background"`\>\> \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"shell.set"`; \}, \{ `grant`: `"backend"`; `guard`: (`p`) => \{ `data?`: `unknown`; `fn`: `string`; \} \| `null`; `kind`: `"request"`; `maxParamsBytes`: `16384`; `name`: `"backend.call"`; `timeoutMs`: `75000`; \}, \{ `grant`: `"ads.rewarded"`; `guard`: (`p`) => \{ `placement`: `string`; \} \| `null`; `kind`: `"request"`; `maxParamsBytes`: `2048`; `name`: `"ads.showRewarded"`; `timeoutMs`: `120000`; \}, \{ `grant`: `"game"`; `guard`: (`p`) => `object`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"game.ready"`; \}, \{ `grant`: `"game"`; `guard`: () => `Record`\<`string`, `never`\>; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"game.start"`; \}, \{ `grant`: `"game"`; `guard`: (`p`) => \{ `phase`: [`GamePhase`](#gamephase); \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"game.phase"`; \}, \{ `grant`: `"game"`; `guard`: (`p`) => \{ `rect`: [`GameRect`](interfaces/GameRect.md); \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"game.layout"`; \}, \{ `grant`: `"game"`; `guard`: (`p`) => [`GameOver`](interfaces/GameOver.md) \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"game.over"`; \}\]
+> `const` **METHODS**: readonly \[\{ `grant`: `"haptic"`; `guard`: (`p`) => \{ `style`: [`HapticStyle`](../README.md#hapticstyle); \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"haptic.impact"`; \}, \{ `grant`: `"link"`; `guard`: (`p`) => \{ `appUrl?`: `string`; `url`: `string`; \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"link.open"`; \}, \{ `grant`: `"map"`; `guard`: (`p`) => \{ `place`: `string`; \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"map.openPlace"`; \}, \{ `grant`: `"miniapp"`; `guard`: (`p`) => \{ `target`: `string`; \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"miniapp.open"`; \}, \{ `grant`: `"share"`; `guard`: (`p`) => \{ `text?`: `string`; `url`: `string`; \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"share.open"`; \}, \{ `grant`: `"analytics"`; `guard`: (`p`) => \{ `event`: `string`; `params?`: `Record`\<`string`, `unknown`\>; \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"analytics.track"`; \}, \{ `grant`: `"every-page"`; `guard`: () => `Record`\<`string`, `never`\>; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"app.ready"`; \}, \{ `grant`: `"every-page"`; `guard`: () => `Record`\<`string`, `never`\>; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"app.close"`; \}, \{ `grant`: `"every-page"`; `guard`: (`p`) => \{ `enabled`: `boolean`; \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"app.interceptBack"`; \}, \{ `grant`: `"shell"`; `guard`: (`p`) => `Partial`\<`Pick`\<[`ShellConfig`](../interfaces/ShellConfig.md), `"header"` \| `"statusBar"` \| `"background"`\>\> \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"shell.set"`; \}, \{ `grant`: `"backend"`; `guard`: (`p`) => \{ `data?`: `unknown`; `fn`: `string`; \} \| `null`; `kind`: `"request"`; `maxParamsBytes`: `16384`; `name`: `"backend.call"`; `timeoutMs`: `75000`; \}, \{ `grant`: `"ads.rewarded"`; `guard`: (`p`) => \{ `placement`: `string`; \} \| `null`; `kind`: `"request"`; `maxParamsBytes`: `2048`; `name`: `"ads.showRewarded"`; `timeoutMs`: `120000`; \}, \{ `grant`: `"game"`; `guard`: (`p`) => `object`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"game.ready"`; \}, \{ `grant`: `"game"`; `guard`: () => `Record`\<`string`, `never`\>; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"game.start"`; \}, \{ `grant`: `"game"`; `guard`: (`p`) => \{ `phase`: [`GamePhase`](#gamephase); \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"game.phase"`; \}, \{ `grant`: `"game"`; `guard`: (`p`) => \{ `rect`: [`GameRect`](interfaces/GameRect.md); \} \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"game.layout"`; \}, \{ `grant`: `"game"`; `guard`: (`p`) => [`GameOver`](interfaces/GameOver.md) \| `null`; `kind`: `"notify"`; `maxParamsBytes`: `2048`; `name`: `"game.over"`; \}\]
 
 Every method a page may send. One entry says what unlocks the method, how
 the page sends it, what it may carry and how long a request waits. The host
@@ -307,7 +326,7 @@ from it, and the docs list it, so none of them can disagree about a method.
 
 ### ZERO\_VIEWPORT
 
-> `const` **ZERO\_VIEWPORT**: `Readonly`\<[`Viewport`](../interfaces/Viewport.md)\>
+> `const` **ZERO\_VIEWPORT**: `Readonly`\<[`Viewport`](interfaces/Viewport.md)\>
 
 ## Functions
 
@@ -361,9 +380,3 @@ Re-exports [ShellConfig](../interfaces/ShellConfig.md)
 ### ShellPatch
 
 Re-exports [ShellPatch](../README.md#shellpatch)
-
-***
-
-### Viewport
-
-Re-exports [Viewport](../interfaces/Viewport.md)

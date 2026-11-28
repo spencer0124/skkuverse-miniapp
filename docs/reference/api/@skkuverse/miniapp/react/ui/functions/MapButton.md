@@ -16,8 +16,8 @@ unless the host app says it can: in a plain browser there is no map to open,
 and a button that does nothing is worse than none.
 
 Defaults to a full-width weak primary button. Every `Button` prop overrides
-them; for a different element altogether, use `useCanOpenMap` and
-`openMapPlace` directly.
+them; for a different element altogether, use `useSupported(Map)` and
+`Map.openPlace` directly.
 
 ## Parameters
 

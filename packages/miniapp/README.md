@@ -1,7 +1,9 @@
 # @skkuverse/miniapp
 
-The SDK a skkuverse miniapp uses to talk to the skkuverse app. Every function is safe
-to call anywhere: outside the app it is a no-op or a browser fallback.
+The SDK a skkuverse miniapp uses to talk to the skkuverse app. Every call is a method of a
+domain, and each domain has an `isSupported()`. A page awaits `App.ready()` once it has
+rendered. A call the app does not serve throws a `MiniappError`, outside the app too, so a
+page checks `isSupported()` before it draws the button that makes the call.
 
 ```tsx
 import { createRoot } from 'react-dom/client';
@@ -21,11 +23,18 @@ createRoot(document.getElementById('root')!).render(
 In a Vite app, pass `dev={import.meta.env.DEV}` to `MiniappRoot` for the dev banner and mock insets. Without `dev` it turns them on at localhost and private addresses.
 
 ```ts
-import { hasCapability, haptic, openUrl, openMapPlace } from '@skkuverse/miniapp';
+import { App, Haptic, Link, Map } from '@skkuverse/miniapp';
 
-haptic('light');
-openUrl('https://open.spotify.com/track/…', { appUrl: 'spotify:track:…' });
-if (hasCapability('map')) openMapPlace('event:42');
+App.ready().then(
+  () => {
+    if (Haptic.isSupported()) Haptic.impact('light');
+    if (Link.isSupported()) Link.open('https://open.spotify.com/track/…', { appUrl: 'spotify:track:…' });
+    if (Map.isSupported()) Map.openPlace('event:42');
+  },
+  () => {
+    // A plain browser has no app: every domain is unsupported.
+  },
+);
 ```
 
 ```css

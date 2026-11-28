@@ -55,6 +55,6 @@ The miniapp's registry id, as in `skkuverse://m/<id>`.
 
 ### mockViewport?
 
-> `optional` **mockViewport?**: [`Viewport`](../../interfaces/Viewport.md)
+> `optional` **mockViewport?**: [`Viewport`](../../protocol/interfaces/Viewport.md)
 
 Viewport to simulate in development outside the app. Defaults to all zeros.

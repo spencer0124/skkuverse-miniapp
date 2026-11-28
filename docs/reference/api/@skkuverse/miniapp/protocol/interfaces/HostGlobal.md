@@ -38,13 +38,13 @@ How this host presents the page.
 
 ### getViewport()
 
-> **getViewport**(): [`Viewport`](../../interfaces/Viewport.md)
+> **getViewport**(): [`Viewport`](Viewport.md)
 
 The current viewport; a fresh copy each call.
 
 #### Returns
 
-[`Viewport`](../../interfaces/Viewport.md)
+[`Viewport`](Viewport.md)
 
 ***
 

@@ -17,9 +17,8 @@ audience: public
 
 - [MiniappRoot](functions/MiniappRoot.md)
 - [openInAppUrl](functions/openInAppUrl.md)
-- [useCanOpenMap](functions/useCanOpenMap.md)
-- [useCanOpenMiniapp](functions/useCanOpenMiniapp.md)
 - [useCapabilities](functions/useCapabilities.md)
 - [useIsInApp](functions/useIsInApp.md)
 - [useMiniappRoot](functions/useMiniappRoot.md)
+- [useSupported](functions/useSupported.md)
 - [useViewport](functions/useViewport.md)

@@ -86,7 +86,7 @@ describe('the generated docs', () => {
   });
 
   it('name the SDK function that sends each method and the handler that receives each event', () => {
-    assert.deepEqual(methodSenders('packages/miniapp/src/sdk/').get('haptic.impact'), ['haptic()']);
+    assert.deepEqual(methodSenders('packages/miniapp/src/sdk/').get('haptic.impact'), ['Haptic.impact()']);
     assert.deepEqual(methodSenders('packages/miniapp/src/game/boot.ts').get('game.ready'), ['bootGame()']);
     assert.match(read('docs/reference/protocol.md'), /\| `game\.init` \| .* \| `onInit` \|/);
   });

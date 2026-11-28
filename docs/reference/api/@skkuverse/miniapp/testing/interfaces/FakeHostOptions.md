@@ -18,7 +18,11 @@ wins over the same field of the preset.
 A capability is `granted` when the page declares it and the host supports it,
 `unsupported` when it declares it and `unsupported` names it, and
 `not_declared` otherwise. A request for a method the host does not grant is
-answered with that state as its error code.
+answered with that state as its error code, and a notification for one is
+dropped: it is logged, and nothing follows from it.
+
+Like the app, the host holds every event until the page sends `app.ready`
+and delivers them then, in order, so an early `app.back` is not lost.
 
 ## Extends
 
@@ -119,7 +123,7 @@ Declared capabilities this host cannot serve, which a page meets as `unsupported
 
 ### viewport?
 
-> `optional` **viewport?**: [`Viewport`](../../interfaces/Viewport.md)
+> `optional` **viewport?**: [`Viewport`](../../protocol/interfaces/Viewport.md)
 
 #### Inherited from
 

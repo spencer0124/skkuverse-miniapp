@@ -144,7 +144,7 @@ describe('every TypeScript fence in the docs compiles', () => {
 });
 
 describe('the verifier fails on a snippet that does not compile', () => {
-  const block = (call) => ['```ts', "import { haptic } from '@skkuverse/miniapp';", '', `${call};`, '```', ''].join('\n');
+  const block = (call) => ['```ts', "import { Haptic } from '@skkuverse/miniapp';", '', `${call};`, '```', ''].join('\n');
 
   async function run(markdown) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'doc-code-'));
@@ -157,14 +157,14 @@ describe('the verifier fails on a snippet that does not compile', () => {
     }
   }
 
-  it('accepts a call to an exported function', async () => {
-    const [result] = await run(block("haptic('light')"));
+  it('accepts a call to an exported domain', async () => {
+    const [result] = await run(block("Haptic.impact('light')"));
     assert.equal(result.error, undefined);
   });
 
-  it('rejects a call to a function the package does not export', async () => {
-    const [result] = await run(block("hapticc('light')"));
-    assert.match(result.error?.message ?? '', /hapticc/);
+  it('rejects a call to a member the domain does not have', async () => {
+    const [result] = await run(block("Haptic.impactt('light')"));
+    assert.match(result.error?.message ?? '', /impactt/);
     assert.deepEqual(result.linesWithErrors, [3]);
   });
 

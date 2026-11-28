@@ -37,6 +37,18 @@ What the page posted, parsed (`null` for a message that does not parse).
 
 ## Methods
 
+### back()
+
+> **back**(): `boolean`
+
+The player pressed Android's back button. True when the page intercepts it, so it hears `app.back`; false when the host did its default.
+
+#### Returns
+
+`boolean`
+
+***
+
 ### cssVar()
 
 > **cssVar**(`name`): `string` \| `undefined`
@@ -198,13 +210,14 @@ Drop every `use()` override. What `failureModes` named at creation stays.
 
 > **send**\<`E`\>(`event`, `data`): `void`
 
-Deliver a game event, as `hostDeliverScript` would.
+Deliver an event, as `hostDeliverScript` would, or hold it until the page
+sends `app.ready`, which is when the app delivers what it held.
 
 #### Type Parameters
 
 ##### E
 
-`E` *extends* keyof [`GameHostEvents`](../../protocol/interfaces/GameHostEvents.md)
+`E` *extends* keyof [`HostEvents`](../../protocol/interfaces/HostEvents.md)
 
 #### Parameters
 
@@ -214,7 +227,7 @@ Deliver a game event, as `hostDeliverScript` would.
 
 ##### data
 
-[`GameHostEvents`](../../protocol/interfaces/GameHostEvents.md)\[`E`\]
+[`HostEvents`](../../protocol/interfaces/HostEvents.md)\[`E`\]
 
 #### Returns
 
@@ -232,7 +245,7 @@ Change the viewport, as the app does on a rotation or a shell change.
 
 ##### viewport
 
-[`Viewport`](../../interfaces/Viewport.md)
+[`Viewport`](../../protocol/interfaces/Viewport.md)
 
 #### Returns
 
@@ -275,6 +288,24 @@ bootstrap froze them.
 ##### options?
 
 ###### once?
+
+`boolean`
+
+#### Returns
+
+`void`
+
+***
+
+### visibility()
+
+> **visibility**(`visible`): `void`
+
+The page was hidden or shown again.
+
+#### Parameters
+
+##### visible
 
 `boolean`
 

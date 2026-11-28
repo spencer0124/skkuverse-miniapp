@@ -4,7 +4,7 @@
 
 skkuverse-miniapp is the SDK, the design system and the tools for skkuverse miniapps, the small Vite and React pages that run inside the skkuverse app. Each tool ends in a check that can fail, so a person or an LLM can prove that a change works before it ships.
 
-- `@skkuverse/miniapp` gives a page typed calls to the app, such as `haptic()` and `share()`, over the [bridge protocol](https://spencer0124.github.io/skkuverse-miniapp/docs/reference/protocol). Outside the app, each call does nothing or falls back to the browser.
+- `@skkuverse/miniapp` gives a page typed calls to the app, such as `Haptic.impact()` and `Share.open()`, over the [bridge protocol](https://spencer0124.github.io/skkuverse-miniapp/docs/reference/protocol). Each domain has an `isSupported()`, and a call the app does not serve throws a `MiniappError`, outside the app too.
 - `miniapp-cli check` reads a package's files, and `miniapp-contract` loads the built miniapp in Chromium and watches what it does. Together they hold a package to every rule the [miniapp spec](https://spencer0124.github.io/skkuverse-miniapp/docs/reference/miniapp-spec) marks `checked`, and each names a broken rule by its ID. `check` alone does not hold N1 to N4.
 - A fake host from `@skkuverse/miniapp/testing` runs the app's real bootstrap script in a test or a browser, as the live demos do.
 - Six miniapps built on these packages ran at Sungkyunkwan University's ESKARA 2026 festival, where the festival shuttle alone was used on 1,070 devices in two days ([case study](docs/explanation/case-study-eskara-2026.md)).
@@ -33,18 +33,37 @@ npm install @skkuverse/miniapp @skkuverse/ui
 
 ## Quick Start
 
-Use `MiniappRoot` and the SDK to build a page that the app frames and that still opens in a plain browser. In this example, a button gives haptic feedback and opens the share sheet.
+Use `MiniappRoot` and the SDK to build a page that the app frames and that still opens in a plain browser. In this example, a button gives haptic feedback and opens the share sheet, and only inside the app, where the app serves it.
 
 ```tsx
+import { useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { haptic, share } from '@skkuverse/miniapp';
-import { MiniappRoot } from '@skkuverse/miniapp/react';
+import { App, Haptic, Share } from '@skkuverse/miniapp';
+import { MiniappRoot, useSupported } from '@skkuverse/miniapp/react';
 import { Button, SDSProvider } from '@skkuverse/ui';
+
+function ShareButton() {
+  useEffect(() => {
+    // Once the page has rendered. A plain browser has no app to tell, so this rejects there.
+    App.ready().catch(() => {});
+  }, []);
+  if (!useSupported(Share)) return null;
+  return (
+    <Button
+      onClick={() => {
+        if (Haptic.isSupported()) Haptic.impact('light');
+        Share.open({ url: location.href });
+      }}
+    >
+      Share
+    </Button>
+  );
+}
 
 createRoot(document.getElementById('root')!).render(
   <MiniappRoot id="my-app" browser="allow">
     <SDSProvider>
-      <Button onClick={() => { haptic('light'); void share({ url: location.href }); }}>Share</Button>
+      <ShareButton />
     </SDSProvider>
   </MiniappRoot>,
 );

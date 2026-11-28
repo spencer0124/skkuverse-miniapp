@@ -37,4 +37,4 @@ in any frame but the top one. Required for a game host.
 
 ### viewport
 
-> **viewport**: [`Viewport`](../../interfaces/Viewport.md)
+> **viewport**: [`Viewport`](Viewport.md)
