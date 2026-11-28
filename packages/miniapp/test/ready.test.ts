@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 function app(options: FakeHostOptions = {}): FakeHost {
-  const host = createFakeHost({ presentation: 'shell', capabilities: ['haptic'], viewport: IPHONE_VIEWPORT, ...options });
+  const host = createFakeHost({ viewport: IPHONE_VIEWPORT, ...options, manifest: { presentation: 'shell', capabilities: ['haptic'], ...options.manifest } });
   hosts.push(host);
   return host;
 }
@@ -40,7 +40,7 @@ describe('App.ready', () => {
   });
 
   it('sends app.ready whatever the manifest declares: no capability gates it', async () => {
-    const host = app({ capabilities: [] });
+    const host = app({ manifest: { capabilities: [] } });
     host.install();
     await App.ready();
     expect(host.methods()).toEqual(['app.ready']);
@@ -124,7 +124,7 @@ describe('App.canClose', () => {
   it('is false outside the app and before ready() resolves, and true once it has, with no capability declared', async () => {
     vi.useFakeTimers();
     expect(App.canClose()).toBe(false);
-    const host = app({ capabilities: [], hostDelayMs: 1_000 });
+    const host = app({ manifest: { capabilities: [] }, hostDelayMs: 1_000 });
     host.install();
     const ready = App.ready();
     await vi.advanceTimersByTimeAsync(900);
@@ -482,7 +482,7 @@ describe('back interception', () => {
   });
 
   it('needs no capability: a page whose manifest declares nothing may intercept', async () => {
-    const host = app({ capabilities: [] });
+    const host = app({ manifest: { capabilities: [] } });
     host.install();
     await App.ready();
     expect(() => App.subscribe('app.back', () => {})).not.toThrow();
@@ -586,7 +586,7 @@ describe('event dispatch', () => {
 
 describe('closing', () => {
   it('asks the host to close the page, with no capability', async () => {
-    const host = app({ capabilities: [] });
+    const host = app({ manifest: { capabilities: [] } });
     host.install();
     await App.ready();
     App.close();

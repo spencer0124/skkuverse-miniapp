@@ -11,6 +11,8 @@ audience: public
 
 > **useCapabilities**(): [`HostInfo`](../../interfaces/HostInfo.md)
 
+What the host says about this page, read again when the host arrives.
+
 ## Returns
 
 [`HostInfo`](../../interfaces/HostInfo.md)

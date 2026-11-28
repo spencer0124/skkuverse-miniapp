@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 // Each published entry promises what it does not pull in: `./protocol`,
-// `./game`, `./game/ui`, `./testing` and `.` have no dependencies at all, `./manifest`
+// `./game`, `./game/ui`, `./testing`, `./testing/firebase` and `.` have no dependencies at all, `./manifest`
 // imports `zod` and nothing else, and `./react` must work without
 // `@skkuverse/ui` installed. Each is checked on the source import graph, which
 // is what the bundler follows.
@@ -76,6 +76,10 @@ describe('entry boundaries', () => {
 
   it('./testing imports nothing', () => {
     expect([...externalImports(`${src}/testing/index.ts`)]).toEqual([]);
+  });
+
+  it('./testing/firebase imports no package: it calls the Functions emulator with fetch, never the firebase package', () => {
+    expect([...externalImports(`${src}/testing/firebase.ts`)]).toEqual([]);
   });
 
   it('. imports nothing', () => {

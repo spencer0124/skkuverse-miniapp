@@ -40,6 +40,10 @@
       "types": "./dist/testing/index.d.ts",
       "import": "./dist/testing/index.js"
     },
+    "./testing/firebase": {
+      "types": "./dist/testing/firebase.d.ts",
+      "import": "./dist/testing/firebase.js"
+    },
     "./fixtures/bounds.json": "./fixtures/bounds.json",
     "./schema/skkuverse.schema.json": "./schema/skkuverse.schema.json"
   },

@@ -28,6 +28,7 @@ const MODULES = {
   'miniapp/src/react': '@skkuverse/miniapp/react',
   'miniapp/src/react/ui': '@skkuverse/miniapp/react/ui',
   'miniapp/src/testing': '@skkuverse/miniapp/testing',
+  'miniapp/src/testing/firebase': '@skkuverse/miniapp/testing/firebase',
   'ui/src': '@skkuverse/ui',
   'tokens/src': '@skkuverse/tokens',
 };

@@ -13,6 +13,7 @@
     "../miniapp/src/react/index.ts",
     "../miniapp/src/react/ui/index.ts",
     "../miniapp/src/testing/index.ts",
+    "../miniapp/src/testing/firebase.ts",
     "../ui/src/index.ts",
     "../tokens/src/index.ts"
   ],

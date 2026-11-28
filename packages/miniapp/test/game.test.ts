@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 function app(options: FakeHostOptions = {}): FakeHost {
-  const host = createFakeHost({ capabilities: ['haptic'], viewport: IPHONE_VIEWPORT, ...options });
+  const host = createFakeHost({ viewport: IPHONE_VIEWPORT, ...options, manifest: { capabilities: ['haptic'], ...options.manifest } });
   hosts.push(host);
   return host;
 }

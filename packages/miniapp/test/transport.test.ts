@@ -14,7 +14,10 @@ beforeEach(async () => {
   vi.useFakeTimers();
   win = new EventTarget() as Page;
   vi.stubGlobal('window', win);
-  host = createFakeHost({ presentation: 'shell', capabilities: ['backend'], failureModes: { 'backend.call': 'timeout' } });
+  host = createFakeHost({
+    manifest: { presentation: 'shell', capabilities: ['backend'], backend: { kind: 'firebase', functions: ['echo'] } },
+    failures: { 'backend.call': 'timeout' },
+  });
   host.install();
   await App.ready();
 });
@@ -133,7 +136,7 @@ describe('request, acknowledged by the host', () => {
   const hostSaid = () => host.log.flatMap((entry) => (entry.from === 'host' ? [entry.event] : []));
 
   beforeEach(() => {
-    host.use({ 'backend.call': 'dropped' });
+    host.fail({ 'backend.call': 'dropped' });
   });
 
   it('rejects with internal when no ack comes in the ack window, long before the method times out', async () => {
@@ -150,7 +153,7 @@ describe('request, acknowledged by the host', () => {
   });
 
   it('resolves when an ack is followed by the response', async () => {
-    host.use({ 'backend.call': { slowMs: 500 } });
+    host.fail({ 'backend.call': { slowMs: 500 } });
     const seen = watch(call());
 
     await vi.advanceTimersByTimeAsync(499);
@@ -206,7 +209,7 @@ describe('request, acknowledged by the host', () => {
   });
 
   it('settles a request the host refuses at once, with no ack', async () => {
-    host.use({ 'backend.call': 'rate_limited' });
+    host.fail({ 'backend.call': 'rate_limited' });
     const seen = watch(call());
     await vi.advanceTimersByTimeAsync(0);
 
@@ -281,7 +284,7 @@ describe('request, acknowledged by the host', () => {
     });
 
     it('posts a cancel when the method timeout ends after the ack, naming the same request', async () => {
-      host.use({ 'backend.call': 'timeout' });
+      host.fail({ 'backend.call': 'timeout' });
       const seen = watch(call());
       const id = sentId();
       await vi.advanceTimersByTimeAsync(WAIT - 1);
@@ -297,7 +300,7 @@ describe('request, acknowledged by the host', () => {
     });
 
     it('posts nothing for a request the host answered in time', async () => {
-      host.use({ 'backend.call': { slowMs: 500 } });
+      host.fail({ 'backend.call': { slowMs: 500 } });
       const seen = watch(call());
 
       await vi.advanceTimersByTimeAsync(WAIT * 2);
@@ -307,7 +310,7 @@ describe('request, acknowledged by the host', () => {
     });
 
     it('posts nothing for a request that failed with the host\'s own error', async () => {
-      host.use({ 'backend.call': 'rate_limited' });
+      host.fail({ 'backend.call': 'rate_limited' });
       const seen = watch(call());
 
       await vi.advanceTimersByTimeAsync(WAIT * 2);
@@ -331,7 +334,7 @@ describe('request, acknowledged by the host', () => {
     });
 
     it('still rejects with timeout when the host cannot take the cancel', async () => {
-      host.use({ 'backend.call': 'timeout' });
+      host.fail({ 'backend.call': 'timeout' });
       const seen = watch(call());
       await vi.advanceTimersByTimeAsync(10);
       win.ReactNativeWebView = {
@@ -363,7 +366,7 @@ describe('request, acknowledged by the host', () => {
     });
 
     it('after the ack: rejects with cancelled, tells the host and leaves no timer', async () => {
-      host.use({ 'backend.call': 'timeout' });
+      host.fail({ 'backend.call': 'timeout' });
       const controller = new AbortController();
       const seen = watch(call({ signal: controller.signal, timeoutMs: 10 * ACK_TIMEOUT_MS }));
       await vi.advanceTimersByTimeAsync(ACK_TIMEOUT_MS * 2);
