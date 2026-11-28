@@ -289,11 +289,13 @@ const MAX_TIMEOUT_MS = 2 ** 31 - 1;
  * `ACK_TIMEOUT_MS`, or the request rejects with `internal`, because the app
  * never took it. After the ack the app has `timeoutMs` (the method's own by
  * default, and a whole number of milliseconds a timer keeps), counted from the
- * ack, or the request rejects with `timeout`. An answer settles the request at
- * either stage, so an app that skips the ack is still heard. The request rejects
- * with whatever code the app sent, and with `cancelled` when `signal` aborts.
- * Each way the page gives up, `signal`, the ack window and the timeout, also posts
- * `{ cancel: { id } }`, so the app drops a request it has not started.
+ * ack, or the request rejects with `timeout`. A method whose `timeoutMs` is null
+ * has no such clock: the page waits for the response, or for `signal`. An answer
+ * settles the request at either stage, so an app that skips the ack is still
+ * heard. The request rejects with whatever code the app sent, and with
+ * `cancelled` when `signal` aborts. Each way the page gives up, `signal`, the ack
+ * window and the timeout, also posts `{ cancel: { id } }`, so the app drops a
+ * request it has not started.
  */
 export function request<M extends RequestMethod>(
   method: M,
@@ -304,7 +306,7 @@ export function request<M extends RequestMethod>(
     const entry = findMethod(method)!;
     if (entry.kind !== 'request') return refuse('unsupported', `${method} is not a request method`);
     const wait = timeoutMs ?? entry.timeoutMs;
-    if (!Number.isInteger(wait) || wait < 1 || wait > MAX_TIMEOUT_MS) {
+    if (wait !== null && (!Number.isInteger(wait) || wait < 1 || wait > MAX_TIMEOUT_MS)) {
       return refuse('invalid_params', `timeoutMs must be a whole number from 1 to ${MAX_TIMEOUT_MS}, got ${wait}`);
     }
     const rebuilt = admit(entry, params);
@@ -345,6 +347,7 @@ export function request<M extends RequestMethod>(
         if (acked) return;
         acked = true;
         clearTimeout(timer);
+        if (wait === null) return;
         timer = setTimeout(() => giveUp(new MiniappError({ code: 'timeout', message: `${method} got no answer in ${wait}ms` })), wait);
       },
       answer(response) {

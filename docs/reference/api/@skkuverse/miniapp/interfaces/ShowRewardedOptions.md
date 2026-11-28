@@ -23,4 +23,5 @@ Where the page offers the ad: `[a-z][a-z0-9-]{0,31}`, such as `revive`. The app 
 
 > `optional` **signal?**: `AbortSignal`
 
-Abort to stop waiting: the call rejects with `cancelled` and the app is told. The app shows no ad that has not started.
+Abort to stop waiting: the call rejects with `cancelled` and the app is told. The app shows no ad that has not
+started, and keeps the grant of one that has. This is the only way out of the wait: the call has no timeout.

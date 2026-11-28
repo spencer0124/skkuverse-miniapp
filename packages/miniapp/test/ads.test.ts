@@ -210,7 +210,7 @@ describe('Ads.showRewarded', () => {
 });
 
 describe('Ads.showRewarded, when the page gives up', () => {
-  it('rejects cancelled when the signal aborts mid-ad, tells the host, and a grant the host reaches afterwards never arrives', async () => {
+  it('rejects cancelled when the signal aborts mid-ad and tells the host, which keeps and records the grant of an ad the player finished', async () => {
     let finishAd!: (outcome: RewardOutcome) => void;
     const host = await inApp({ showRewarded: () => new Promise<RewardOutcome>((resolve) => (finishAd = resolve)) });
     const controller = new AbortController();
@@ -223,8 +223,10 @@ describe('Ads.showRewarded, when the page gives up', () => {
     await host.flush();
 
     expect(seen.error).toMatchObject({ code: 'cancelled' });
+    expect(seen.value).toBeUndefined();
     expect(host.methods().at(-1)).toBe('cancel');
     expect(hostSaid(host)).toEqual(['ack']);
+    expect(host.grants).toEqual([{ placement: 'revive', rewardId: 'test-reward-1' }]);
   });
 
   it('rejects at once for a signal that is already aborted, and shows no ad', async () => {
@@ -253,6 +255,23 @@ describe('Ads.showRewarded, when the page gives up', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('shows no ad for a request cancelled before its ad started, and records no grant', async () => {
+    vi.useFakeTimers();
+    const showRewarded = vi.fn(() => GRANT);
+    const host = await inApp({ showRewarded }, { failureModes: { 'ads.showRewarded': { slowMs: 5_000 } } });
+    const controller = new AbortController();
+    const seen = watch(Ads.showRewarded({ placement: 'revive', signal: controller.signal }));
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    controller.abort();
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(seen.error).toMatchObject({ code: 'cancelled' });
+    expect(showRewarded).not.toHaveBeenCalled();
+    expect(host.grants).toEqual([]);
+    expect(hostSaid(host)).toEqual(['ack']);
+  });
+
   it('shows the ad of a request the host took in time, for a page that has not given up', async () => {
     vi.useFakeTimers();
     const showRewarded = vi.fn(() => GRANT);
@@ -264,22 +283,78 @@ describe('Ads.showRewarded, when the page gives up', () => {
     expect(showRewarded).toHaveBeenCalledOnce();
     expect(seen.value).toEqual(GRANT);
   });
+});
 
-  it('rejects timeout after the method\'s 120 s from the ack, tells the host, and a grant that comes after is dropped', async () => {
+describe('Ads.showRewarded, once the host acked', () => {
+  it('has no clock after the ack: an ad that ends 150 s later is granted, and the page never gave up', async () => {
     vi.useFakeTimers();
-    const host = await inApp({ showRewarded: () => GRANT }, { failureModes: { 'ads.showRewarded': { slowMs: 130_000 } } });
+    const host = await inApp({ showRewarded: () => new Promise<RewardOutcome>((resolve) => setTimeout(() => resolve(GRANT), 150_000)) });
     const seen = watch(Ads.showRewarded({ placement: 'revive' }));
 
-    await vi.advanceTimersByTimeAsync(119_999);
+    await vi.advanceTimersByTimeAsync(149_999);
+    expect(seen.done).toBe(false);
+    expect(host.methods()).not.toContain('cancel');
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(seen.value).toEqual(GRANT);
+    expect(host.methods()).not.toContain('cancel');
+    expect(host.grants).toEqual([{ placement: 'revive', rewardId: 'test-reward-1' }]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('holds no timer once the host acked, so nothing in the page can end the wait', async () => {
+    vi.useFakeTimers();
+    const host = await inApp({ showRewarded: () => GRANT }, { failureModes: { 'ads.showRewarded': 'timeout' } });
+    const seen = watch(Ads.showRewarded({ placement: 'revive' }));
+    await host.flush();
+    expect(hostSaid(host)).toEqual(['ack']);
+
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(24 * 3_600_000);
+
+    expect(seen.done).toBe(false);
+    expect(host.methods()).not.toContain('cancel');
+  });
+
+  it('still waits an hour after the ack, and grants when the host answers', async () => {
+    vi.useFakeTimers();
+    await inApp({ showRewarded: () => GRANT }, { failureModes: { 'ads.showRewarded': { slowMs: 3_600_000 } } });
+    const seen = watch(Ads.showRewarded({ placement: 'revive' }));
+
+    await vi.advanceTimersByTimeAsync(3_599_999);
     expect(seen.done).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
-    expect(seen.error).toMatchObject({ code: 'timeout' });
+
+    expect(seen.value).toEqual(GRANT);
+  });
+
+  it('still lets the caller cancel a wait that has no clock: the host is told, and the call rejects cancelled', async () => {
+    vi.useFakeTimers();
+    const host = await inApp({ showRewarded: () => new Promise<RewardOutcome>(() => {}) });
+    const controller = new AbortController();
+    const seen = watch(Ads.showRewarded({ placement: 'revive', signal: controller.signal }));
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(seen.done).toBe(false);
+
+    controller.abort();
+    await host.flush();
+
+    expect(seen.error).toMatchObject({ code: 'cancelled' });
     expect(host.methods().at(-1)).toBe('cancel');
+  });
 
-    await vi.advanceTimersByTimeAsync(20_000);
+  it('keeps the ack window: a host that never acks rejects internal at 2 s and is told to drop the request', async () => {
+    vi.useFakeTimers();
+    const host = await inApp({ showRewarded: () => GRANT }, { failureModes: { 'ads.showRewarded': 'dropped' } });
+    const seen = watch(Ads.showRewarded({ placement: 'revive' }));
 
-    expect(seen.value).toBeUndefined();
-    expect(hostSaid(host)).toEqual(['ack']);
+    await vi.advanceTimersByTimeAsync(ACK_TIMEOUT_MS - 1);
+    expect(seen.done).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(seen.error).toMatchObject({ code: 'internal' });
+    expect(host.methods().at(-1)).toBe('cancel');
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 

@@ -30,8 +30,11 @@ interface NotifyEntry extends Entry {
 /** The page awaits exactly one response. */
 interface RequestEntry extends Entry {
   readonly kind: 'request';
-  /** How long the page waits for the response. */
-  readonly timeoutMs: number;
+  /**
+   * How long the page waits for the response, counted from the ack, or `null` to wait for it with no clock. A
+   * notification has no such field, so the type refuses one there.
+   */
+  readonly timeoutMs: number | null;
 }
 
 const SMALL = 2_048;
@@ -57,12 +60,6 @@ const BACKEND_CALL_TIMEOUT_MS = 75_000;
  * input. A callable that takes more reads it from storage.
  */
 const BACKEND_CALL_MAX_PARAMS_BYTES = 16_384;
-
-/**
- * WHY: a ceiling, not an expectation. The ad loads, plays and shows its end
- * card inside this call, and a user can sit on the end card.
- */
-const ADS_SHOW_REWARDED_TIMEOUT_MS = 120_000;
 
 /**
  * Every method a page may send. One entry says what unlocks the method, how
@@ -118,12 +115,15 @@ export const METHODS = [
   /**
    * Show a rewarded ad for `placement`. The page draws the offer, the host runs
    * the ad and decides the grant, and the answer says which.
+   * WHY: no clock after the ack. The ad is full screen and the page is hidden while it runs, so no timer in the page
+   * measures it, and one that fired would void an ad the player watched. The host owes the one response, and the
+   * page's `signal` is the only way out.
    */
   {
     name: 'ads.showRewarded',
     grant: 'ads.rewarded',
     kind: 'request',
-    timeoutMs: ADS_SHOW_REWARDED_TIMEOUT_MS,
+    timeoutMs: null,
     maxParamsBytes: SMALL,
     guard: guards.adsShowRewarded,
   },

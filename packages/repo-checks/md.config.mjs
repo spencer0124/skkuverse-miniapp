@@ -263,7 +263,7 @@ export const transforms = {
       if (by.length === 0 && method.kind === 'notify') {
         throw new Error(`${method.name} is in METHODS but no function in ${SDK_DIR} calls notify('${method.name}', ...). Add the sender, or drop the entry.`);
       }
-      const kind = method.kind === 'request' ? `request, ${seconds(method.timeoutMs)}` : 'notify';
+      const kind = method.kind === 'request' ? `request, ${method.timeoutMs === null ? 'no timeout' : seconds(method.timeoutMs)}` : 'notify';
       return [code(method.name), code(method.grant), kind, entry.params === 'none' ? 'none' : code(entry.params), size(method.maxParamsBytes), by.map(code).join(', '), entry.doc];
     });
     return table(['Method', 'Capability', 'Kind', 'Params', 'Max params', 'SDK', 'Notes'], rows);

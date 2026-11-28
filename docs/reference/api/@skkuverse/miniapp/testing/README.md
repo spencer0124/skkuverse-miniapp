@@ -74,7 +74,8 @@ the method it names. The host acks every request it accepts, before anything els
 
 - An `ErrorCode`: answers at once with that error. `unsupported`, `not_declared`, `invalid_params`, `busy` and
   `rate_limited` are refusals, which the host says instead of starting the work, so they carry no ack.
-- `'timeout'`: acks, then never answers, so the page's own timeout fires, counted from the ack.
+- `'timeout'`: acks, then never answers, so the page's own timeout fires, counted from the ack. `ads.showRewarded` has
+  none, so a page waits on it until its `signal` aborts.
 - `'dropped'`: never takes the request, so it sends no ack and no answer, and the page's ack window ends.
 - `{ slowMs }`: acks, then answers after that many milliseconds, or never for `Infinity`. The answer is what the
   request's handler gives (`backend` and `ads` on `createFakeHost`), `null` for `backend.call` with none, and a
@@ -128,7 +129,7 @@ What a page sees for each failure mode, one line each.
 
 ##### timeout
 
-> `readonly` **timeout**: `` "The host acks the request and never answers, so it rejects with `timeout` after its own `timeoutMs`, the method's by default, counted from the ack." `` = `` "The host acks the request and never answers, so it rejects with `timeout` after its own `timeoutMs`, the method's by default, counted from the ack." ``
+> `readonly` **timeout**: `` "The host acks the request and never answers, so it rejects with `timeout` after its own `timeoutMs`, the method's by default, counted from the ack. `ads.showRewarded` has no timeout, so its page waits until its `signal` aborts." `` = `` "The host acks the request and never answers, so it rejects with `timeout` after its own `timeoutMs`, the method's by default, counted from the ack. `ads.showRewarded` has no timeout, so its page waits until its `signal` aborts." ``
 
 ***
 

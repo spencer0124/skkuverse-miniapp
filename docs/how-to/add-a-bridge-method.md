@@ -27,7 +27,7 @@ A method is one entry in the `METHODS` registry, one call on an SDK domain, and 
 
 1. **Declare it.** Add one entry to `METHODS` in `packages/miniapp/src/protocol/methods.ts`, and its guard to `guards` in `params.ts`.
    - `grant` is the capability a manifest declares to unlock it, `game` for a method of the game lifecycle, or `every-page` for a method the host serves to any page it hosts, such as `app.close`. A new capability is a name in `CAPABILITIES` in `capability.ts`, and every capability must unlock at least one method.
-   - `kind: 'notify'` for a notification, which carries no timeout. `kind: 'request'` for a request, which needs `timeoutMs`: seconds for data, minutes for anything the user watches or types.
+   - `kind: 'notify'` for a notification, which carries no timeout. `kind: 'request'` for a request, which needs `timeoutMs`: seconds for data. `null` is for a request the page cannot time, because the page is hidden while the host works (`ads.showRewarded`): the page then waits for the response or its `signal`, and the entry says why.
    - `maxParamsBytes` is the limit on `JSON.stringify(params)` in UTF-8 bytes. The guard returns the params rebuilt from their declared fields, or null.
    - Put a comment above the entry. Its first sentence is the Notes column of the table in the protocol reference.
 2. **Wrap it.** Add a member to a domain in `packages/miniapp/src/sdk/`, such as `Haptic.impact`, or a new domain file with an `isSupported()`, and export the domain from `src/index.ts`.

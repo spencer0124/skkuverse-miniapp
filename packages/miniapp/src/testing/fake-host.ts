@@ -45,8 +45,9 @@ export type ContractEntry =
  * A request the host accepts gets an ack before its answer: it parsed, the page is granted the
  * method and the guard passed its params. A refusal gets its error response and no ack.
  *
- * A request the page cancels is dropped: the host answers nothing for it, and does nothing it has not started. This
- * holds for a request still on its way (`{ lateMs }`) and for one the host is working on.
+ * A request the page cancels is dropped: the host answers nothing for it, and starts nothing for it. This holds for a
+ * request still on its way (`{ lateMs }`) and for an ad that has not started showing (`{ slowMs }`). An ad that has
+ * started is kept: its grant is recorded in `grants` though the page, which stopped waiting, hears nothing.
  */
 export interface FakeHostOptions extends HostPreset {
   /** A named host state: `granted`, `nothing-granted`, `no-host` or `late-host`. */
@@ -90,10 +91,10 @@ export class CallableError extends Error {
 /** The host's ads, as a test scripts them. */
 export interface FakeAds {
   /**
-   * How an ad ends. Called once for each `ads.showRewarded` the host takes, and not for one the page cancelled before
-   * the host started. Return `{ granted: true, rewardId }` to grant, with a new `rewardId` for each grant, or a
-   * decline. Without it, every ad is `{ granted: false, reason: 'unavailable' }`, a host with no ad to show. A script
-   * that throws or rejects is answered `internal`.
+   * How an ad ends. Called when an ad starts showing, once for each `ads.showRewarded` the host takes, and not for
+   * one the page cancelled before then. Return `{ granted: true, rewardId }` to grant, with a new `rewardId` for each
+   * grant, or a decline. Without it, every ad is `{ granted: false, reason: 'unavailable' }`, a host with no ad to
+   * show. A script that throws or rejects is answered `internal`.
    */
   showRewarded?(params: { placement: string }): RewardOutcome | Promise<RewardOutcome>;
   /**
@@ -145,6 +146,11 @@ export interface FakeHost {
   use(overrides: FailureModes, options?: { once?: boolean }): void;
   /** Drop every `use()` override. What `failureModes` named at creation stays. */
   resetHandlers(): void;
+  /**
+   * Every grant the host issued, in order. The host records a grant here before it answers `granted: true`, and keeps
+   * it when the page cancelled after the ad started, so it is what a backend would check a `rewardId` against.
+   */
+  readonly grants: readonly { placement: string; rewardId: string }[];
   /**
    * Whether the ranking screen is open: the page opened it with `leaderboard.open`. While it is, the host has told the
    * page `app.visibility { visible: false }`.
@@ -253,6 +259,7 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
   const timers = new Set<ReturnType<typeof setTimeout>>();
   /** Request ids the page cancelled, including ones the host has not seen yet. */
   const cancelled = new Set<string>();
+  const grants: { placement: string; rewardId: string }[] = [];
   let page: PageGrants = { capabilities: resolveCapabilities([], []) };
   /** Events the page may not hear yet: it has not sent `app.ready`. */
   const held: { event: string; data: unknown }[] = [];
@@ -332,8 +339,11 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
   const perform = async (method: string, params: Record<string, unknown>): Promise<Answer> => {
     try {
       if (method === 'ads.showRewarded') {
+        const placement = params.placement as string;
         const script = options.ads?.showRewarded;
-        return { ok: true, result: script ? await script({ placement: params.placement as string }) : DECLINED };
+        const outcome = script ? await script({ placement }) : DECLINED;
+        if (outcome.granted) grants.push({ placement, rewardId: outcome.rewardId });
+        return { ok: true, result: outcome };
       }
       if (method === 'backend.call' && options.backend !== undefined) {
         return { ok: true, result: await options.backend[params.fn as string]!(params.data) };
@@ -369,8 +379,10 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
       if (mode === 'timeout') return;
       if (typeof mode === 'string') return refuse(id, mode, `${method} was answered ${mode} by the fake host`);
       after(slowMs, () => {
+        // An ad that has not started showing is dropped. One that has is kept and its grant recorded.
+        if (method === 'ads.showRewarded' && cancelled.has(id)) return;
         void perform(method, params).then((outcome) => {
-          // A request cancelled while the host works on it gets no answer, so a granted ad whose page gave up grants nothing.
+          // The page stopped waiting for a cancelled request, so it hears nothing, whatever the ad granted.
           if (born === epoch && !cancelled.has(id)) respond({ id, ...outcome });
         });
       });
@@ -479,6 +491,9 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
     },
     resetHandlers() {
       overrides.clear();
+    },
+    get grants() {
+      return grants;
     },
     get leaderboardOpen() {
       return rankingOpen;

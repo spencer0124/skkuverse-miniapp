@@ -25,8 +25,9 @@ and delivers them then, in order, so an early `app.back` is not lost.
 A request the host accepts gets an ack before its answer: it parsed, the page is granted the
 method and the guard passed its params. A refusal gets its error response and no ack.
 
-A request the page cancels is dropped: the host answers nothing for it, and does nothing it has not started. This
-holds for a request still on its way (`{ lateMs }`) and for one the host is working on.
+A request the page cancels is dropped: the host answers nothing for it, and starts nothing for it. This holds for a
+request still on its way (`{ lateMs }`) and for an ad that has not started showing (`{ slowMs }`). An ad that has
+started is kept: its grant is recorded in `grants` though the page, which stopped waiting, hears nothing.
 
 ## Extends
 

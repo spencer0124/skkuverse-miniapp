@@ -70,11 +70,19 @@ describe('the method registry', () => {
     for (const name of names) expect(name).toMatch(/^[a-z]+\.[a-zA-Z]+$/);
   });
 
-  it('gives a request a timeout and a notification none', () => {
+  it('gives a request a timeout, or null to wait for its response without limit, and a notification none', () => {
     for (const entry of METHODS) {
-      if (entry.kind === 'request') expect(entry.timeoutMs, entry.name).toBeGreaterThan(0);
-      else expect('timeoutMs' in entry, entry.name).toBe(false);
+      if (entry.kind === 'request') {
+        const { timeoutMs } = entry as { timeoutMs: number | null };
+        if (timeoutMs !== null) expect(timeoutMs, entry.name).toBeGreaterThan(0);
+      } else expect('timeoutMs' in entry, entry.name).toBe(false);
     }
+  });
+
+  it('lets one request wait without a clock, a rewarded ad: adding a second is a decision to take elsewhere', () => {
+    // WHY: a clock after the ack voids a result the host owes, and the ad is the only request whose page is hidden while it works.
+    const open = METHODS.filter((entry) => entry.kind === 'request' && entry.timeoutMs === null).map((entry) => entry.name);
+    expect(open).toEqual(['ads.showRewarded']);
   });
 
   it('unlocks every method with a capability or every page, and every capability unlocks one', () => {

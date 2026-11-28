@@ -15,6 +15,15 @@ ranked games.
 
 ## Properties
 
+### grants
+
+> `readonly` **grants**: readonly `object`[]
+
+Every grant the host issued, in order. The host records a grant here before it answers `granted: true`, and keeps
+it when the page cancelled after the ad started, so it is what a backend would check a `rewardId` against.
+
+***
+
 ### installed
 
 > `readonly` **installed**: `boolean`

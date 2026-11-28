@@ -69,12 +69,14 @@ The page's side of the same two clocks:
 | --- | --- |
 | Acks, then answers in time | Resolves with the result, or rejects with the code of the error |
 | Refuses with a response and no ack | Rejects with the code of the error at once |
-| Acks and never answers | Rejects with `timeout`, `timeoutMs` after the ack |
-| Never acks and never answers | Rejects with `internal` when the ack window ends, because the host never took the request |
+| Acks and never answers | Rejects with `timeout`, `timeoutMs` after the ack, and posts a cancel |
+| Never acks and never answers | Rejects with `internal` when the ack window ends, because the host never took the request, and posts a cancel |
 | Answers without an ack | Settles on the response. A host owes the ack, but a missing one is not an error when the answer comes |
 | The page's `signal` aborts | Rejects with `cancelled`, and posts a cancel |
 
 An ack after the response, a second ack, and an ack for a request that has already ended change nothing: the SDK counts the method's timeout from the first ack only. Any ack or response that comes after the page has stopped waiting is dropped.
+
+A method whose `timeoutMs` is null has no `timeout` row. That is `ads.showRewarded` alone, and a test pins it. Once the host acks it, the page waits for the one response or for its `signal`, because the ad is full screen and the page is hidden while it runs, so no clock in the page measures it, and one that fired would void an ad the player watched.
 
 A `timeout` means the host acked the request and may still finish it. An `internal` at the end of the ack window means the host never acked it. A host can also send its own `internal` response, after an ack.
 
@@ -82,8 +84,8 @@ A `timeout` means the host acked the request and may still finish it. An `intern
 
 A page stops waiting in three ways: its `signal` aborts, the ack window ends with no ack, or the method's timeout ends after the ack. Each rejects the request and posts `{ cancel: { id } }`, so the host never works for a page that has gone. The host holds up its side:
 
-- **A request it has not started is dropped.** A cancel can reach the host before the host gets to the request, for example when its queue is busy, which is the case the ack window exists for. The host remembers a cancelled id, so a request that arrives late for it is dropped: no ack, no answer, no work. For `ads.showRewarded` this means no ad is shown for a page that has given up.
-- **Work it has started is not undone.** The cancel abandons the wait and rolls nothing back. A callable that already ran stays run, so a `backend.call` the page gave up on may still have taken effect, and the page must not assume otherwise. An ad that is already showing is left to finish, because the player is watching it. The host never grants for a cancelled id: the reward is not issued, and the page, which stopped waiting, could not have received it anyway.
+- **A request it has not started is dropped.** A cancel can reach the host before the host gets to the request, for example when its queue is busy, which is the case the ack window exists for. The host remembers a cancelled id, so a request that arrives late for it is dropped: no ack, no answer, no work. For `ads.showRewarded`, started means the ad is showing. A cancel that arrives before then drops the request, and no ad is shown for a page that has given up.
+- **Work it has started is not undone.** The cancel abandons the wait and rolls nothing back. A callable that already ran stays run, so a `backend.call` the page gave up on may still have taken effect, and the page must not assume otherwise. An ad that has started showing is left to finish, because the player is watching it, and the host keeps its grant and records it as it would have, though the page that stopped waiting never hears of it.
 - **It answers nothing for a cancelled request.** A response it sends is dropped by the SDK.
 
 The cancel is a courtesy that the page cannot confirm. Nothing here replaces the host's own limits, such as `busy` while an ad is showing.
@@ -133,12 +135,12 @@ Every method a capability unlocks:
 | `app.interceptBack` | `every-page` | notify | `{ enabled }` | 2 KiB | `App.ready()`, `App.subscribe()` | Say whether the page handles Android's back button itself |
 | `shell.set` | `shell` | notify | `{ header?: 'opaque' \| 'overlay', statusBar?: 'light' \| 'dark', background? }` | 2 KiB | `Shell.set()` | Change the shell mid-session |
 | `backend.call` | `backend` | request, 75 s | `{ fn, data? }` | 16 KiB | `Backend.call()` | Call one of the callables the manifest's `backend.functions` lists |
-| `ads.showRewarded` | `ads.rewarded` | request, 120 s | `{ placement }` | 2 KiB | `Ads.showRewarded()` | Show a rewarded ad for `placement` |
+| `ads.showRewarded` | `ads.rewarded` | request, no timeout | `{ placement }` | 2 KiB | `Ads.showRewarded()` | Show a rewarded ad for `placement` |
 | `leaderboard.open` | `leaderboard` | notify | none | 2 KiB | `Leaderboard.open()` | Open the app's native ranking screen |
 
 <!-- docs-gen:end method-table -->
 
-<!-- docs-gen:begin request-methods -->Two request methods exist<!-- docs-gen:end request-methods -->, `backend.call` and `ads.showRewarded`, sent by `Backend.call()` and `Ads.showRewarded()`. `backend.call` takes the larger limit because a callable's data can be a run's result with a trace of its input. The app's JS thread parses every message it accepts in full, so the limit is a ceiling chosen for that cost and not a figure the app measured. `backend.call` waits 75 s after its ack because Firebase's callable client gives up after 70 s, which lets the host's own `backend` error reach the page first.
+<!-- docs-gen:begin request-methods -->Two request methods exist<!-- docs-gen:end request-methods -->, `backend.call` and `ads.showRewarded`, sent by `Backend.call()` and `Ads.showRewarded()`. `backend.call` takes the larger limit because a callable's data can be a run's result with a trace of its input. The app's JS thread parses every message it accepts in full, so the limit is a ceiling chosen for that cost and not a figure the app measured. `backend.call` waits 75 s after its ack because Firebase's callable client gives up after 70 s, which lets the host's own `backend` error reach the page first. `ads.showRewarded` has no wait after its ack: the page waits for the response, as [What the app owes an ad](#what-the-app-owes-an-ad) requires of the app.
 
 `link.open` tries `appUrl` first and falls back to `url` only when nothing on the device handles the scheme. An app that takes the scheme but ignores its path never reaches `url`: Instagram opens its home feed for `instagram://p/<shortcode>`. Leave `appUrl` off for a site whose https links its app already claims, Instagram included. The app hands the https address to the OS, which opens it in that app or in the browser. `Link.handleClick()` is the handler for an `<a href target="_blank">`: inside the app it cancels the click and opens the link through the app, and outside it leaves the anchor to the browser, which keeps middle-click, long-press and popup blockers working.
 
@@ -179,7 +181,7 @@ The page draws the offer and the app runs the ad. `Ads.showRewarded({ placement 
 | `{ granted: false, reason: 'rate_limited' }` | The app's own pacing refused another ad now |
 | `{ granted: false, reason: 'unavailable' }` | This app cannot show the placement's ad, or holds no ad unit for it |
 
-A page grants a reward only when `granted` is true, and never for a click, a decline or a rejection. It hands `rewardId` to its own backend, for example in the `Backend.call` that submits a score, so a server can confirm the reward later. The app issues a new id for each grant and never repeats one, so a backend that remembers the ids it accepted can refuse a replay. That confirmation happens outside this repository, and nothing the page sends changes what the app decided. A script in the page can still build an outcome object of its own, which is why a reward that matters is confirmed from the `rewardId`, never from the outcome alone. The SDK fails closed: an answer that is not exactly a grant with a `rewardId` of 1 to 512 characters, or a decline with one of the four reasons, rejects with `internal` and grants nothing. It rebuilds the outcome from those fields, so a field the app adds reaches no page. The call rejects, with no outcome, for `busy` while another ad is showing, and for `timeout`, `cancelled` and `internal` as any request does. `signal` ends the wait, and [When the page gives up](#when-the-page-gives-up) says what the app does then.
+A page grants a reward only when `granted` is true, and never for a click, a decline or a rejection. It hands `rewardId` to its own backend, for example in the `Backend.call` that submits a score, so a server can confirm the reward later. The app issues a new id for each grant and never repeats one, so a backend that remembers the ids it accepted can refuse a replay. That confirmation happens outside this repository, and nothing the page sends changes what the app decided. A script in the page can still build an outcome object of its own, which is why a reward that matters is confirmed from the `rewardId`, never from the outcome alone. The SDK fails closed: an answer that is not exactly a grant with a `rewardId` of 1 to 512 characters, or a decline with one of the four reasons, rejects with `internal` and grants nothing. It rebuilds the outcome from those fields, so a field the app adds reaches no page. The call rejects, with no outcome, for `busy` while another ad is showing, and for `cancelled` and `internal` as any request does. It never rejects with `timeout`: `signal` ends the wait, and [When the page gives up](#when-the-page-gives-up) says what the app does then.
 
 **A placement is a label the page chooses**, matching `^[a-z][a-z0-9-]{0,31}$`, such as `revive` or `double-coins`. It is not an ad unit id, and the manifest does not declare placements. The app maps a placement to the ad unit it holds for the miniapp, and answers `unavailable` for a placement it has no unit for. The units and what they reward are configured outside this repository, as Apps in Toss sets an `adGroupId` in its console, so a list in the manifest would be a second copy that drifts from them. A page holds no ad unit id, so a production page and a test page differ in the host that serves them, not in their code.
 
@@ -195,6 +197,14 @@ Ads.subscribeAvailability('revive', (available) => drawOffer(available));
 ```
 
 `Ads.isAvailable(placement)` is false until `App.ready()` has resolved and the app grants `ads.rewarded`. `Ads.subscribeAvailability` calls the handler at each change and not for the value the page already has, so a page reads `isAvailable` first. The ad ends the player's view of the page: the app sends `app.visibility { visible: false }` while it shows, so a game pauses and silences itself as it does for any hiding, and a game loop must not wait on `requestAnimationFrame` for the outcome.
+
+#### What the app owes an ad
+
+The page keeps no clock once the app has acked `ads.showRewarded`, so the app's side of the call is a set of rules and not a courtesy. The app:
+
+1. **Acks on receipt**, before it loads or starts anything, so the ack window is never raced by ad loading.
+2. **Sends exactly one response after the ack**, whatever happens to the ad: a grant, a decline or an error response. An ad that fails to load or to show ends as `unavailable` or `internal`, never as silence, because nothing in the page ends the wait.
+3. **Treats a cancel as dropping only a request whose ad has not started showing.** An ad that has started stays: the app keeps its grant even when a cancel arrives, and records it.
 
 The ad rules a page follows are in [the spec](miniapp-spec.md#ads). `@skkuverse/miniapp/game/ui` has the offer screen, [`createRewardedOfferScreen`](#the-screens-a-game-draws).
 
@@ -551,7 +561,7 @@ The host also enforces the grants it reports. A request for a method whose capab
 | Failure mode | What the page sees |
 | --- | --- |
 | `ErrorCode` | The request rejects at once with a `MiniappError` whose `code` is the mode. The host acks it first, except for a refusal (`unsupported`, `not_declared`, `invalid_params`, `busy` and `rate_limited`). `timeout` is the exception, below. |
-| `'timeout'` | The host acks the request and never answers, so it rejects with `timeout` after its own `timeoutMs`, the method's by default, counted from the ack. |
+| `'timeout'` | The host acks the request and never answers, so it rejects with `timeout` after its own `timeoutMs`, the method's by default, counted from the ack. `ads.showRewarded` has no timeout, so its page waits until its `signal` aborts. |
 | `'dropped'` | The host never takes the request: no ack and no answer. It rejects with `internal` after `ACK_TIMEOUT_MS`, whatever its own `timeoutMs`. |
 | `{ slowMs: number }` | The host acks the request, then answers after the given milliseconds with the request's handler result, which is `null` for `backend.call` with no `backend` option and a decline for `ads.showRewarded` with no script. |
 | `{ lateMs: number }` | The host takes the request after the given milliseconds: no ack until then. If the page gave up first and cancelled, the host drops the request and does nothing for it. |

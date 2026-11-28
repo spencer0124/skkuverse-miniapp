@@ -4,7 +4,10 @@ import { channel, isCallable, MiniappError, request, subscribe } from '../transp
 export interface ShowRewardedOptions {
   /** Where the page offers the ad: `[a-z][a-z0-9-]{0,31}`, such as `revive`. The app holds the ad unit for it. */
   placement: string;
-  /** Abort to stop waiting: the call rejects with `cancelled` and the app is told. The app shows no ad that has not started. */
+  /**
+   * Abort to stop waiting: the call rejects with `cancelled` and the app is told. The app shows no ad that has not
+   * started, and keeps the grant of one that has. This is the only way out of the wait: the call has no timeout.
+   */
   signal?: AbortSignal;
 }
 
@@ -39,8 +42,10 @@ export const Ads = {
    * result, so a page reads it with an `if`. Grant the reward only when `granted` is true, and pass the `rewardId` to
    * your backend, which confirms it.
    *
-   * It rejects only when the call could not complete (`busy` while another ad shows, `timeout`, `cancelled`,
-   * `internal`), and when the app answers with something that is no outcome. Never read a rejection as a grant.
+   * It waits for the app's one response with no timeout: the page is hidden while the ad runs, and a clock that fired
+   * would void an ad the player watched. It rejects only when the call could not complete (`busy` while another ad
+   * shows, `cancelled`, `internal`), and when the app answers with something that is no outcome. Never read a
+   * rejection as a grant.
    */
   async showRewarded({ placement, signal }: ShowRewardedOptions): Promise<RewardOutcome> {
     const outcome = parseRewardOutcome(await request('ads.showRewarded', { placement }, { signal }));
