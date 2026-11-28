@@ -2,10 +2,12 @@ import type { Capability, CapabilityState, Presentation } from './capability';
 import { guards } from './params';
 
 /**
- * What unlocks a method: a capability the page's manifest declares, or the
- * `game` presentation, which implies the game lifecycle.
+ * What unlocks a method: a capability the page's manifest declares, the
+ * `game` presentation, which implies the game lifecycle, or `every-page`,
+ * which no manifest has to declare because the host serves it to any page it
+ * hosts.
  */
-export type Grant = Capability | 'game';
+export type Grant = Capability | 'game' | 'every-page';
 
 interface Entry {
   /** `<namespace>.<verb>`. */
@@ -76,8 +78,18 @@ export const METHODS = [
   { name: 'share.open', grant: 'share', kind: 'notify', maxParamsBytes: SMALL, guard: guards.shareOpen },
   /** Record an analytics event through the app, beside the app's own events. */
   { name: 'analytics.track', grant: 'analytics', kind: 'notify', maxParamsBytes: SMALL, guard: guards.analyticsTrack },
-  /** The page has rendered. */
-  { name: 'app.ready', grant: 'shell', kind: 'notify', maxParamsBytes: SMALL, guard: guards.appReady },
+  /**
+   * The page has rendered, and the host may deliver what it held back. Every page sends it, whatever its manifest
+   * declares.
+   */
+  { name: 'app.ready', grant: 'every-page', kind: 'notify', maxParamsBytes: SMALL, guard: guards.appReady },
+  /** Close the page. */
+  { name: 'app.close', grant: 'every-page', kind: 'notify', maxParamsBytes: SMALL, guard: guards.appClose },
+  /**
+   * Say whether the page handles Android's back button itself. While `enabled`, the host sends `app.back` and skips
+   * its default.
+   */
+  { name: 'app.interceptBack', grant: 'every-page', kind: 'notify', maxParamsBytes: SMALL, guard: guards.appInterceptBack },
   /** Change the shell mid-session. `bar` is layout, so only the manifest sets it. */
   { name: 'shell.set', grant: 'shell', kind: 'notify', maxParamsBytes: SMALL, guard: guards.shellSet },
   /**
@@ -146,9 +158,11 @@ export interface PageGrants {
 
 /**
  * Whether the host serves `entry` to this page: `granted`, or the reason it
- * does not. A `game` method is `not_declared` for a page that is not a game.
+ * does not. A `game` method is `not_declared` for a page that is not a game,
+ * and an `every-page` method is always `granted`.
  */
 export function grantState(entry: MethodEntry, page: PageGrants): CapabilityState {
+  if (entry.grant === 'every-page') return 'granted';
   if (entry.grant === 'game') return page.presentation === 'game' ? 'granted' : 'not_declared';
   return page.capabilities[entry.grant];
 }

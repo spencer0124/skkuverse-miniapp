@@ -25,6 +25,8 @@ describe('parseMessage', () => {
     });
     expect(msg({ method: 'analytics.track', params: { event: 'spin' } })).not.toBeNull();
     expect(msg({ method: 'app.ready' })).toEqual({ method: 'app.ready', params: {} });
+    expect(msg({ method: 'app.close' })).toEqual({ method: 'app.close', params: {} });
+    expect(msg({ method: 'app.interceptBack', params: { enabled: true } })).toEqual({ method: 'app.interceptBack', params: { enabled: true } });
     expect(msg({ method: 'shell.set', params: { statusBar: 'light' } })).toEqual({
       method: 'shell.set',
       params: { statusBar: 'light' },
@@ -52,11 +54,16 @@ describe('parseMessage', () => {
     expect(parseMessage('x'.repeat(5000))).toBeNull();
   });
 
-  it('returns requests whatever their method, so the app can answer unsupported', () => {
+  it('returns requests whatever their method, so the app can answer unsupported or invalid_params', () => {
     expect(msg({ id: 'r1-abc', method: 'ads.showRewarded', params: {} })).toEqual({
       id: 'r1-abc',
       method: 'ads.showRewarded',
-      params: {},
+      params: null,
+    });
+    expect(msg({ id: 'r1-abc', method: 'ads.showRewarded', params: { placement: 'revive' } })).toEqual({
+      id: 'r1-abc',
+      method: 'ads.showRewarded',
+      params: { placement: 'revive' },
     });
     expect(msg({ id: 'bad id!', method: 'x' })).toBeNull();
   });

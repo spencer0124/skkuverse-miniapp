@@ -19,8 +19,10 @@ export {
   type GameOver,
   type GameInit,
   type HostEvents,
+  type PageHostEvents,
   type GameHostEvents,
   type HostEvent,
+  type PageHostEvent,
   type GameHostEvent,
   type GameEventMessage,
 } from './events';

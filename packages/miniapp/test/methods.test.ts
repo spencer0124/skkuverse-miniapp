@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   callableName,
   CAPABILITIES,
@@ -35,6 +35,8 @@ const CASES: Record<Method, { valid: Record<string, unknown>; invalid: Record<st
   },
   'analytics.track': { valid: { event: 'spin', params: { n: 1 } }, invalid: [{}, { event: '' }, { event: 'spin', params: [] }] },
   'app.ready': { valid: {}, invalid: [] },
+  'app.close': { valid: {}, invalid: [] },
+  'app.interceptBack': { valid: { enabled: true }, invalid: [{}, { enabled: 'yes' }, { enabled: 1 }] },
   'shell.set': { valid: { statusBar: 'light' }, invalid: [{}, { bar: 'top' }, { statusBar: 'green' }] },
   'backend.call': {
     valid: { fn: 'submit', data: { score: 120 } },
@@ -79,11 +81,21 @@ describe('the method registry', () => {
     }
   });
 
-  it('unlocks every method with a capability or the game presentation, and every capability unlocks one', () => {
+  it('unlocks every method with a capability, the game presentation or every page, and every capability unlocks one', () => {
     const grants = new Set<string>(METHODS.map((entry) => entry.grant));
     for (const capability of CAPABILITIES) expect(grants.has(capability), capability).toBe(true);
     for (const entry of METHODS) {
-      expect(entry.grant === 'game' || (CAPABILITIES as readonly string[]).includes(entry.grant), entry.name).toBe(true);
+      const known = entry.grant === 'game' || entry.grant === 'every-page' || (CAPABILITIES as readonly string[]).includes(entry.grant);
+      expect(known, entry.name).toBe(true);
+    }
+  });
+
+  it('serves the app namespace to every page, so no manifest has to declare what a page needs to start, close or take the back button', () => {
+    const app = METHODS.filter((entry) => entry.name.startsWith('app.'));
+    expect(app.map((entry) => entry.name)).toEqual(['app.ready', 'app.close', 'app.interceptBack']);
+    for (const entry of app) {
+      expect(entry.grant, entry.name).toBe('every-page');
+      expect(entry.kind, entry.name).toBe('notify');
     }
   });
 
@@ -113,16 +125,16 @@ describe.each(METHODS.map((entry) => [entry.name] as const))('%s', (name) => {
     const parsed = parseMessage(message(name, { ...valid, stray: 1 }));
     expect(parsed).not.toBeNull();
     if (entry.kind === 'notify') expect(parsed).toEqual({ method: name, params: entry.guard(valid) });
-    else expect(parsed).toMatchObject({ id: 'r1-abc', method: name });
+    else expect(parsed).toEqual({ id: 'r1-abc', method: name, params: entry.guard(valid) });
     expect(entry.guard(valid)).not.toBeNull();
   });
 
   it.each(invalid.map((params) => [JSON.stringify(params), params] as const))('refuses %s', (_label, params) => {
     expect(entry.guard(params)).toBeNull();
     const parsed = parseMessage(message(name, params));
-    // A notification has no answer, so a bad one is dropped. A request is kept, so the app can answer invalid_params.
+    // A notification has no answer, so a bad one is dropped. A request is kept with no params, so the app can answer invalid_params.
     if (entry.kind === 'notify') expect(parsed).toBeNull();
-    else expect(parsed).toMatchObject({ id: 'r1-abc', method: name });
+    else expect(parsed).toEqual({ id: 'r1-abc', method: name, params: null });
   });
 
   it('accepts params of exactly its cap and drops one byte more', () => {
@@ -153,11 +165,11 @@ describe('parseMessage', () => {
     expect(parseMessage(wire({ method: 'haptic.impact', params: { style: 'light' }, junk: '가'.repeat(6_000) }))).toBeNull();
   });
 
-  it('keeps a request for a method it does not know, at the small cap', () => {
+  it('keeps a request for a method it does not know, with no params, at the small cap', () => {
     expect(parseMessage(wire({ id: 'r1', method: 'demo.echo', params: { n: 1 } }))).toEqual({
       id: 'r1',
       method: 'demo.echo',
-      params: { n: 1 },
+      params: null,
     });
     const atCap = padded({}, 2048)!;
     expect(parseMessage(wire({ id: 'r1', method: 'demo.echo', params: atCap }))).not.toBeNull();
@@ -181,6 +193,49 @@ describe('parseMessage', () => {
       expect(parseMessage(wire({ method: 'haptic.impact', params: { style } }))).toEqual({ method: 'haptic.impact', params: { style } });
     }
     expect(parseMessage(wire({ method: 'game.haptic', params: { style: 'light' } }))).toBeNull();
+  });
+});
+
+describe('parseMessage, a request', () => {
+  it('hands the app the params its guard rebuilt and never the page\'s own object', () => {
+    const sent = { fn: 'submit', data: { score: 3 }, stray: 'x' };
+    const parsed = parseMessage(wire({ id: 'r1', method: 'backend.call', params: sent }));
+    expect(parsed).toEqual({ id: 'r1', method: 'backend.call', params: { fn: 'submit', data: { score: 3 } } });
+    expect(parsed && 'params' in parsed && parsed.params).not.toHaveProperty('stray');
+  });
+
+  it('is dropped when its params outweigh the method\'s limit, though it carries an id: the SDK answers invalid_params before it is sent', () => {
+    const over = { fn: 'submit', data: 'x'.repeat(findMethod('backend.call')!.maxParamsBytes) };
+    expect(parseMessage(wire({ id: 'r1', method: 'backend.call', params: over }))).toBeNull();
+    expect(parseMessage(wire({ id: 'r1', method: 'ads.showRewarded', params: { placement: 'x'.repeat(2048) } }))).toBeNull();
+  });
+});
+
+describe('parseMessage, a payload JSON.stringify cannot take', () => {
+  it('survives the deepest object the size limit lets through', () => {
+    // 3,000 levels is 15 KB: under the message limit, and far deeper than any page nests.
+    const deep = JSON.parse(`{"a":`.repeat(3_000) + '1' + '}'.repeat(3_000));
+    expect(() => parseMessage(wire({ method: 'analytics.track', params: { event: 'x', params: deep } }))).not.toThrow();
+  });
+
+  it('returns null where the engine\'s stack gives out inside JSON.stringify, as Hermes\'s does on a deep payload', () => {
+    const real = JSON.stringify;
+    const spy = vi.spyOn(JSON, 'stringify').mockImplementation((value, ...rest) => {
+      if (value !== null && typeof value === 'object' && 'event' in value && (value as { event: unknown }).event === 'deep') {
+        throw new RangeError('Maximum call stack size exceeded');
+      }
+      return real(value, ...(rest as [never, never]));
+    });
+    try {
+      const raw = wire({ method: 'analytics.track', params: { event: 'deep' } });
+      expect(parseMessage(raw)).toBeNull();
+      expect(parseMessage(wire({ id: 'r1', method: 'backend.call', params: { fn: 'deep', event: 'deep' } }))).toBeNull();
+      // The same message parses once the engine copes.
+      spy.mockRestore();
+      expect(parseMessage(raw)).toEqual({ method: 'analytics.track', params: { event: 'deep' } });
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 
@@ -216,6 +271,13 @@ describe('grantState', () => {
     expect(grantState(haptic, page('shell', ['haptic'], ['haptic']))).toBe('granted');
     expect(grantState(haptic, page('shell', [], ['haptic']))).toBe('not_declared');
     expect(grantState(haptic, page('shell', ['haptic'], []))).toBe('unsupported');
+  });
+
+  it('grants an every-page method to any page, declaring nothing', () => {
+    for (const name of ['app.ready', 'app.close', 'app.interceptBack'] as const) {
+      expect(grantState(findMethod(name)!, page('shell', [], [])), name).toBe('granted');
+      expect(grantState(findMethod(name)!, page('game', [], [])), name).toBe('granted');
+    }
   });
 
   it('grants a game method to a game and to nothing else', () => {

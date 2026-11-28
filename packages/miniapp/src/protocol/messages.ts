@@ -1,6 +1,7 @@
 import type { HostEvent, HostEvents } from './events';
 import { findMethod, MAX_PARAMS_BYTES, type NotifyMethod, type NotifyParams } from './methods';
 import { isRecord } from './params';
+import { utf8Bytes } from './utf8';
 
 /**
  * The messages a miniapp page and the skkuverse app exchange.
@@ -57,15 +58,17 @@ export type Notification = {
 }[NotifyMethod];
 
 /**
- * A request as it arrives at the app, its params as the page sent them. Its
- * method may be one the app does not know, and its params may fail the
- * method's guard, so the app answers `unsupported`, `not_declared` or
- * `invalid_params` rather than leaving the page to time out.
+ * A request as it arrives at the app. Its method may be one the app does not
+ * know, and its params may fail the method's guard, so the app answers
+ * `unsupported`, `not_declared` or `invalid_params` rather than leaving the
+ * page to time out. `params` is what the method's guard rebuilt, never the
+ * page's own object, and null when the method is unknown or the guard refused
+ * them: the app answers and reads nothing.
  */
 export interface Request {
   id: string;
   method: string;
-  params: Record<string, unknown>;
+  params: Record<string, unknown> | null;
 }
 
 /** The page no longer wants the answer to request `id`. */
@@ -96,21 +99,6 @@ const MAX_MESSAGE_BYTES = MAX_PARAMS_BYTES + ENVELOPE_BYTES;
 const UNKNOWN_PARAMS_BYTES = 2_048;
 const ID = /^[\w-]{1,64}$/;
 
-/** The length of `text` in UTF-8 bytes. `TextEncoder` is not in every JavaScript engine the app runs. */
-function utf8Bytes(text: string): number {
-  let bytes = 0;
-  for (let i = 0; i < text.length; i += 1) {
-    const unit = text.charCodeAt(i);
-    if (unit < 0x80) bytes += 1;
-    else if (unit < 0x800) bytes += 2;
-    else if (unit >= 0xd800 && unit < 0xdc00 && i + 1 < text.length && (text.charCodeAt(i + 1) & 0xfc00) === 0xdc00) {
-      bytes += 4;
-      i += 1;
-    } else bytes += 3;
-  }
-  return bytes;
-}
-
 function parseCancel(msg: Record<string, unknown>): Cancel | null {
   if (msg.method !== undefined || msg.id !== undefined) return null;
   const { cancel } = msg;
@@ -124,20 +112,25 @@ function parseCancel(msg: Record<string, unknown>): Cancel | null {
  *
  * The message and its params are held to the registry's limits in UTF-8 bytes.
  * A notification must name a notify method with params its guard accepts. A
- * request (`id` present) is returned whatever its method and params, so the app
- * can answer instead of leaving the page to time out: whether it grants the
- * method and whether the params pass the guard are for the app to check. A
- * cancellation names the request it cancels.
+ * request (`id` present) is returned whatever its method, so the app can answer
+ * instead of leaving the page to time out: its params are what the method's
+ * guard rebuilt, or null when the method is unknown or the guard refuses them,
+ * and whether the app grants the method is for the app to check. A request over
+ * the limit is dropped like a notification: the SDK refuses one before it
+ * leaves the page. A cancellation names the request it cancels.
  */
 export function parseMessage(raw: unknown): PageMessage | null {
   // A string's length is at most its byte count, so this drops what the exact check would, without a scan.
   if (typeof raw !== 'string' || raw.length > MAX_MESSAGE_BYTES || utf8Bytes(raw) > MAX_MESSAGE_BYTES) return null;
-  let msg: unknown;
   try {
-    msg = JSON.parse(raw);
+    return parseWire(JSON.parse(raw));
   } catch {
+    // QUIRK(Hermes): `JSON.stringify` throws on a payload nested deeper than the engine's stack, which V8 survives.
     return null;
   }
+}
+
+function parseWire(msg: unknown): PageMessage | null {
   if (!isRecord(msg)) return null;
   if (msg.cancel !== undefined) return parseCancel(msg);
   if (typeof msg.method !== 'string' || msg.method.length > 64) return null;
@@ -148,7 +141,8 @@ export function parseMessage(raw: unknown): PageMessage | null {
 
   if (msg.id !== undefined) {
     if (typeof msg.id !== 'string' || !ID.test(msg.id)) return null;
-    return { id: msg.id, method: msg.method, params };
+    const rebuilt = entry?.guard(params) ?? null;
+    return { id: msg.id, method: msg.method, params: rebuilt as Record<string, unknown> | null };
   }
 
   if (entry?.kind !== 'notify') return null;
