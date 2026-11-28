@@ -33,6 +33,21 @@ describe('parseMessage', () => {
     });
   });
 
+  it('passes the fields a method takes whole through as parsed JSON, which may carry an own __proto__ key', () => {
+    const track = parseMessage('{"method":"analytics.track","params":{"event":"spin","params":{"__proto__":{"polluted":true},"n":1}}}');
+    const trackParams = (track as unknown as { params: { params: object } }).params.params;
+    expect(Object.hasOwn(trackParams, '__proto__')).toBe(true);
+    expect('polluted' in trackParams).toBe(false);
+
+    const call = parseMessage('{"id":"r1","method":"backend.call","params":{"fn":"echo","data":{"__proto__":{"polluted":true}}}}');
+    const data = (call as unknown as { params: { data: object } }).params.data;
+    expect(Object.hasOwn(data, '__proto__')).toBe(true);
+    // Why the contract says a host must not merge them: the merge sets the target's prototype to what the page sent.
+    const merged = Object.assign({}, data) as { polluted?: boolean };
+    expect(merged.polluted).toBe(true);
+    expect(Object.hasOwn(merged, 'polluted')).toBe(false);
+  });
+
   it('keeps only validated params', () => {
     expect(msg({ method: 'haptic.impact', params: { style: 'light', extra: 1 } })).toEqual({
       method: 'haptic.impact',

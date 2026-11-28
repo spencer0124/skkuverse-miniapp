@@ -100,6 +100,12 @@ describe('the method registry', () => {
     }
   });
 
+  it('closes the every-page set at three methods: a page cannot detect one, so adding a fourth is a decision to take elsewhere', () => {
+    // WHY: a host's map has no key for `every-page`, so a page could not tell a host that lacks a new one from a host that has it. A method that every page may use later takes a capability key instead.
+    const everyPage = METHODS.filter((entry) => entry.grant === 'every-page').map((entry) => entry.name);
+    expect([...everyPage].sort()).toEqual(['app.close', 'app.interceptBack', 'app.ready']);
+  });
+
   it('keeps the game lifecycle behind the game presentation, not behind a capability', () => {
     const game = METHODS.filter((entry) => entry.name.startsWith('game.'));
     expect(game.length).toBeGreaterThan(0);
@@ -319,6 +325,26 @@ describe('capabilityState', () => {
     expect(capabilityState({}, 'ads.rewarded')).toBe('unsupported');
     for (const bad of ['maybe', '', 'Granted', 0, 1, true, null, undefined, {}, []]) {
       expect(capabilityState({ haptic: bad }, 'haptic'), String(bad)).toBe('unsupported');
+    }
+  });
+});
+
+describe('capabilityState, with a map that inherits', () => {
+  it('reads a key the map inherits as unsupported: only an own key is a grant', () => {
+    const inherited = Object.create({ haptic: 'granted', link: 'granted' }) as Record<string, unknown>;
+    inherited.link = 'not_declared';
+    expect(capabilityState(inherited, 'haptic')).toBe('unsupported');
+    expect(capabilityState(inherited, 'link')).toBe('not_declared');
+    expect(grantState(findMethod('haptic.impact')!, { presentation: 'shell', capabilities: inherited })).toBe('unsupported');
+  });
+
+  it('is not granted a capability by a polluted Object.prototype', () => {
+    Object.defineProperty(Object.prototype, 'share', { value: 'granted', configurable: true, enumerable: false });
+    try {
+      expect(capabilityState({}, 'share')).toBe('unsupported');
+      expect(capabilityState({ haptic: 'granted' }, 'share')).toBe('unsupported');
+    } finally {
+      delete (Object.prototype as Record<string, unknown>).share;
     }
   });
 });

@@ -39,12 +39,13 @@ export type CapabilityMap = Readonly<Partial<Record<Capability, CapabilityState>
 const STATES: ReadonlySet<unknown> = new Set<CapabilityState>(['granted', 'not_declared', 'unsupported']);
 
 /**
- * What a host's map says about `capability`. A key the map leaves out, and a
- * value that is not one of the three states, read as `unsupported`: the page
- * is told nothing it can act on, and nothing breaks.
+ * What a host's map says about `capability`. A key the map leaves out, an
+ * inherited key, and a value that is not one of the three states, read as
+ * `unsupported`: the page is told nothing it can act on, and nothing breaks.
+ * WHY: only an own key is a grant, so a polluted `Object.prototype` or a map built on another object grants nothing.
  */
 export function capabilityState(map: Readonly<Partial<Record<Capability, unknown>>>, capability: Capability): CapabilityState {
-  const state = map[capability];
+  const state = Object.hasOwn(map, capability) ? map[capability] : undefined;
   return STATES.has(state) ? (state as CapabilityState) : 'unsupported';
 }
 
