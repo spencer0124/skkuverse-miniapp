@@ -116,10 +116,10 @@ describe('presets', () => {
     expect(onInit).toHaveBeenCalledTimes(1);
   });
 
-  it('old-host:0.2.1: share() posts nothing and falls back to the clipboard', async () => {
+  it('a host that does not grant share.open: share() posts nothing and falls back to the clipboard', async () => {
     const writeText = vi.fn(async () => {});
     vi.stubGlobal('navigator', { clipboard: { writeText } });
-    const h = host({ preset: 'old-host:0.2.1' });
+    const h = host({ capabilities: ['haptic.impact'] });
     h.install();
 
     await expect(sdk.share({ url: 'https://skkuverse.com/p/m/x' })).resolves.toBe('copied');
@@ -127,23 +127,6 @@ describe('presets', () => {
     expect(writeText).toHaveBeenCalledWith('https://skkuverse.com/p/m/x');
     expect(capabilities()).not.toContain('share.open');
     expect(capabilities()).toContain('haptic.impact');
-  });
-
-  it('old-host:0.3.0 grants share.open, and 0.4.0 the game methods', async () => {
-    host({ preset: 'old-host:0.3.0' }).install();
-    expect(capabilities()).toContain('share.open');
-    expect(capabilities()).not.toContain('game.ready');
-
-    expect(testing.oldHostCapabilities('0.4.0')).toEqual(expect.arrayContaining(['game.ready', 'share.open']));
-    expect(testing.oldHostCapabilities('0.4.0')).not.toEqual(testing.oldHostCapabilities('0.3.0'));
-  });
-
-  it('the newest old-host version grants exactly what the SDK lists now, so a new method needs a version row', () => {
-    const versions = Object.keys(testing.HOST_METHODS_ADDED) as (keyof typeof testing.HOST_METHODS_ADDED)[];
-    const newest = testing.oldHostCapabilities(versions.at(-1)!);
-
-    expect([...newest].sort()).toEqual([...NOTIFY_METHODS, ...GAME_NOTIFY_METHODS].sort());
-    expect(newest).toHaveLength(new Set(newest).size);
   });
 
   it('a field passed beside the preset wins over the preset', () => {
@@ -155,7 +138,7 @@ describe('presets', () => {
   });
 
   it('throws for a name no preset has, naming the known ones', () => {
-    expect(() => testing.createFakeHost({ preset: 'old-host:9.9.9' as never })).toThrow(/unknown host preset "old-host:9.9.9".*granted/);
+    expect(() => testing.createFakeHost({ preset: 'no-such-preset' as never })).toThrow(/unknown host preset "no-such-preset".*granted/);
     expect(() => testing.createFakeHost({ preset: 'toString' as never })).toThrow(/unknown host preset/);
   });
 
@@ -412,15 +395,7 @@ describe('delay validation', () => {
 });
 
 describe('preset data', () => {
-  it('nothing-granted and old-host stand on the iPhone viewport', () => {
+  it('nothing-granted stands on the iPhone viewport', () => {
     expect(testing.resolvePreset('nothing-granted').viewport).toEqual(testing.IPHONE_VIEWPORT);
-    for (const version of Object.keys(testing.HOST_METHODS_ADDED)) {
-      expect(testing.resolvePreset(`old-host:${version}` as never).viewport).toEqual(testing.IPHONE_VIEWPORT);
-    }
-  });
-
-  it('oldHostCapabilities throws for a version it does not know', () => {
-    expect(() => testing.oldHostCapabilities('9.9.9' as never)).toThrow(/9\.9\.9/);
-    expect(() => testing.oldHostCapabilities('toString' as never)).toThrow();
   });
 });

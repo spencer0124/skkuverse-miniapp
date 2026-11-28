@@ -82,9 +82,9 @@ Milliseconds the host waits before it answers `game.ready` with `game.init`. `In
 
 ### preset?
 
-> `optional` **preset?**: [`HostPresetName`](../README.md#hostpresetname)
+> `optional` **preset?**: `"granted"` \| `"nothing-granted"` \| `"no-host"` \| `"late-host"` \| `"slow-init"`
 
-A named host state: `granted`, `nothing-granted`, `no-host`, `late-host`, `slow-init` or `old-host:<version>`.
+A named host state: `granted`, `nothing-granted`, `no-host`, `late-host` or `slow-init`.
 
 ***
 

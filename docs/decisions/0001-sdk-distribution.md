@@ -3,7 +3,7 @@ title: Distribute The Miniapp SDK And SDS As Public npm Packages
 type: adr
 status: accepted
 owner: zoyoong124@gmail.com
-last-updated: 2026-11-14
+last-updated: 2026-11-28
 audience: public
 ---
 
@@ -102,6 +102,10 @@ Until npm fixes it, `release.yml` only opens the Version Packages PR. A maintain
 ## Amendment 2026-11-14: versioning on a branch off `main`
 
 `dev` is retired. Every change now reaches `main` through its own pull request, so the version commit has no `dev` to land on. A maintainer runs `pnpm changeset version` on a `chore/version-packages` branch cut from `main` and opens it as the Version Packages pull request, which the owner merges. Publishing is unchanged: a maintainer runs `scripts/publish.mjs` from `main`. See [release-packages](../how-to/release-packages.md).
+
+## Amendment 2026-11-28: the global script build is removed
+
+`packages/miniapp` no longer emits `dist/miniapp-sdk.global.js`. Nothing served it and nothing loaded it, and the exports map never listed it. When the hosted script of the app's ADR 0006 is built, it gets a build of its own then.
 
 ## Related
 

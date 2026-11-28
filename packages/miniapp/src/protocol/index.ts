@@ -7,7 +7,6 @@
  * areas in `viewport.ts`, and the injected `window.skkuverse` in `host.ts`.
  */
 export {
-  PROTOCOL_VERSION,
   GAME_PROTOCOL,
   MESSAGE_EVENT,
   NOTIFY_METHODS,
@@ -47,8 +46,6 @@ export {
 } from './messages';
 export {
   DEFAULT_SHELL,
-  MANIFEST_PATH,
-  parseManifest,
   parseShellFields,
   parseShellPatch,
   mergeShell,
@@ -57,7 +54,6 @@ export {
   type ShellStatusBar,
   type ShellConfig,
   type ShellPatch,
-  type Manifest,
 } from './manifest';
 export {
   ZERO_INSETS,

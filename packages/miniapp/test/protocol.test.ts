@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DEFAULT_SHELL,
-  parseManifest,
   parseMessage,
+  parseShellFields,
   parseShellPatch,
   sameViewport,
   viewportCssVars,
@@ -64,11 +63,11 @@ describe('parseMessage', () => {
 });
 
 describe('manifest', () => {
-  it('fills defaults and drops invalid fields', () => {
-    expect(parseManifest(null)).toEqual({ shell: DEFAULT_SHELL });
+  it('keeps the valid shell fields and drops the rest', () => {
+    expect(parseShellFields(null)).toEqual({});
     expect(
-      parseManifest({ shell: { bar: 'top', header: 'sideways', statusBar: 'light', background: '#0a0b0c', x: 1 } }),
-    ).toEqual({ shell: { ...DEFAULT_SHELL, bar: 'top', statusBar: 'light', background: '#0A0B0C' } });
+      parseShellFields({ bar: 'top', header: 'sideways', statusBar: 'light', background: '#0a0b0c', x: 1 }),
+    ).toEqual({ bar: 'top', statusBar: 'light', background: '#0A0B0C' });
   });
 
   it('lets shell.set change presentation but not layout', () => {

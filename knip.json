@@ -6,7 +6,8 @@
     "examples/**"
   ],
   "ignoreIssues": {
-    "pnpm-workspace.yaml": ["catalog"]
+    "pnpm-workspace.yaml": ["catalog"],
+    "packages/{cli,game-contract,miniapp-contract,repo-checks,site,tokens,ui}/**": ["exports", "types"]
   },
   "workspaces": {
     "packages/site": {
@@ -32,8 +33,6 @@
     }
   },
   "rules": {
-    "exports": "off",
-    "types": "off",
     "nsExports": "off",
     "nsTypes": "off",
     "duplicates": "off"

@@ -69,13 +69,7 @@ the method it names.
 
 ### HostPresetName
 
-> **HostPresetName** = keyof *typeof* [`HOST_PRESETS`](#host_presets) \| `` `old-host:${OldHostVersion}` ``
-
-***
-
-### OldHostVersion
-
-> **OldHostVersion** = keyof *typeof* [`HOST_METHODS_ADDED`](#host_methods_added)
+> **HostPresetName** = keyof *typeof* [`HOST_PRESETS`](#host_presets)
 
 ## Variables
 
@@ -108,42 +102,6 @@ What a page sees for each failure mode, one line each.
 ##### timeout
 
 > `readonly` **timeout**: `` "The host never answers, so the request rejects with `timeout` after its own `timeoutMs`, 10 s by default." `` = `` 'The host never answers, so the request rejects with `timeout` after its own `timeoutMs`, 10 s by default.' ``
-
-***
-
-### HOST\_METHODS\_ADDED
-
-> `const` **HOST\_METHODS\_ADDED**: `object`
-
-The methods each published `@skkuverse/miniapp` release added to the app's
-grant lists, from `CHANGELOG.md`. `old-host:<version>` grants everything added
-up to and including that release, which is what an app built on it grants.
-
-#### Type Declaration
-
-###### 0.2.0
-
-> `readonly` **0.2.0**: readonly \[`"haptic.impact"`, `"link.open"`, `"map.openPlace"`, `"miniapp.open"`, `"analytics.track"`, `"app.ready"`, `"shell.set"`\]
-
-###### 0.2.1
-
-> `readonly` **0.2.1**: readonly \[\] = `[]`
-
-###### 0.3.0
-
-> `readonly` **0.3.0**: readonly \[`"share.open"`\]
-
-###### 0.4.0
-
-> `readonly` **0.4.0**: readonly \[`"game.ready"`, `"game.start"`, `"game.phase"`, `"game.layout"`, `"game.haptic"`, `"game.over"`\]
-
-###### 0.4.1
-
-> `readonly` **0.4.1**: readonly \[\] = `[]`
-
-###### 0.4.2
-
-> `readonly` **0.4.2**: readonly \[\] = `[]`
 
 ***
 
@@ -261,5 +219,4 @@ on the playground prototype, which draws the same overlay header.
 - [assertGameContract](functions/assertGameContract.md)
 - [checkGameContract](functions/checkGameContract.md)
 - [createFakeHost](functions/createFakeHost.md)
-- [oldHostCapabilities](functions/oldHostCapabilities.md)
 - [resolvePreset](functions/resolvePreset.md)

@@ -87,7 +87,7 @@ apps/<id>/
 | N3 | checked | app | Every user-facing route renders inside `<MiniappRoot>`. `miniapp-contract` loads every route its crawl found with no host, and fails when `<MiniappRoot>` has not marked `<html>` with `data-sv-chrome`. A route it cannot reach by a link or a click, and a hash route, is not judged. The operator pages listed in `operatorPaths` in `deploy.config.json` are skipped and named in a warning, and N5 covers them |
 | N5 | review | app | An operator page, such as `/admin`, may sit outside `<MiniappRoot>` and must require a token. It is listed in `operatorPaths`, and the operator reads that it asks for the token |
 | N6 | review | game | A game leaves its origin only through `link.open` and keeps each debug switch behind `import.meta.env.DEV`, as N1 and N2 ask of a miniapp. `miniapp-contract` does not load a game, so the operator reads the game's source for both |
-| G2 | checked | game | The page boots through `bootGame` from `@skkuverse/miniapp/game`, which installs the page guard and speaks the `game.*` protocol. Its source never posts to `window.ReactNativeWebView` itself and never reads, defines or replaces the host globals (`window.skkuverse`, `window.__host`) |
+| G2 | checked | game | The page boots through `bootGame` from `@skkuverse/miniapp/game`, which installs the page guard and speaks the `game.*` protocol. Its source never posts to `window.ReactNativeWebView` itself and never reads, defines or replaces the host global (`window.skkuverse`) |
 
 ## Manifest
 

@@ -41,11 +41,8 @@ How long `bootGame` looks every `HOST_POLL_MS` before it calls `onNoHost`.
 
 ## Functions
 
-- [blocksEvent](functions/blocksEvent.md)
 - [bootGame](functions/bootGame.md)
-- [installGuard](functions/installGuard.md)
 - [installPageGuard](functions/installPageGuard.md)
-- [lockGlobals](functions/lockGlobals.md)
 
 ## References
 

@@ -100,43 +100,10 @@ export const HOST_PRESETS = {
   },
 } as const satisfies Record<string, HostPresetEntry>;
 
-/**
- * The methods each published `@skkuverse/miniapp` release added to the app's
- * grant lists, from `CHANGELOG.md`. `old-host:<version>` grants everything added
- * up to and including that release, which is what an app built on it grants.
- */
-export const HOST_METHODS_ADDED = {
-  '0.2.0': ['haptic.impact', 'link.open', 'map.openPlace', 'miniapp.open', 'analytics.track', 'app.ready', 'shell.set'],
-  '0.2.1': [],
-  '0.3.0': ['share.open'],
-  '0.4.0': ['game.ready', 'game.start', 'game.phase', 'game.layout', 'game.haptic', 'game.over'],
-  '0.4.1': [],
-  '0.4.2': [],
-} as const satisfies Record<string, readonly string[]>;
-
-export type OldHostVersion = keyof typeof HOST_METHODS_ADDED;
-
-export type HostPresetName = keyof typeof HOST_PRESETS | `old-host:${OldHostVersion}`;
-
-/** The capability list of the app that shipped with `version`. */
-export function oldHostCapabilities(version: OldHostVersion): readonly string[] {
-  if (!Object.prototype.hasOwnProperty.call(HOST_METHODS_ADDED, version)) {
-    throw new Error(`unknown old-host version "${version}". Known versions: ${Object.keys(HOST_METHODS_ADDED).join(', ')}`);
-  }
-  const versions = Object.keys(HOST_METHODS_ADDED);
-  const upTo = versions.slice(0, versions.indexOf(version) + 1) as OldHostVersion[];
-  return upTo.flatMap((v) => HOST_METHODS_ADDED[v]);
-}
-
-const OLD_HOST = /^old-host:(.+)$/;
+export type HostPresetName = keyof typeof HOST_PRESETS;
 
 /** The preset a name stands for. Throws for a name no preset has, so a typo cannot leave a test on the default host. */
 export function resolvePreset(name: HostPresetName): HostPreset {
-  if (Object.prototype.hasOwnProperty.call(HOST_PRESETS, name)) return HOST_PRESETS[name as keyof typeof HOST_PRESETS];
-  const version = OLD_HOST.exec(name)?.[1];
-  if (version !== undefined && Object.prototype.hasOwnProperty.call(HOST_METHODS_ADDED, version)) {
-    return { capabilities: oldHostCapabilities(version as OldHostVersion), viewport: IPHONE_VIEWPORT };
-  }
-  const known = [...Object.keys(HOST_PRESETS), ...Object.keys(HOST_METHODS_ADDED).map((v) => `old-host:${v}`)];
-  throw new Error(`unknown host preset "${name}". Known presets: ${known.join(', ')}`);
+  if (Object.prototype.hasOwnProperty.call(HOST_PRESETS, name)) return HOST_PRESETS[name];
+  throw new Error(`unknown host preset "${name}". Known presets: ${Object.keys(HOST_PRESETS).join(', ')}`);
 }
