@@ -11,6 +11,7 @@ audience: public
 
 ## Interfaces
 
+- [Ack](interfaces/Ack.md)
 - [Cancel](interfaces/Cancel.md)
 - [HostBootstrapOptions](interfaces/HostBootstrapOptions.md)
 - [HostGlobal](interfaces/HostGlobal.md)
@@ -59,12 +60,12 @@ Why a call did not succeed.
 - `not_declared`: the page's manifest does not declare what it needs.
 - `not_ready`: the page called before the host was ready for it.
 - `invalid_params`: the params failed the method's guard.
-- `timeout`: no answer came in time.
+- `timeout`: the host acked the request and no answer came in time.
 - `cancelled`: the page cancelled the request.
 - `busy`: the host is serving another call of this kind.
 - `rate_limited`: the page called too often.
 - `backend`: the page's backend refused or failed. `data.code` says why.
-- `internal`: the host failed, whatever the page did.
+- `internal`: the host failed, whatever the page did, or never acked the request.
 
 ***
 
@@ -113,7 +114,7 @@ Events the app sends, keyed by name, valued by data.
 
 ### HostMessage
 
-> **HostMessage** = [`Response`](#response) \| [`EventMessage`](#eventmessage)
+> **HostMessage** = [`Ack`](interfaces/Ack.md) \| [`Response`](#response) \| [`EventMessage`](#eventmessage)
 
 ***
 
@@ -220,6 +221,17 @@ the default takes its place. A miniapp with a broken manifest still opens.
 > **ShellStatusBar** = `"dark"` \| `"light"`
 
 ## Variables
+
+### ACK\_TIMEOUT\_MS
+
+> `const` **ACK\_TIMEOUT\_MS**: `2000` = `2_000`
+
+How long a page waits for the app to ack a request before it gives up on it.
+EVIDENCE: `@webview-bridge/web` 1.9.0, the bridge under Apps in Toss's web SDK, defaults its call timeout to 2 s
+(`linkBridge`, `timeout: 2e3`) and ends it when native emits `nativeCallAck`. Apps in Toss itself passes `timeout: 0`,
+so the figure is that library's default and not one measured here. The bridge round trip is local.
+
+***
 
 ### CAPABILITIES
 

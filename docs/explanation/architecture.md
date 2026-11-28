@@ -64,7 +64,7 @@ Three things used to be copied into every miniapp: the design system, the bridge
 2. Before any page script runs, the app injects `hostBootstrapScript`. It defines a frozen `window.skkuverse` with the page's presentation, the state of every capability, the current viewport and `receive`, and sets the `--sv-*` CSS variables on `<html>`.
 3. The page renders inside `MiniappRoot`, which sees `window.skkuverse` and renders the miniapp rather than the browser gate.
 4. SDK calls post JSON through `window.ReactNativeWebView`. The app parses each message with `parseMessage`, checks the sending page's origin against `BRIDGE_ORIGINS` on every message, and dispatches it.
-5. The app answers requests and sends events through `hostDeliverScript`, which re-checks `location.origin` before calling `receive`. When insets or the shell change, it sends `viewport.changed`, and `receive` updates the CSS variables before the SDK hears about it.
+5. The app acks and answers requests and sends events through `hostDeliverScript`, which re-checks `location.origin` before calling `receive`. When insets or the shell change, it sends `viewport.changed`, and `receive` updates the CSS variables before the SDK hears about it.
 
 ### Outside the app
 

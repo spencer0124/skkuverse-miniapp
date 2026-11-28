@@ -37,6 +37,14 @@ interface RequestEntry extends Entry {
 const SMALL = 2_048;
 
 /**
+ * How long a page waits for the app to ack a request before it gives up on it.
+ * EVIDENCE: `@webview-bridge/web` 1.9.0, the bridge under Apps in Toss's web SDK, defaults its call timeout to 2 s
+ * (`linkBridge`, `timeout: 2e3`) and ends it when native emits `nativeCallAck`. Apps in Toss itself passes `timeout: 0`,
+ * so the figure is that library's default and not one measured here. The bridge round trip is local.
+ */
+export const ACK_TIMEOUT_MS = 2_000;
+
+/**
  * EVIDENCE: Firebase's callable client gives up after 70 s by default
  * (`HttpsCallableOptions.timeout`, firebase.google.com/docs/reference/js/functions.httpscallableoptions).
  * The page waits longer, so the host's own `backend` error reaches it first.

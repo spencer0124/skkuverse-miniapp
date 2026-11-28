@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HOST_WAIT_MS } from '../src/watch-host';
-import { CAPABILITIES } from '../src/protocol';
+import { ACK_TIMEOUT_MS, CAPABILITIES } from '../src/protocol';
 
 type Page = EventTarget & Record<string, unknown>;
 type Sdk = typeof import('../src');
@@ -36,6 +36,9 @@ function host(options?: Parameters<Testing['createFakeHost']>[0]) {
   hosts.push(created);
   return created;
 }
+
+/** What the host sent the page so far, by event name, in order. */
+const hostSaid = (h: ReturnType<Testing['createFakeHost']>) => h.log.flatMap((entry) => (entry.from === 'host' ? [entry.event] : []));
 
 const granted = () =>
   Object.entries(sdk.App.info().capabilities)
@@ -146,29 +149,66 @@ describe('failure modes', () => {
     expect(h.log.at(-1)).toMatchObject({ from: 'host', event: 'response', data: { ok: false, error: { code: 'rate_limited' } } });
   });
 
-  it('timeout: nothing answers, so the request times out by its own clock', async () => {
+  it('timeout: acks and then never answers, so the request times out by its own clock, counted from the ack', async () => {
     vi.useFakeTimers();
     const h = host({ preset: 'granted', failureModes: { 'backend.call': 'timeout' } });
     h.install();
-    const outcome = echo({ timeoutMs: 200 }).catch((error: unknown) => error);
+    const outcome = echo({ timeoutMs: 10 * ACK_TIMEOUT_MS }).catch((error: unknown) => error);
 
-    await vi.advanceTimersByTimeAsync(199);
-    expect(h.log.some((entry) => entry.from === 'host')).toBe(false);
+    await vi.advanceTimersByTimeAsync(10 * ACK_TIMEOUT_MS - 1);
+    expect(hostSaid(h)).toEqual(['ack']);
     await vi.advanceTimersByTimeAsync(1);
     expect(await outcome).toMatchObject({ code: 'timeout' });
+    expect(hostSaid(h)).toEqual(['ack']);
   });
 
-  it('{slowMs}: answers after that long, and not before', async () => {
+  it('dropped: takes nothing, so the request ends at the ack window and not at its own timeout', async () => {
     vi.useFakeTimers();
-    host({ preset: 'granted', failureModes: { 'backend.call': { slowMs: 300 } } }).install();
+    const h = host({ preset: 'granted', failureModes: { 'backend.call': 'dropped' } });
+    h.install();
+    const settled = vi.fn();
+    const outcome = echo({ timeoutMs: 10 * ACK_TIMEOUT_MS }).catch((error: unknown) => settled(error));
+
+    await vi.advanceTimersByTimeAsync(ACK_TIMEOUT_MS - 1);
+    expect(settled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await outcome;
+
+    expect(settled).toHaveBeenCalledWith(expect.objectContaining({ name: 'MiniappError', code: 'internal' }));
+    expect(h.methods()).toEqual(['app.ready', 'backend.call']);
+    expect(hostSaid(h)).toEqual([]);
+  });
+
+  it.each(['internal', 'backend'] as const)('%s: acks the request, then answers with the error', async (code) => {
+    const h = host({ preset: 'granted', failureModes: { 'backend.call': code } });
+    h.install();
+
+    await expect(echo()).rejects.toMatchObject({ code });
+    expect(hostSaid(h)).toEqual(['ack', 'response']);
+  });
+
+  it.each(['unsupported', 'not_declared', 'invalid_params', 'busy', 'rate_limited'] as const)('%s: a refusal, answered with no ack', async (code) => {
+    const h = host({ preset: 'granted', failureModes: { 'backend.call': code } });
+    h.install();
+
+    await expect(echo()).rejects.toMatchObject({ code });
+    expect(hostSaid(h)).toEqual(['response']);
+  });
+
+  it('{slowMs}: acks at once, answers after that long, and not before', async () => {
+    vi.useFakeTimers();
+    const h = host({ preset: 'granted', failureModes: { 'backend.call': { slowMs: 300 } } });
+    h.install();
     const settled = vi.fn();
     const outcome = echo().then(settled);
 
     await vi.advanceTimersByTimeAsync(299);
+    expect(hostSaid(h)).toEqual(['ack']);
     expect(settled).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     await outcome;
     expect(settled).toHaveBeenCalledWith(null);
+    expect(hostSaid(h)).toEqual(['ack', 'response']);
   });
 
   it('changes only the method it names', async () => {
@@ -351,7 +391,7 @@ describe('delay validation', () => {
     void callBackend({ timeoutMs: 10_000 }).then(settled, settled);
     await vi.advanceTimersByTimeAsync(9_999);
 
-    expect(h.log.some((entry) => entry.from === 'host')).toBe(false);
+    expect(hostSaid(h)).toEqual(['ack']);
     expect(settled).not.toHaveBeenCalled();
   });
 });

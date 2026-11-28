@@ -287,6 +287,8 @@ export const transforms = {
 
   'host-wait': () => seconds(numberConstant('packages/miniapp/src/watch-host.ts', 'HOST_WAIT_MS')),
 
+  'ack-window': () => seconds(numberConstant(METHODS, 'ACK_TIMEOUT_MS')),
+
   'haptic-count': () => word(literalUnion(PARAMS, 'HapticStyle').length),
 
   'contract-rules': () => docBullets(CONTRACT, 'ContractRule').map(([name, text]) => `- ${code(name)}: ${text}`).join('\n'),
@@ -353,7 +355,7 @@ export const transforms = {
 
   'failure-modes': () => {
     const { failures } = testingData();
-    const label = { code: 'ErrorCode', timeout: "'timeout'", slowMs: '{ slowMs: number }' };
+    const label = { code: 'ErrorCode', timeout: "'timeout'", dropped: "'dropped'", slowMs: '{ slowMs: number }' };
     return table(
       ['Failure mode', 'What the page sees'],
       Object.entries(failures).map(([name, note]) => [code(label[name] ?? name), note]),

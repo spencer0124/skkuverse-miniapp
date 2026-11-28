@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App, MiniappError } from '../src';
+import { ACK_TIMEOUT_MS } from '../src/protocol';
 import { createFakeHost, type FakeHost } from '../src/testing';
 import { request } from '../src/transport';
 
@@ -106,5 +107,244 @@ describe('request, when the host cannot take the message', () => {
     expect(caught).toBeInstanceOf(MiniappError);
     expect(caught).toMatchObject({ code: 'internal' });
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('request, acknowledged by the host', () => {
+  const WAIT = 3_000;
+  const call = (options: Parameters<typeof request>[2] = {}) => request('backend.call', { fn: 'echo' }, { timeoutMs: WAIT, ...options });
+
+  /** How a request settled, read without awaiting it, so a test can ask "not yet" at a given time. */
+  const watch = (promise: Promise<unknown>) => {
+    const seen: { done: boolean; value?: unknown; error?: unknown } = { done: false };
+    promise.then(
+      (value) => Object.assign(seen, { done: true, value }),
+      (error: unknown) => Object.assign(seen, { done: true, error }),
+    );
+    return seen;
+  };
+  const sentId = () => {
+    const sent = host.messages.filter((message) => message !== null && 'id' in message && message.id !== undefined).at(-1);
+    return (sent as { id: string }).id;
+  };
+  /** What the app does through `receive`, at a moment the test picks. */
+  const deliver = (message: object) => (win.skkuverse as { receive(json: string): void }).receive(JSON.stringify(message));
+  const ack = () => deliver({ ack: { id: sentId() } });
+  const hostSaid = () => host.log.flatMap((entry) => (entry.from === 'host' ? [entry.event] : []));
+
+  beforeEach(() => {
+    host.use({ 'backend.call': 'dropped' });
+  });
+
+  it('rejects with internal when no ack comes in the ack window, long before the method times out', async () => {
+    const seen = watch(call({ timeoutMs: undefined }));
+
+    await vi.advanceTimersByTimeAsync(ACK_TIMEOUT_MS - 1);
+    expect(seen.done).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(seen.error).toMatchObject({ name: 'MiniappError', code: 'internal' });
+    expect(ACK_TIMEOUT_MS).toBeLessThan(75_000);
+    expect(hostSaid()).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('resolves when an ack is followed by the response', async () => {
+    host.use({ 'backend.call': { slowMs: 500 } });
+    const seen = watch(call());
+
+    await vi.advanceTimersByTimeAsync(499);
+    expect(hostSaid()).toEqual(['ack']);
+    expect(seen.done).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(seen).toMatchObject({ done: true, value: null });
+    expect(hostSaid()).toEqual(['ack', 'response']);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('rejects with timeout when an ack is followed by silence, counted from the ack and not from the send', async () => {
+    const seen = watch(call());
+    await vi.advanceTimersByTimeAsync(ACK_TIMEOUT_MS - 500);
+    ack();
+
+    await vi.advanceTimersByTimeAsync(WAIT - 1);
+    expect(seen.done).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(seen.error).toMatchObject({ code: 'timeout' });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('stays pending past the ack window once acked', async () => {
+    const seen = watch(call({ timeoutMs: 10 * ACK_TIMEOUT_MS }));
+    await vi.advanceTimersByTimeAsync(10);
+    ack();
+
+    await vi.advanceTimersByTimeAsync(ACK_TIMEOUT_MS * 1.5);
+
+    expect(seen.done).toBe(false);
+  });
+
+  it('resolves with a response that comes before any ack', async () => {
+    const seen = watch(call());
+    await vi.advanceTimersByTimeAsync(100);
+    deliver({ id: sentId(), ok: true, result: { n: 7 } });
+    await host.flush();
+
+    expect(seen).toMatchObject({ done: true, value: { n: 7 } });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('rejects with the code of an error response that comes before any ack', async () => {
+    const seen = watch(call());
+    deliver({ id: sentId(), ok: false, error: { code: 'backend', message: 'no', data: { code: 'not-found' } } });
+    await host.flush();
+
+    expect(seen.error).toMatchObject({ code: 'backend', data: { code: 'not-found' } });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('settles a request the host refuses at once, with no ack', async () => {
+    host.use({ 'backend.call': 'rate_limited' });
+    const seen = watch(call());
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(seen.error).toMatchObject({ code: 'rate_limited' });
+    expect(hostSaid()).toEqual(['response']);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('ignores an ack that comes after the response', async () => {
+    const seen = watch(call());
+    const id = sentId();
+    deliver({ id, ok: true, result: 1 });
+
+    ack();
+    await host.flush();
+
+    expect(seen).toMatchObject({ done: true, value: 1 });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('ignores an ack that comes after the ack window ended the request', async () => {
+    const seen = watch(call());
+    await vi.advanceTimersByTimeAsync(ACK_TIMEOUT_MS);
+
+    ack();
+
+    expect(seen.error).toMatchObject({ code: 'internal' });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('ignores a second ack: the method timeout stays counted from the first', async () => {
+    const seen = watch(call());
+    await vi.advanceTimersByTimeAsync(1_000);
+    ack();
+    await vi.advanceTimersByTimeAsync(1_000);
+    ack();
+
+    await vi.advanceTimersByTimeAsync(WAIT - 1_000 - 1);
+    expect(seen.done).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(seen.error).toMatchObject({ code: 'timeout' });
+  });
+
+  it.each([
+    ['a number', 7],
+    ['null', null],
+    ['an id that is not a string', { id: 7 }],
+    ['an id no request has', { id: 'r0-nobody' }],
+  ])('ignores an ack that carries %s', async (_label, ackBody) => {
+    const seen = watch(call());
+    deliver({ ack: ackBody });
+
+    await vi.advanceTimersByTimeAsync(ACK_TIMEOUT_MS);
+
+    expect(seen.error).toMatchObject({ code: 'internal' });
+  });
+
+  describe('cancelled by its signal', () => {
+    it('before the ack: rejects with cancelled, tells the host and leaves no timer', async () => {
+      const controller = new AbortController();
+      const seen = watch(call({ signal: controller.signal }));
+      await vi.advanceTimersByTimeAsync(500);
+
+      controller.abort();
+      await host.flush();
+
+      expect(seen.error).toMatchObject({ name: 'MiniappError', code: 'cancelled' });
+      expect(host.methods()).toEqual(['app.ready', 'backend.call', 'cancel']);
+      expect(host.messages.at(-1)).toEqual({ cancel: { id: sentId() } });
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('after the ack: rejects with cancelled, tells the host and leaves no timer', async () => {
+      host.use({ 'backend.call': 'timeout' });
+      const controller = new AbortController();
+      const seen = watch(call({ signal: controller.signal, timeoutMs: 10 * ACK_TIMEOUT_MS }));
+      await vi.advanceTimersByTimeAsync(ACK_TIMEOUT_MS * 2);
+      expect(hostSaid()).toEqual(['ack']);
+      expect(seen.done).toBe(false);
+
+      controller.abort();
+      await host.flush();
+
+      expect(seen.error).toMatchObject({ code: 'cancelled' });
+      expect(host.methods().at(-1)).toBe('cancel');
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('ignores what the host sends afterwards', async () => {
+      const controller = new AbortController();
+      const seen = watch(call({ signal: controller.signal }));
+      const id = sentId();
+      controller.abort();
+
+      deliver({ ack: { id } });
+      deliver({ id, ok: true, result: 1 });
+      await vi.advanceTimersByTimeAsync(WAIT * 2);
+
+      expect(seen.error).toMatchObject({ code: 'cancelled' });
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('still rejects with cancelled when the host cannot take the cancel', async () => {
+      const controller = new AbortController();
+      const seen = watch(call({ signal: controller.signal }));
+      win.ReactNativeWebView = {
+        postMessage: () => {
+          throw new Error('the web view is gone');
+        },
+      };
+
+      controller.abort();
+      await host.flush();
+
+      expect(seen.error).toMatchObject({ code: 'cancelled' });
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('with a signal already aborted: rejects at once and sends nothing', async () => {
+      const seen = watch(call({ signal: AbortSignal.abort() }));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(seen.error).toMatchObject({ code: 'cancelled' });
+      expect(host.methods()).toEqual(['app.ready']);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('after the request settled: sends nothing', async () => {
+      const controller = new AbortController();
+      const seen = watch(call({ signal: controller.signal }));
+      deliver({ id: sentId(), ok: true, result: 1 });
+
+      controller.abort();
+      await host.flush();
+
+      expect(seen).toMatchObject({ done: true, value: 1 });
+      expect(host.methods()).toEqual(['app.ready', 'backend.call']);
+    });
   });
 });

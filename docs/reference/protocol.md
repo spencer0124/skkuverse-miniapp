@@ -3,7 +3,7 @@ title: Miniapp Bridge Protocol
 type: reference
 status: accepted
 owner: zoyoong124@gmail.com
-last-updated: 2026-11-28
+last-updated: 2026-11-29
 audience: public
 ---
 
@@ -18,7 +18,7 @@ A miniapp is a web page the app opens in a `react-native-webview`. The two sides
 | Part | File | What it defines |
 | --- | --- | --- |
 | Methods | `methods.ts` | The registry, `METHODS`: every method a page may send, what unlocks it, and what it may carry |
-| Messages | `messages.ts` | Notifications, requests, cancellations and responses, and the parser the app runs on every message |
+| Messages | `messages.ts` | Notifications, requests, cancellations, acks and responses, and the parser the app runs on every message |
 | Events | `events.ts` | What the host sends a page, and the parser for one |
 | Capabilities | `capability.ts` | The capability names a manifest declares, and the three states a host reports for each |
 | Shell | `shell.ts` | What a miniapp declares in `public/skkuverse.json`, and what `shell.set` may change |
@@ -36,7 +36,8 @@ The app's generic `/webview` screen, which hosts skkuverse-web, speaks the older
 3. **Grants follow the manifest.** A method needs a capability the page's manifest declares, and the app grants it from the manifest the registry holds, never from the page. A few methods need none, because the app serves them to any page it hosts. `grantState(entry, page)` says `granted`, or why not. The app answers a request it does not grant with that state as the error code, and drops a notification.
 4. **Parse everything.** The app runs `parseMessage` on every message, and holds it and its params to the registry's limits in UTF-8 bytes. Anything malformed is dropped without a word. A request is the exception: it is returned whatever its method, so the app can answer `unsupported`, `not_declared` or `invalid_params`. Its `params` are what the method's guard rebuilt, or null when the method is unknown or the guard refused them, so the app never reads an object the page made. A request over its limit is dropped like a notification, because the SDK refuses one before it leaves the page.
 5. **The SDK refuses first.** Before any message leaves the page, the SDK throws `not_ready` until `App.ready()` resolves, then `not_declared` or `unsupported` for a call the host does not grant, then `invalid_params` for params that are over the method's limit, cannot be serialized or fail the method's guard. What the host receives is the params the guard rebuilt. An expected outcome is a result, never an error: the SDK throws only for a call that could not have worked.
-6. **The host holds events until the page says `app.ready`.** Every event the app sends before it hears `app.ready` waits, and is delivered in order when it arrives, so a page that is still rendering misses none. A response is not an event and is never held.
+6. **The host holds events until the page says `app.ready`.** Every event the app sends before it hears `app.ready` waits, and is delivered in order when it arrives, so a page that is still rendering misses none. An ack and a response are not events and are never held.
+7. **A request gets an ack, then exactly one response.** The ack says the host took the request, and the response is its answer. [What the host owes a request](#what-the-host-owes-a-request) gives the clocks.
 
 ## Messages
 
@@ -45,12 +46,36 @@ Page to app goes through `window.ReactNativeWebView.postMessage(JSON)`. App to p
 | Kind | Direction | Shape |
 | --- | --- | --- |
 | Notification | page → app | `{ method, params }` |
-| Request | page → app | `{ id, method, params }`, answered by exactly one response |
+| Request | page → app | `{ id, method, params }`, acked once, then answered by exactly one response |
 | Cancel | page → app | `{ cancel: { id } }`: the page no longer wants the answer to request `id` |
+| Ack | app → page | `{ ack: { id } }`: the app took request `id` and has started on it |
 | Response | app → page | `{ id, ok: true, result }` or `{ id, ok: false, error: { code, message, data? } }` |
 | Event | app → page | `{ event, data }` |
 
 Error codes are <!-- docs-gen:begin error-codes -->`unsupported`, `not_declared`, `not_ready`, `invalid_params`, `timeout`, `cancelled`, `busy`, `rate_limited`, `backend` and `internal`<!-- docs-gen:end error-codes -->.
+
+### What the host owes a request
+
+A request waits in two stages, and the host owes the page one thing in each.
+
+1. **An ack within the ack window.** The host sends `{ ack: { id } }` once it has accepted the request. Accepted means the message parsed, the page is granted the method, the params passed the guard and the host is starting the work. The window is `ACK_TIMEOUT_MS`, <!-- docs-gen:begin ack-window -->2 s<!-- docs-gen:end ack-window -->, counted from the send. The bridge between the page and the app is local, so the window covers a busy app and not a network.
+2. **Exactly one response before the method's timeout.** The response carries the result, or an error whose code says why. The method's `timeoutMs` counts from the ack.
+
+A host that refuses a request sends the response and no ack: `unsupported`, `not_declared`, `invalid_params`, `busy` or `rate_limited`. A request that fails after the host started on it gets the ack first, then a `backend` or `internal` response.
+
+The page's side of the same two clocks:
+
+| What the host does | What the request does |
+| --- | --- |
+| Acks, then answers in time | Resolves with the result, or rejects with the code of the error |
+| Refuses with a response and no ack | Rejects with the code of the error at once |
+| Acks and never answers | Rejects with `timeout`, `timeoutMs` after the ack |
+| Never acks and never answers | Rejects with `internal` when the ack window ends, because the host never took the request |
+| Answers without an ack | Settles on the response. A host owes the ack, but a missing one is not an error when the answer comes |
+
+An ack after the response, a second ack, and an ack for a request that has already ended change nothing: the SDK counts the method's timeout from the first ack only. A page that cancels, which sends `{ cancel: { id } }`, stops waiting at either stage and rejects with `cancelled`. The host decides whether it stops the work, and any ack or response that comes after is dropped.
+
+A `timeout` means the host acked the request and may still finish it. An `internal` at the end of the ack window means the host never acked it. A host can also send its own `internal` response, after an ack.
 
 ### Methods
 
@@ -100,7 +125,7 @@ Every method a capability unlocks:
 
 <!-- docs-gen:end method-table -->
 
-<!-- docs-gen:begin request-methods -->Two request methods exist<!-- docs-gen:end request-methods -->, `backend.call` and `ads.showRewarded`. Their SDK domains have not landed, so the SDK sends neither yet. `backend.call` takes the larger limit because a callable's data can be a run's result with a trace of its input. The app's JS thread parses every message it accepts in full, so the limit is a ceiling chosen for that cost and not a figure the app measured. `backend.call` waits 75 s because Firebase's callable client gives up after 70 s, which lets the host's own `backend` error reach the page first.
+<!-- docs-gen:begin request-methods -->Two request methods exist<!-- docs-gen:end request-methods -->, `backend.call` and `ads.showRewarded`. Their SDK domains have not landed, so the SDK sends neither yet. `backend.call` takes the larger limit because a callable's data can be a run's result with a trace of its input. The app's JS thread parses every message it accepts in full, so the limit is a ceiling chosen for that cost and not a figure the app measured. `backend.call` waits 75 s after its ack because Firebase's callable client gives up after 70 s, which lets the host's own `backend` error reach the page first.
 
 `link.open` tries `appUrl` first and falls back to `url` only when nothing on the device handles the scheme. An app that takes the scheme but ignores its path never reaches `url`: Instagram opens its home feed for `instagram://p/<shortcode>`. Leave `appUrl` off for a site whose https links its app already claims, Instagram included. The app hands the https address to the OS, which opens it in that app or in the browser. `Link.handleClick()` is the handler for an `<a href target="_blank">`: inside the app it cancels the click and opens the link through the app, and outside it leaves the anchor to the browser, which keeps middle-click, long-press and popup blockers working.
 
@@ -388,21 +413,22 @@ The presets and the failure modes are two tables. A field passed beside `preset`
 
 <!-- docs-gen:end host-presets -->
 
-A failure mode changes only the method it names, and only a request method can be named. A named method joins the host's grants: its capability is declared and supported, because the SDK rejects a request for a method the host does not grant before it posts anything, and without that every failure mode would measure the grant check. A request with no mode resolves `null`.
+A failure mode changes only the method it names, and only a request method can be named. A named method joins the host's grants: its capability is declared and supported, because the SDK rejects a request for a method the host does not grant before it posts anything, and without that every failure mode would measure the grant check. A request with no mode is acked and then resolves `null`.
 
-The host also enforces the grants it reports. A request for a method whose capability is not `granted` gets an error response whose code is the state, `not_declared` or `unsupported`. A request that names a method the registry does not list, or a notify method, gets `unsupported`, and a request whose params fail the guard gets `invalid_params`. A `cancel` is logged and changes nothing.
+The host also enforces the grants it reports. A request for a method whose capability is not `granted` gets an error response whose code is the state, `not_declared` or `unsupported`. A request that names a method the registry does not list, or a notify method, gets `unsupported`, and a request whose params fail the guard gets `invalid_params`. Each of these refusals is a response with no ack, and every other request is acked before it is answered. A `cancel` is logged and changes nothing.
 
 <!-- docs-gen:begin failure-modes -->
 
 | Failure mode | What the page sees |
 | --- | --- |
-| `ErrorCode` | The request rejects at once with a `MiniappError` whose `code` is the mode. `timeout` is the exception, below. |
-| `'timeout'` | The host never answers, so the request rejects with `timeout` after its own `timeoutMs`, the method's by default. |
-| `{ slowMs: number }` | The host answers with a `null` result after the given milliseconds. |
+| `ErrorCode` | The request rejects at once with a `MiniappError` whose `code` is the mode. The host acks it first, except for a refusal (`unsupported`, `not_declared`, `invalid_params`, `busy` and `rate_limited`). `timeout` is the exception, below. |
+| `'timeout'` | The host acks the request and never answers, so it rejects with `timeout` after its own `timeoutMs`, the method's by default, counted from the ack. |
+| `'dropped'` | The host never takes the request: no ack and no answer. It rejects with `internal` after `ACK_TIMEOUT_MS`, whatever its own `timeoutMs`. |
+| `{ slowMs: number }` | The host acks the request, then answers with a `null` result after the given milliseconds. |
 
 <!-- docs-gen:end failure-modes -->
 
-`use(overrides, { once })` layers modes over `failureModes`. The newest override of a method wins, a `once` override answers the next request to its method only, and `resetHandlers()` drops every override. `use()` on a host that is already installed throws for a method the host does not grant, because the bootstrap froze the capability map: name the method in `failureModes`, or call `use()` before `install()`. The host logs each answer as the event `response`.
+`use(overrides, { once })` layers modes over `failureModes`. The newest override of a method wins, a `once` override answers the next request to its method only, and `resetHandlers()` drops every override. `use()` on a host that is already installed throws for a method the host does not grant, because the bootstrap froze the capability map: name the method in `failureModes`, or call `use()` before `install()`. The host logs each ack as the event `ack` and each answer as the event `response`.
 
 ## Outside the app
 
