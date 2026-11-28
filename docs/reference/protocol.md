@@ -69,13 +69,26 @@ The page's side of the same two clocks:
 | --- | --- |
 | Acks, then answers in time | Resolves with the result, or rejects with the code of the error |
 | Refuses with a response and no ack | Rejects with the code of the error at once |
-| Acks and never answers | Rejects with `timeout`, `timeoutMs` after the ack |
-| Never acks and never answers | Rejects with `internal` when the ack window ends, because the host never took the request |
+| Acks and never answers | Rejects with `timeout`, `timeoutMs` after the ack, and posts a cancel |
+| Never acks and never answers | Rejects with `internal` when the ack window ends, because the host never took the request, and posts a cancel |
 | Answers without an ack | Settles on the response. A host owes the ack, but a missing one is not an error when the answer comes |
+| The page's `signal` aborts | Rejects with `cancelled`, and posts a cancel |
 
-An ack after the response, a second ack, and an ack for a request that has already ended change nothing: the SDK counts the method's timeout from the first ack only. A page that cancels, which sends `{ cancel: { id } }`, stops waiting at either stage and rejects with `cancelled`. The host decides whether it stops the work, and any ack or response that comes after is dropped.
+An ack after the response, a second ack, and an ack for a request that has already ended change nothing: the SDK counts the method's timeout from the first ack only. Any ack or response that comes after the page has stopped waiting is dropped.
+
+A method whose `timeoutMs` is null has no `timeout` row. That is `ads.showRewarded` alone, and a test pins it. Once the host acks it, the page waits for the one response or for its `signal`, because the ad is full screen and the page is hidden while it runs, so no clock in the page measures it, and one that fired would void an ad the player watched.
 
 A `timeout` means the host acked the request and may still finish it. An `internal` at the end of the ack window means the host never acked it. A host can also send its own `internal` response, after an ack.
+
+#### When the page gives up
+
+A page stops waiting in three ways: its `signal` aborts, the ack window ends with no ack, or the method's timeout ends after the ack. Each rejects the request and posts `{ cancel: { id } }`, so the host never works for a page that has gone. The host holds up its side:
+
+- **A request it has not started is dropped.** A cancel can reach the host before the host gets to the request, for example when its queue is busy, which is the case the ack window exists for. The host remembers a cancelled id, so a request that arrives late for it is dropped: no ack, no answer, no work. For `ads.showRewarded`, started means the ad is showing. A cancel that arrives before then drops the request, and no ad is shown for a page that has given up.
+- **Work it has started is not undone.** The cancel abandons the wait and rolls nothing back. A callable that already ran stays run, so a `backend.call` the page gave up on may still have taken effect, and the page must not assume otherwise. An ad that has started showing is left to finish, because the player is watching it, and the host keeps its grant and records it as it would have, though the page that stopped waiting never hears of it.
+- **It answers nothing for a cancelled request.** A response it sends is dropped by the SDK.
+
+The cancel is a courtesy that the page cannot confirm. Nothing here replaces the host's own limits, such as `busy` while an ad is showing.
 
 ### Methods
 
@@ -96,6 +109,7 @@ A method needs one of these:
 | `shell` | `shell.set` |
 | `backend` | `backend.call` |
 | `ads.rewarded` | `ads.showRewarded` |
+| `leaderboard` | `leaderboard.open` |
 | `every-page`, no capability | `app.ready`, `app.close` and `app.interceptBack` |
 
 <!-- docs-gen:end capability-table -->
@@ -120,12 +134,13 @@ Every method a capability unlocks:
 | `app.close` | `every-page` | notify | none | 2 KiB | `App.close()` | Close the page |
 | `app.interceptBack` | `every-page` | notify | `{ enabled }` | 2 KiB | `App.ready()`, `App.subscribe()` | Say whether the page handles Android's back button itself |
 | `shell.set` | `shell` | notify | `{ header?: 'opaque' \| 'overlay', statusBar?: 'light' \| 'dark', background? }` | 2 KiB | `Shell.set()` | Change the shell mid-session |
-| `backend.call` | `backend` | request, 75 s | `{ fn, data? }` | 16 KiB | - | Call one of the callables the manifest's `backend.functions` lists |
-| `ads.showRewarded` | `ads.rewarded` | request, 120 s | `{ placement }` | 2 KiB | - | Show a rewarded ad for `placement` |
+| `backend.call` | `backend` | request, 75 s | `{ fn, data? }` | 16 KiB | `Backend.call()` | Call one of the callables the manifest's `backend.functions` lists |
+| `ads.showRewarded` | `ads.rewarded` | request, no timeout | `{ placement }` | 2 KiB | `Ads.showRewarded()` | Show a rewarded ad for `placement` |
+| `leaderboard.open` | `leaderboard` | notify | none | 2 KiB | `Leaderboard.open()` | Open the app's native ranking screen |
 
 <!-- docs-gen:end method-table -->
 
-<!-- docs-gen:begin request-methods -->Two request methods exist<!-- docs-gen:end request-methods -->, `backend.call` and `ads.showRewarded`. Their SDK domains have not landed, so the SDK sends neither yet. `backend.call` takes the larger limit because a callable's data can be a run's result with a trace of its input. The app's JS thread parses every message it accepts in full, so the limit is a ceiling chosen for that cost and not a figure the app measured. `backend.call` waits 75 s after its ack because Firebase's callable client gives up after 70 s, which lets the host's own `backend` error reach the page first.
+<!-- docs-gen:begin request-methods -->Two request methods exist<!-- docs-gen:end request-methods -->, `backend.call` and `ads.showRewarded`, sent by `Backend.call()` and `Ads.showRewarded()`. `backend.call` takes the larger limit because a callable's data can be a run's result with a trace of its input. The app's JS thread parses every message it accepts in full, so the limit is a ceiling chosen for that cost and not a figure the app measured. `backend.call` waits 75 s after its ack because Firebase's callable client gives up after 70 s, which lets the host's own `backend` error reach the page first. `ads.showRewarded` has no wait after its ack: the page waits for the response, as [What the app owes an ad](#what-the-app-owes-an-ad) requires of the app.
 
 `link.open` tries `appUrl` first and falls back to `url` only when nothing on the device handles the scheme. An app that takes the scheme but ignores its path never reaches `url`: Instagram opens its home feed for `instagram://p/<shortcode>`. Leave `appUrl` off for a site whose https links its app already claims, Instagram included. The app hands the https address to the OS, which opens it in that app or in the browser. `Link.handleClick()` is the handler for an `<a href target="_blank">`: inside the app it cancels the click and opens the link through the app, and outside it leaves the anchor to the browser, which keeps middle-click, long-press and popup blockers working.
 
@@ -135,13 +150,82 @@ Every method a capability unlocks:
 
 `backend.call` names a callable in the manifest's `backend.functions`, and the host calls `callableName(id, fn)` for the page, which is `mini_<id with "-" as "_">_<fn>`. An id is `a-z`, `0-9` and `-`, and a function name has no `_`, so the last `_` splits the two and no two pairs share a name. The manifest check refuses a pair whose name passes 63 characters, the most a Cloud Functions name has.
 
+`Backend.call(fn, data, { signal, timeoutMs })` resolves with what the callable returned. A refusal the callable decides, such as a score it finds implausible, is a value it returns, so the call resolves and the page reads it. The call rejects only when it could not complete:
+
+| Rejects with | When |
+| --- | --- |
+| `not_declared` | The host does not list `fn` in the registry's `backend.functions`. It refuses before it calls anything, and sends no ack. Only the host can say so: a page holds no copy of the list |
+| `backend` | The transport or the callable itself failed. `data.code` is the callable's own error code, such as `permission-denied` |
+| `timeout`, `cancelled`, `internal`, `busy`, `rate_limited` | As for any request. `internal` at the end of the ack window means the host never took the call |
+
+The result is typed `unknown`, not a generic. It crosses from a server, so the page narrows it with a guard or a parser before it reads a field, and a type argument would only be a cast the compiler cannot check. `timeoutMs` is the wait after the ack, and its default exceeds the callable client's own.
+
 | Event | Data | SDK | Notes |
 | --- | --- | --- | --- |
 | `app.back` | none | `App.subscribe()` | The player pressed Android's back button, and the page decides what it means. Sent only while the page intercepts it |
 | `app.visibility` | `{ visible: boolean }` | `App.subscribe()` | The page was hidden or shown, so a page that runs a clock pauses itself while it is hidden |
 | `viewport.changed` | `Viewport` | `Viewport.subscribe()`, `useViewport()` | The safe-area insets changed |
+| `ads.availability` | `{ placement, available }` | `Ads.subscribeAvailability()`, `Ads.isAvailable()` | An ad for `placement` is loaded and ready, or no longer is. Sent only to a page that declares `ads.rewarded` |
 
 `App.subscribe(event, handler)` and `Viewport.subscribe(handler)` return the function that stops listening. They need no `App.ready()` to listen, and the first `app.back` subscriber sends `app.interceptBack` once `App.ready()` has resolved. The SDK checks an event's data before it reaches a handler and drops a malformed one, and a handler that throws does not stop the others: its error is rethrown on a microtask of its own.
+
+### Rewarded ads
+
+The page draws the offer and the app runs the ad. `Ads.showRewarded({ placement })` asks the app to show one, and the app decides the grant, so a page never claims a reward for itself. It resolves with an outcome, which is a result and not an error:
+
+| Outcome | Meaning |
+| --- | --- |
+| `{ granted: true, rewardId }` | The player earned the reward. `rewardId` is an opaque string |
+| `{ granted: false, reason: 'dismissed' }` | The player closed the ad before it earned the reward |
+| `{ granted: false, reason: 'no_fill' }` | No ad was ready to show |
+| `{ granted: false, reason: 'rate_limited' }` | Another ad was refused now: the app's own pacing, or the SDK, because an ad was already waiting |
+| `{ granted: false, reason: 'unavailable' }` | This app cannot show the placement's ad, or holds no ad unit for it |
+
+A page shows a reward only when `granted` is true, and never for a click, a decline or a rejection. Its own `granted` is display state and never proof: a script in the page can forge the SDK's outcome, and nothing in the page tells that object from the app's answer. A reward that matters is confirmed from the `rewardId` by a backend, as [What makes a `rewardId` count](#what-makes-a-rewardid-count) requires. The page hands `rewardId` to its own backend, for example in the `Backend.call` that submits a score. The SDK fails closed: an answer that is not exactly a grant with a `rewardId` of 1 to 512 characters, or a decline with one of the four reasons, rejects with `internal` and grants nothing. It rebuilds the outcome from those fields, so a field the app adds reaches no page. A second call while one is waiting on the app resolves `rate_limited` at once and posts nothing, so a double tap and a page that asks twice get one ad. The call rejects, with no outcome, for `busy` when the app is still showing an ad the page stopped waiting for, and for `cancelled` and `internal` as any request does. It never rejects with `timeout` or with the `rate_limited` error code: pacing is the decline. `signal` ends the wait, and [When the page gives up](#when-the-page-gives-up) says what the app does then.
+
+**A placement is a label the page chooses**, matching `^[a-z][a-z0-9-]{0,31}$`, such as `revive` or `double-coins`. It is not an ad unit id, and the manifest does not declare placements. The app maps a placement to the ad unit it holds for the miniapp, and answers `unavailable` for a placement it has no unit for. The units and what they reward are configured outside this repository, as Apps in Toss sets an `adGroupId` in its console, so a list in the manifest would be a second copy that drifts from them. A page holds no ad unit id, so a production page and a test page differ in the host that serves them, not in their code.
+
+**Availability.** The app preloads ads, so a page shows its offer only while one is ready. The app sends `ads.availability { placement, available }` once for each placement the page may offer, after `app.ready`, and again at every change. It sends `available: false` as soon as it starts to show an ad, and `true` once the next one has loaded. The SDK remembers the last value for each placement from the handshake on, so a page that asks late still learns it:
+
+```ts
+import { Ads } from '@skkuverse/miniapp';
+
+declare function drawOffer(shown: boolean): void;
+
+drawOffer(Ads.isAvailable('revive'));
+Ads.subscribeAvailability('revive', (available) => drawOffer(available));
+```
+
+`Ads.isAvailable(placement)` is false until `App.ready()` has resolved and the app grants `ads.rewarded`. `Ads.subscribeAvailability` calls the handler at each change and not for the value the page already has, so a page reads `isAvailable` first. The ad ends the player's view of the page: the app sends `app.visibility { visible: false }` while it shows, so a game pauses and silences itself as it does for any hiding, and a game loop must not wait on `requestAnimationFrame` for the outcome.
+
+#### What the app owes an ad
+
+The page keeps no clock once the app has acked `ads.showRewarded`, so the app's side of the call is a set of rules and not a courtesy. The app:
+
+1. **Acks on receipt**, before it loads or starts anything, so the ack window is never raced by ad loading.
+2. **Sends exactly one response after the ack**, whatever happens to the ad: a grant, a decline or an error response. An ad that fails to load or to show ends as `unavailable` or `internal`, never as silence, because nothing in the page ends the wait.
+3. **Refuses a concurrent show** with `busy` and no ack. It never shows two ads at once, and never grants for both.
+4. **Paces rewarded ads per user and per miniapp across all placements**, so cycling placements gains nothing. It says so only as the decline `rate_limited`, never as the `rate_limited` error code.
+5. **Treats a cancel as dropping only a request whose ad has not started showing.** An ad that has started stays: the app keeps its grant even when a cancel arrives, and records it.
+6. **Remembers cancelled ids for the page session**, so a request that arrives after its cancel is dropped. A cancel for an id it never saw is recorded, and otherwise ignored.
+7. **Records every grant outside the page, before it answers `granted: true`.** The record is what a backend checks a `rewardId` against.
+
+#### What makes a `rewardId` count
+
+A page can make up an id, replay one, or hand miniapp A's id to miniapp B, and a backend that believes any of those pays for an ad nobody watched. So the requirement is on both sides of the id, and it is stated here and not built here:
+
+- A `rewardId` is single-use, and bound to the user, the miniapp id and the placement it was granted for.
+- A backend accepts a `rewardId` only after it checks the app's record of the grant. An id the page made up, replayed or took from another miniapp finds no unused record for that user, miniapp and placement, and gains nothing.
+
+The record, the check and the binding live outside this repository. The SDK cannot enforce them, and a test against the fake host cannot show that a production backend does.
+
+The ad rules a page follows are in [the spec](miniapp-spec.md#ads). `@skkuverse/miniapp/game/ui` has the offer screen, [`createRewardedOfferScreen`](#the-screens-a-game-draws).
+
+### The leaderboard
+
+`Leaderboard.open()` opens the app's native ranking screen, with the `leaderboard` capability. It is a notification: the page sends it and forgets. While the ranking shows the page is hidden, so the app sends `app.visibility { visible: false }`, and `{ visible: true }` when the player comes back. That event is the only answer a page gets, and a page that already pauses on `app.visibility` needs nothing more.
+
+It is not a request that resolves when the screen closes, because a request has a timeout and a player may stay on a ranking as long as they like. Any limit would reject a call whose screen is still open. `share.open` leaves the sheet's outcome to the player in the same way. The sort order and the unit of a ranking are configured outside this repository, and a page submits a score with `Backend.call`, never through the leaderboard.
 
 ### Starting, closing and the back button
 
@@ -277,9 +361,11 @@ A game has no wire of its own. What the app once drew for it, and the messages t
 | Pause when it is hidden | Subscribe to `app.visibility`. `bootGame` turns it into `onPause` and `onResume` |
 | Stop its sound in the background | Silence on `app.visibility { visible: false }`, and play again on `true`. `bootGame` turns it into `onSilence` |
 | Hear Android's back button | Subscribe to `app.back`. The first subscriber takes the button from the app, so the page offers a way out with `App.close()`. `bootGame` subscribes only when the page passes `onBack` |
-| Draw its start, pause and result screens | `@skkuverse/miniapp/game/ui` |
+| Draw its start, pause, result and ad-offer screens | `@skkuverse/miniapp/game/ui` |
 | Tap the device | `Haptic.impact()`, with the `haptic` capability |
-| Submit a score | `backend.call` to a callable of its own, with the `backend` capability. The callable decides, never the page: a ranked result is verified outside the page |
+| Submit a score | `Backend.call()` to a callable of its own, with the `backend` capability. The callable decides, never the page: a ranked result is verified outside the page |
+| Offer a reward for watching an ad, such as a continue | `Ads.showRewarded()`, with the `ads.rewarded` capability. The page grants the reward only for `granted: true`, and passes the `rewardId` to its callable |
+| Open the ranking | `Leaderboard.open()`, with the `leaderboard` capability. The page is hidden meanwhile, so it pauses on `app.visibility` |
 
 The page also keeps its own best score and its own sound switch. The app holds neither for a game, and no method stores them, so where a page keeps them is its own choice.
 
@@ -325,7 +411,7 @@ A canvas sized in script reads the same numbers from `Viewport.get()` and follow
 
 ### The screens a game draws
 
-`@skkuverse/miniapp/game/ui` holds the start, pause and result screens, in plain DOM with no framework, so a page that does not import it pays nothing for it. Each function takes the text and colors the game wants and returns a screen:
+`@skkuverse/miniapp/game/ui` holds the start, pause, result and rewarded-offer screens, in plain DOM with no framework, so a page that does not import it pays nothing for it. Each function takes the text and colors the game wants and returns a screen:
 
 ```ts
 import { App } from '@skkuverse/miniapp';
@@ -349,7 +435,7 @@ result.show({ score: '1,234', best: 'New best!', stats: [{ label: 'Time', value:
 pause.hide();
 ```
 
-A screen is a modal dialog named by its title and described by its body. `show()` focuses its primary button, Tab and Shift+Tab stay on its buttons while it is visible, and `hide()` or `destroy()` gives focus back, so a screen reader reads it as it opens and the buttons work from a keyboard. Focus goes back to where the player had it before the screen, or to the page's focus before any screen if that screen has since been hidden, and to the body if the page had none. A key pressed with nothing focused does not reach the game while a screen is visible. Every value is text the page has already formatted, drawn as text and never as markup. A pointer, mouse, touch, click or key event on a screen never reaches the page behind it, so a button does not also jump the game. A screen keeps inside `--sv-inset-*`, and moves only where `prefers-reduced-motion` is `no-preference`. It sits at the largest `z-index`, so no canvas or overlay the page draws can cover it. It draws no ad offer.
+A screen is a modal dialog named by its title and described by its body. `show()` focuses its primary button, Tab and Shift+Tab stay on its buttons while it is visible, and `hide()` or `destroy()` gives focus back, so a screen reader reads it as it opens and the buttons work from a keyboard. Focus goes back to where the player had it before the screen, or to the page's focus before any screen if that screen has since been hidden, and to the body if the page had none. A key pressed with nothing focused does not reach the game while a screen is visible. Every value is text the page has already formatted, drawn as text and never as markup. A pointer, mouse, touch, click or key event on a screen never reaches the page behind it, so a button does not also jump the game. A screen keeps inside `--sv-inset-*`, and moves only where `prefers-reduced-motion` is `no-preference`. It sits at the largest `z-index`, so no canvas or overlay the page draws can cover it.
 
 Each screen takes up to three `secondary` actions, drawn in order below its primary button: `{ label, onPress, available? }`, for a way out such as Leave, the sound switch or a ranking. A fourth throws a `RangeError`. A screen asks `available()` each time it is shown and draws the button only when it returns true, so pass `App.canClose` or a domain's `isSupported`, and a button whose call would throw is never drawn. When the host connects while a screen is up, call `refresh()` on it, which `bootGame`'s `onReady` is for:
 
@@ -367,13 +453,50 @@ const pause = createPauseScreen({
 bootGame({ onPause: () => pause.show(), onReady: () => pause.refresh() });
 ```
 
+`createRewardedOfferScreen` is the offer to watch an ad. It names the reward before the player presses anything, and has a watch button and a decline button. It is wired to `Ads` by the page, because `./game/ui` imports no SDK:
+
+```ts
+import { Ads } from '@skkuverse/miniapp';
+import { createRewardedOfferScreen } from '@skkuverse/miniapp/game/ui';
+
+declare function continueRun(): void;
+declare function showResult(): void;
+
+const offer = createRewardedOfferScreen({
+  title: 'Keep going?',
+  reward: 'Watch a short ad to continue from where you crashed.',
+  watchLabel: 'Watch an ad',
+  declineLabel: 'No thanks',
+  unavailableLabel: 'No ad is ready right now.',
+  available: () => Ads.isAvailable('revive'),
+  onWatch: async () => {
+    offer.hide();
+    try {
+      const outcome = await Ads.showRewarded({ placement: 'revive' });
+      if (outcome.granted) continueRun();
+      else showResult();
+    } catch {
+      // A rejection is no grant. The player still needs a screen.
+      showResult();
+    }
+  },
+  onDecline: () => {
+    offer.hide();
+    showResult();
+  },
+});
+Ads.subscribeAvailability('revive', () => offer.refresh());
+```
+
+`reward` is required and an empty one throws, because an offer that does not say what the player gets breaks the ad policy. The watch button is disabled while `available()` is false, and the screen says `unavailableLabel` instead of leaving the player with a dead button. The decline button is always there and always on. Nothing here plays an ad: only a press on the watch button calls `onWatch`. A press turns the watch button off until the screen is shown again. `refresh()` does not turn it back on, so a double tap asks for one ad, and the availability events that come while the ad runs let no second tap through. The `unavailableLabel` sits in a polite live region that is on the page while the screen shows, so a screen reader announces it when the ad goes away. The rules for where a page offers an ad are in [the spec](miniapp-spec.md#ads).
+
 The screens take their sizes, radius, text and default colors from `@skkuverse/tokens`. A game gives its own with `colors` (`ink`, `softInk`, `fill`, `accent`, `accentInk` and `scrim`, any CSS color), which sets a custom property on the screen. The secondary buttons take theirs from `ink` and `softInk`, so they suit a dark card as well as a light one. The stylesheet is a file the page imports once, `@skkuverse/miniapp/game/ui/style.css`, because the game headers allow no inline `<style>` (G4 and G5). The game's build emits it beside its own CSS.
 
 ### Testing a game
 
 `@skkuverse/miniapp/testing` is for tests, never for a page:
 
-- `createFakeHost()` stands in for the host. It runs the real `hostBootstrapScript`, records what the page posts, holds every event until the page sends `app.ready`, and sends events (`visibility()`, `back()`, `setViewport()` and `send()`). A message the page may not send is logged and acted on by nothing, as the app drops it: a page that still posts a `game.*` message gets no answer, and a request for one is answered `unsupported`. It needs a `window`, from a browser, jsdom or a test's own stub. It runs the bootstrap with `new Function`, so it cannot run under the production game headers.
+- `createFakeHost()` stands in for the host. It runs the real `hostBootstrapScript`, records what the page posts, holds every event until the page sends `app.ready`, and sends events (`visibility()`, `back()`, `setViewport()` and `send()`). It takes handlers for the methods that return something, described below. A message the page may not send is logged and acted on by nothing, as the app drops it: a page that still posts a `game.*` message gets no answer, and a request for one is answered `unsupported`. It needs a `window`, from a browser, jsdom or a test's own stub. It runs the bootstrap with `new Function`, so it cannot run under the production game headers.
 - `checkGameContract(host.log)` and `assertGameContract(host.log)` hold a page to the contract and name each rule it broke, listed below.
 - `BOUND_FIXTURES` are the pinned bound points of the ranked games, which the games' bound tests and tests outside this repository both assert. They are also published as plain JSON, `@skkuverse/miniapp/fixtures/bounds.json`, for a CommonJS consumer: `require` it, or `import` it `with { type: 'json' }` from an ES module.
 
@@ -413,20 +536,52 @@ The presets and the failure modes are two tables. A field passed beside `preset`
 
 <!-- docs-gen:end host-presets -->
 
-A failure mode changes only the method it names, and only a request method can be named. A named method joins the host's grants: its capability is declared and supported, because the SDK rejects a request for a method the host does not grant before it posts anything, and without that every failure mode would measure the grant check. A request with no mode is acked and then resolves `null`.
+A failure mode changes only the method it names, and only a request method can be named. A named method joins the host's grants: its capability is declared and supported, because the SDK rejects a request for a method the host does not grant before it posts anything, and without that every failure mode would measure the grant check. A request with no mode is acked and then answered by its handler: `null` for `backend.call` when the host has no `backend` option, and `{ granted: false, reason: 'unavailable' }` for `ads.showRewarded` when it has no script.
 
-The host also enforces the grants it reports. A request for a method whose capability is not `granted` gets an error response whose code is the state, `not_declared` or `unsupported`. A request that names a method the registry does not list, or a notify method, gets `unsupported`, and a request whose params fail the guard gets `invalid_params`. Each of these refusals is a response with no ack, and every other request is acked before it is answered. A `cancel` is logged and changes nothing.
+Three options give the host handlers, and each one declares and grants the capability it serves:
+
+```ts
+import { CallableError, createFakeHost } from '@skkuverse/miniapp/testing';
+
+let grants = 0;
+const host = createFakeHost({
+  presentation: 'game',
+  capabilities: ['leaderboard'],
+  // The manifest's backend.functions, each with the stub that stands in for its callable.
+  backend: {
+    submit: (data) => {
+      if (typeof data !== 'object' || data === null) throw new CallableError('invalid-argument');
+      return { accepted: true };
+    },
+  },
+  // How each ad ends, and which placements have an ad loaded when the page is ready.
+  ads: {
+    showRewarded: ({ placement }) => ({ granted: true, rewardId: `test-${placement}-${++grants}` }),
+    available: { revive: true },
+  },
+});
+host.install();
+```
+
+- `backend` maps each function name to a stub, called with the `data` of the `backend.call`, which may be async. The stub's return value is the result. Throw `CallableError(code)` to fail as a callable that threw does: the page's call rejects with `backend` and `data.code` set to `code`. Any other error is answered `internal`. A name that is not a key is refused with `not_declared`, with no ack, as the app refuses a name the manifest does not list.
+- `ads.showRewarded` returns the outcome of each ad: a grant with a new `rewardId`, since the app never repeats one, or a decline. Without a script, every ad is `{ granted: false, reason: 'unavailable' }`, even on a host that has no `ads` option. A script that throws or rejects is answered `internal`, as a stub that throws anything but `CallableError` is. `ads.available` is the availability the host sends when the page is ready, and `send('ads.availability', { placement, available })` changes it later. For a placement named `true`, the host also sends `available: false` as its ad starts showing and `true` once the ad ended, as the app does when the next one has loaded, so a page sees its offer turn off and on. It sends no `true` after an ad that ended `no_fill`, because none was ready. The host refuses a concurrent `ads.showRewarded` with `busy` and no ack, and never grants for two ads at once, and `rate_limited` named as an error for `ads.showRewarded` throws, because pacing is a scripted decline. `grants` lists each grant the host issued, recorded before the host answered, so a test can check that the `rewardId` a page hands its backend is one the host issued. A grant stays in the list when the page cancelled after the ad started. A test ad id never appears: the page names a placement and the host holds the unit.
+- `leaderboardOpen` and `closeLeaderboard()` stand for the ranking screen. When the page sends `leaderboard.open`, the host hides the page (`app.visibility { visible: false }`), and `closeLeaderboard()` brings the player back (`{ visible: true }`). A second `leaderboard.open` while the ranking is open does nothing.
+
+The host also enforces the grants it reports. A request for a method whose capability is not `granted` gets an error response whose code is the state, `not_declared` or `unsupported`. A request that names a method the registry does not list, or a notify method, gets `unsupported`, and a request whose params fail the guard gets `invalid_params`. Each of these refusals is a response with no ack, and every other request is acked before it is answered.
 
 <!-- docs-gen:begin failure-modes -->
 
 | Failure mode | What the page sees |
 | --- | --- |
-| `ErrorCode` | The request rejects at once with a `MiniappError` whose `code` is the mode. The host acks it first, except for a refusal (`unsupported`, `not_declared`, `invalid_params`, `busy` and `rate_limited`). `timeout` is the exception, below. |
-| `'timeout'` | The host acks the request and never answers, so it rejects with `timeout` after its own `timeoutMs`, the method's by default, counted from the ack. |
+| `ErrorCode` | The request rejects at once with a `MiniappError` whose `code` is the mode. The host acks it first, except for a refusal (`unsupported`, `not_declared`, `invalid_params`, `busy` and `rate_limited`). `timeout` is the exception, below. `ads.showRewarded` paces ads with a `rate_limited` decline and never the error code, so naming it there throws. |
+| `'timeout'` | The host acks the request and never answers, so it rejects with `timeout` after its own `timeoutMs`, the method's by default, counted from the ack. `ads.showRewarded` has no timeout, so its page waits until its `signal` aborts. |
 | `'dropped'` | The host never takes the request: no ack and no answer. It rejects with `internal` after `ACK_TIMEOUT_MS`, whatever its own `timeoutMs`. |
-| `{ slowMs: number }` | The host acks the request, then answers with a `null` result after the given milliseconds. |
+| `{ slowMs: number }` | The host acks the request, then answers after the given milliseconds with the request's handler result, which is `null` for `backend.call` with no `backend` option and a decline for `ads.showRewarded` with no script. An ad starts showing after the delay, so a cancel before then drops it. |
+| `{ lateMs: number }` | The host takes the request after the given milliseconds: no ack until then. If the page gave up first and cancelled, the host drops the request and does nothing for it. |
 
 <!-- docs-gen:end failure-modes -->
+
+A `cancel` the page sends is logged and remembered, and the host answers nothing for that request: not a response it was about to send, such as the outcome of an ad. `{ lateMs }` shows the case the ack window is for, a request the host reaches late. If the page cancelled before then, the host drops the request and nothing it would have done happens, so a test can check that no ad is shown after the page gave up.
 
 `use(overrides, { once })` layers modes over `failureModes`. The newest override of a method wins, a `once` override answers the next request to its method only, and `resetHandlers()` drops every override. `use()` on a host that is already installed throws for a method the host does not grant, because the bootstrap froze the capability map: name the method in `failureModes`, or call `use()` before `install()`. The host logs each ack as the event `ack` and each answer as the event `response`.
 

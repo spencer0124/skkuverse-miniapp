@@ -26,7 +26,8 @@
               "analytics",
               "shell",
               "backend",
-              "ads.rewarded"
+              "ads.rewarded",
+              "leaderboard"
             ]
           },
           "uniqueItems": true,
@@ -192,7 +193,8 @@
               "analytics",
               "shell",
               "backend",
-              "ads.rewarded"
+              "ads.rewarded",
+              "leaderboard"
             ]
           },
           "uniqueItems": true,

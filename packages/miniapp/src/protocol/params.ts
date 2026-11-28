@@ -1,3 +1,4 @@
+import { PLACEMENT_PATTERN } from './ads';
 import { FUNCTION_NAME_PATTERN } from './callable';
 import { parseShellPatch, type ShellPatch } from './shell';
 
@@ -76,5 +77,7 @@ export const guards = {
   },
 
   adsShowRewarded: (p: Record<string, unknown>): { placement: string } | null =>
-    shortString(p.placement, 64) ? { placement: p.placement } : null,
+    typeof p.placement === 'string' && PLACEMENT_PATTERN.test(p.placement) ? { placement: p.placement } : null,
+
+  leaderboardOpen: (): Record<string, never> => ({}),
 };

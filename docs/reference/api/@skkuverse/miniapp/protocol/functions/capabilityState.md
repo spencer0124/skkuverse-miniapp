@@ -24,7 +24,7 @@ WHY: only an own key is a grant, so a polluted `Object.prototype` or a map built
 
 ### capability
 
-`"haptic"` \| `"link"` \| `"map"` \| `"miniapp"` \| `"share"` \| `"analytics"` \| `"shell"` \| `"backend"` \| `"ads.rewarded"`
+`"haptic"` \| `"link"` \| `"map"` \| `"miniapp"` \| `"share"` \| `"analytics"` \| `"shell"` \| `"backend"` \| `"ads.rewarded"` \| `"leaderboard"`
 
 ## Returns
 

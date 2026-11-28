@@ -15,9 +15,27 @@ ranked games.
 
 ## Properties
 
+### grants
+
+> `readonly` **grants**: readonly `object`[]
+
+Every grant the host issued, in order. The host records a grant here before it answers `granted: true`, and keeps
+it when the page cancelled after the ad started, so it is what a backend would check a `rewardId` against.
+
+***
+
 ### installed
 
 > `readonly` **installed**: `boolean`
+
+***
+
+### leaderboardOpen
+
+> `readonly` **leaderboardOpen**: `boolean`
+
+Whether the ranking screen is open: the page opened it with `leaderboard.open`. While it is, the host has told the
+page `app.visibility { visible: false }`.
 
 ***
 
@@ -46,6 +64,18 @@ The player pressed Android's back button. True when the page intercepts it, so i
 #### Returns
 
 `boolean`
+
+***
+
+### closeLeaderboard()
+
+> **closeLeaderboard**(): `void`
+
+The player closes the ranking and comes back: the page hears `app.visibility { visible: true }`. Does nothing when it is not open.
+
+#### Returns
+
+`void`
 
 ***
 

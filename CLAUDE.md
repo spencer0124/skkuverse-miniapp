@@ -16,7 +16,7 @@ The shared code every skkuverse miniapp imports, and the tools that check and sh
   - `src/protocol/` is **the contract with the app**. It has no DOM, no React and no dependencies. skkuverse-app imports it, and skkuverse-server keeps a tested copy of the manifest parser.
   - `src/sdk/` and `src/transport.ts` are the page-side SDK.
   - `src/game/` is `./game`: `bootGame`, which installs the page guard, sends `app.ready` and turns `app.visibility` and `app.back` into callbacks, and `installPageGuard`. A game speaks no protocol of its own: the page draws every screen and the app draws only its bar.
-  - `src/game/ui/` is `./game/ui`: the start, pause and result screens a game page draws, in plain DOM. `css.ts` writes their stylesheet from the tokens into `dist/game/ui/style.css` at build, because the game headers allow no inline `<style>`.
+  - `src/game/ui/` is `./game/ui`: the start, pause, result and rewarded-offer screens a game page draws, in plain DOM. `css.ts` writes their stylesheet from the tokens into `dist/game/ui/style.css` at build, because the game headers allow no inline `<style>`.
   - `src/manifest/` is `./manifest`: the zod schema of the v3 manifest, `parseManifest`, `ID_PATTERN` and the `Capability` union. It is the only entry that imports a package, `zod`. `schema/skkuverse.schema.json` is generated from it.
   - `src/testing/` is `./testing`: the fake host, the protocol contract and the bound fixtures (`fixtures/bounds.json`, also published on its own).
   - `src/react/` holds `MiniappRoot` and the hooks. It must never import `@skkuverse/ui`.

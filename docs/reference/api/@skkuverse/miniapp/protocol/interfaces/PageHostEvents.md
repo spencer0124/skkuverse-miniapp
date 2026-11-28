@@ -9,10 +9,28 @@ audience: public
 
 # Interface: PageHostEvents
 
-Events the host sends every page. The page draws every screen, so the host
+Events the host sends a page. The page draws every screen, so the host
 tells it what the player did to the app around it, and the page decides.
 
 ## Properties
+
+### ads.availability
+
+> **ads.availability**: `object`
+
+An ad for `placement` is loaded and ready to show, or it is not any more. Sent only to a page that declares
+`ads.rewarded`: once for each placement the page may offer, when it is ready, and again at each change. The host
+sends `available: false` as soon as it starts to show the ad, and `true` once the next one has loaded.
+
+#### available
+
+> **available**: `boolean`
+
+#### placement
+
+> **placement**: `string`
+
+***
 
 ### app.back
 

@@ -3,7 +3,15 @@
  * the protocol contract every game keeps, and the pinned bound points of the
  * ranked games.
  */
-export { createFakeHost, type ContractEntry, type FakeHost, type FakeHostOptions } from './fake-host';
+export {
+  CallableError,
+  createFakeHost,
+  type CallableStub,
+  type ContractEntry,
+  type FakeAds,
+  type FakeHost,
+  type FakeHostOptions,
+} from './fake-host';
 export {
   FAILURE_MODE_NOTES,
   HOST_PRESETS,

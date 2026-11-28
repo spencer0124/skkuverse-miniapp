@@ -16,7 +16,8 @@ and calls back when a button is pressed. A page that does not import this entry 
 The screens are styled by `@skkuverse/miniapp/game/ui/style.css`, which a game imports once. It is a file, because
 the game headers allow no inline `<style>`. Their text is plain text, never markup.
 
-It imports no package. Ad offers are not here.
+It imports no package, and not the SDK: the rewarded offer takes the page's `available()` and `refresh()` it calls,
+so a page wires it to `Ads` itself.
 
 ## Extends
 

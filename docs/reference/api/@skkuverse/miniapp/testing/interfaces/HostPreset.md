@@ -23,7 +23,7 @@ caller passes beside the preset wins over it. A delay is `Infinity` or 0 to 2147
 
 ### capabilities?
 
-> `optional` **capabilities?**: readonly (`"haptic"` \| `"link"` \| `"map"` \| `"miniapp"` \| `"share"` \| `"analytics"` \| `"shell"` \| `"backend"` \| `"ads.rewarded"`)[]
+> `optional` **capabilities?**: readonly (`"haptic"` \| `"link"` \| `"map"` \| `"miniapp"` \| `"share"` \| `"analytics"` \| `"shell"` \| `"backend"` \| `"ads.rewarded"` \| `"leaderboard"`)[]
 
 What the page's manifest declares. The host grants each one it supports.
 
@@ -48,7 +48,7 @@ Which bar the host draws over the page. It grants nothing.
 
 ### unsupported?
 
-> `optional` **unsupported?**: readonly (`"haptic"` \| `"link"` \| `"map"` \| `"miniapp"` \| `"share"` \| `"analytics"` \| `"shell"` \| `"backend"` \| `"ads.rewarded"`)[]
+> `optional` **unsupported?**: readonly (`"haptic"` \| `"link"` \| `"map"` \| `"miniapp"` \| `"share"` \| `"analytics"` \| `"shell"` \| `"backend"` \| `"ads.rewarded"` \| `"leaderboard"`)[]
 
 Declared capabilities this host cannot serve, which a page meets as `unsupported`.
 

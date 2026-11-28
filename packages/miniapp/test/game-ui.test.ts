@@ -4,8 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createPauseScreen,
   createResultScreen,
+  createRewardedOfferScreen,
   createStartScreen,
   type GameScreen,
+  type RewardedOfferOptions,
 } from '../src/game/ui';
 import { CLASS } from '../src/game/ui/classes';
 import { gameUiCss } from '../src/game/ui/css';
@@ -522,6 +524,265 @@ describe('the result screen', () => {
   });
 });
 
+describe('the rewarded offer', () => {
+  /** An offer whose ad is ready until `ready.value` says otherwise. */
+  function offer(options: Partial<RewardedOfferOptions> = {}, ready = { value: true }) {
+    const onWatch = vi.fn();
+    const onDecline = vi.fn();
+    const screen = track(
+      createRewardedOfferScreen({
+        title: 'Keep going?',
+        reward: 'Watch a short ad to continue from where you crashed.',
+        watchLabel: 'Watch an ad',
+        declineLabel: 'No thanks',
+        unavailableLabel: 'No ad is ready right now.',
+        available: () => ready.value,
+        onWatch,
+        onDecline,
+        ...options,
+      }),
+    );
+    return { screen, onWatch, onDecline, ready };
+  }
+  const hint = (screen: GameScreen) => query<HTMLElement>(screen.element, `.${CLASS.hint}`)!;
+
+  it('says the reward in plain words before the player presses anything, in the body the dialog is described by', () => {
+    const { screen } = offer();
+    screen.show();
+
+    const reward = query<HTMLElement>(screen.element, `.${CLASS.reward}`)!;
+    expect(reward.textContent).toBe('Watch a short ad to continue from where you crashed.');
+    expect(document.getElementById(screen.element.getAttribute('aria-describedby')!)!.contains(reward)).toBe(true);
+    expect(query(screen.element, 'h2')!.textContent).toBe('Keep going?');
+    expect(screen.element.dataset.kind).toBe('offer');
+  });
+
+  it('has a watch button first and a decline button below it, and calls back on each press', () => {
+    const { screen, onWatch, onDecline } = offer();
+    screen.show();
+    const [watch, decline] = buttons(screen);
+
+    expect(buttons(screen).map((b) => b.textContent)).toEqual(['Watch an ad', 'No thanks']);
+    expect(watch!.className).toContain(CLASS.primary);
+    expect(decline!.className).toContain(CLASS.secondary);
+    expect(onWatch).not.toHaveBeenCalled();
+    expect(onDecline).not.toHaveBeenCalled();
+
+    decline!.click();
+    expect(onDecline).toHaveBeenCalledTimes(1);
+    expect(onWatch).not.toHaveBeenCalled();
+    watch!.click();
+    expect(onWatch).toHaveBeenCalledTimes(1);
+  });
+
+  it('never plays an ad by itself: nothing calls onWatch when it is shown, refreshed or left alone', () => {
+    vi.useFakeTimers();
+    try {
+      const { screen, onWatch, ready } = offer();
+      screen.show();
+      screen.refresh();
+      ready.value = false;
+      screen.refresh();
+      ready.value = true;
+      screen.refresh();
+      vi.advanceTimersByTime(10 * 60_000);
+      screen.hide();
+      screen.show();
+      expect(onWatch).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('is off while no ad is ready: the watch button is disabled, the screen says why, and the decline stays on', () => {
+    const { screen, onWatch, onDecline } = offer({}, { value: false });
+    screen.show();
+    const [watch, decline] = buttons(screen);
+
+    expect(watch!.disabled).toBe(true);
+    expect(decline!.disabled).toBe(false);
+    expect(hint(screen).textContent).toBe('No ad is ready right now.');
+    watch!.click();
+    expect(onWatch).not.toHaveBeenCalled();
+    decline!.click();
+    expect(onDecline).toHaveBeenCalledTimes(1);
+  });
+
+  it('is on, with no complaint, while an ad is ready', () => {
+    const { screen } = offer();
+    screen.show();
+
+    expect(buttons(screen)[0]!.disabled).toBe(false);
+    expect(hint(screen).textContent).toBe('');
+  });
+
+  it('announces the no-ad hint politely, from a live region that is on the page before it says anything', () => {
+    const { screen, ready } = offer();
+    screen.show();
+    const region = hint(screen);
+    expect(region.getAttribute('aria-live')).toBe('polite');
+    expect(region.textContent).toBe('');
+
+    ready.value = false;
+    screen.refresh();
+    expect(hint(screen)).toBe(region);
+    expect(region.textContent).toBe('No ad is ready right now.');
+
+    ready.value = true;
+    screen.refresh();
+    expect(hint(screen)).toBe(region);
+    expect(region.textContent).toBe('');
+  });
+
+  it('turns on when an ad becomes ready and off when it stops, on refresh()', () => {
+    const { screen, onWatch, ready } = offer({}, { value: false });
+    screen.show();
+    const [watch] = buttons(screen);
+    expect(watch!.disabled).toBe(true);
+
+    ready.value = true;
+    screen.refresh();
+    expect(watch!.disabled).toBe(false);
+    expect(hint(screen).textContent).toBe('');
+    watch!.click();
+    expect(onWatch).toHaveBeenCalledTimes(1);
+
+    ready.value = false;
+    screen.refresh();
+    expect(watch!.disabled).toBe(true);
+    expect(hint(screen).textContent).toBe('No ad is ready right now.');
+  });
+
+  it('asks available() again each time it is shown', () => {
+    const { screen, ready } = offer();
+    screen.show();
+    screen.hide();
+    ready.value = false;
+    screen.show();
+
+    expect(buttons(screen)[0]!.disabled).toBe(true);
+  });
+
+  it('focuses the watch button when an ad is ready, and the decline button when none is', () => {
+    const ready = offer();
+    ready.screen.show();
+    expect(document.activeElement).toBe(buttons(ready.screen)[0]);
+
+    const none = offer({}, { value: false });
+    none.screen.show();
+    expect(document.activeElement).toBe(buttons(none.screen)[1]);
+  });
+
+  it('moves focus off the watch button to the decline button when the ad goes away under it', () => {
+    const { screen, ready } = offer();
+    screen.show();
+    expect(document.activeElement).toBe(buttons(screen)[0]);
+
+    ready.value = false;
+    screen.refresh();
+
+    expect(document.activeElement).toBe(buttons(screen)[1]);
+  });
+
+  it('keeps Tab on the buttons the player can press while the watch button is off', () => {
+    const { screen } = offer({}, { value: false });
+    screen.show();
+    const decline = buttons(screen)[1]!;
+    decline.focus();
+
+    for (const init of [{}, { shiftKey: true }]) {
+      const tab = key('keydown', { key: 'Tab', ...init });
+      decline.dispatchEvent(tab);
+      expect(tab.defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(decline);
+    }
+  });
+
+  it('asks for one ad on a double press: the watch button is off after a press, until the screen is shown again', () => {
+    const { screen, onWatch } = offer();
+    screen.show();
+    const [watch] = buttons(screen);
+
+    watch!.click();
+    watch!.click();
+    expect(onWatch).toHaveBeenCalledTimes(1);
+    expect(watch!.disabled).toBe(true);
+
+    screen.hide();
+    screen.show();
+    expect(watch!.disabled).toBe(false);
+    watch!.click();
+    expect(onWatch).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the watch button off across refresh(): the availability that changes while an ad runs never lets a second tap through', () => {
+    const { screen, onWatch, ready } = offer();
+    screen.show();
+    const [watch] = buttons(screen);
+    watch!.click();
+
+    // The app says the ad started showing, then that the next one has loaded, and the page refreshes at each.
+    ready.value = false;
+    screen.refresh();
+    ready.value = true;
+    screen.refresh();
+    screen.refresh();
+
+    expect(watch!.disabled).toBe(true);
+    watch!.click();
+    expect(onWatch).toHaveBeenCalledTimes(1);
+    expect(hint(screen).textContent).toBe('');
+  });
+
+  it('keeps the watch button off after a press when no ad is ready on the refresh that follows', () => {
+    const { screen, ready } = offer();
+    screen.show();
+    buttons(screen)[0]!.click();
+    ready.value = false;
+
+    screen.refresh();
+
+    expect(buttons(screen)[0]!.disabled).toBe(true);
+  });
+
+  it('refuses an empty reward, or one of spaces, before anything is drawn: an offer must say what the player gets', () => {
+    for (const reward of ['', '   ', '\n\t']) {
+      expect(() => offer({ reward })).toThrow(RangeError);
+    }
+    expect(document.body.children).toHaveLength(0);
+  });
+
+  it('draws the reward and the labels as text, never as markup', () => {
+    const hostile = '<img src=x onerror="globalThis.pwned = 1">';
+    const { screen } = offer({ title: hostile, reward: hostile, watchLabel: hostile, declineLabel: hostile, unavailableLabel: hostile });
+    screen.show();
+
+    expect(screen.element.querySelector('img')).toBeNull();
+    expect(screen.element.textContent).toContain(hostile);
+  });
+
+  it('keeps a press from reaching the page behind it', () => {
+    const stage = document.createElement('div');
+    document.body.append(stage);
+    const reached = vi.fn();
+    for (const type of ['pointerdown', 'click', 'keydown']) stage.addEventListener(type, reached);
+    const { screen } = offer({ parent: stage });
+    screen.show();
+
+    for (const button of buttons(screen)) for (const type of ['pointerdown', 'click', 'keydown']) button.dispatchEvent(new Event(type, { bubbles: true }));
+
+    expect(reached).not.toHaveBeenCalled();
+  });
+
+  it('is a dialog like the other screens, and takes the colors a game gives', () => {
+    const { screen } = offer({ colors: { accent: '#073e32' } });
+
+    expect(screen.element.getAttribute('role')).toBe('dialog');
+    expect(screen.element.getAttribute('aria-modal')).toBe('true');
+    expect(screen.element.style.getPropertyValue('--sv-game-accent')).toBe('#073e32');
+  });
+});
+
 describe('the stylesheet', () => {
   const css = gameUiCss();
   const withoutMotionQuery = css.replace(/@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*\n\}\n$/, '');
@@ -553,6 +814,15 @@ describe('the stylesheet', () => {
     expect(rule).toContain('var(--sv-game-ink,');
     expect(css).toMatch(new RegExp(`@supports[^{]*color-mix[^{]*\\{\\s*\\.${CLASS.secondary} \\{[^}]*var\\(--sv-game-ink,`));
     expect(css).not.toContain(SdsColors.grey100);
+  });
+
+  it('greys a disabled button and keeps it from reacting to a press', () => {
+    expect(css).toMatch(new RegExp(`\\.${CLASS.button}:disabled \\{[^}]*opacity`));
+    expect(css).toContain(`.${CLASS.button}:not(:disabled):active`);
+  });
+
+  it('takes the gap away from an empty offer hint, which stays on the page as a live region', () => {
+    expect(css).toMatch(new RegExp(`\\.${CLASS.reward} \\+ \\.${CLASS.hint}:empty \\{\\s*margin-top: 0;`));
   });
 
   it('loads nothing: the game headers allow only its own files, and no inline data', () => {

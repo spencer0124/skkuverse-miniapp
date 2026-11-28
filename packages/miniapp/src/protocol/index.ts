@@ -47,6 +47,7 @@ export {
   type Presentation,
 } from './capability';
 export { ID_PATTERN, FUNCTION_NAME_PATTERN, callableName } from './callable';
+export { PLACEMENT_PATTERN, REWARD_DECLINES, parseRewardOutcome, type RewardDecline, type RewardOutcome } from './ads';
 export {
   DEFAULT_SHELL,
   parseShellFields,

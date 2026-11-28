@@ -16,6 +16,7 @@ audience: public
 - [PauseScreenOptions](interfaces/PauseScreenOptions.md)
 - [ResultContent](interfaces/ResultContent.md)
 - [ResultScreenOptions](interfaces/ResultScreenOptions.md)
+- [RewardedOfferOptions](interfaces/RewardedOfferOptions.md)
 - [SecondaryAction](interfaces/SecondaryAction.md)
 - [StartContent](interfaces/StartContent.md)
 - [StartScreenOptions](interfaces/StartScreenOptions.md)
@@ -24,4 +25,5 @@ audience: public
 
 - [createPauseScreen](functions/createPauseScreen.md)
 - [createResultScreen](functions/createResultScreen.md)
+- [createRewardedOfferScreen](functions/createRewardedOfferScreen.md)
 - [createStartScreen](functions/createStartScreen.md)

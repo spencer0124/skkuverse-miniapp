@@ -202,6 +202,7 @@ describe('a host older than the SDK', () => {
       shell: 'unsupported',
       backend: 'unsupported',
       'ads.rewarded': 'unsupported',
+      leaderboard: 'unsupported',
     });
 
     expect(Haptic.isSupported()).toBe(true);

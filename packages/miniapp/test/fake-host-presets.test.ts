@@ -175,7 +175,7 @@ describe('failure modes', () => {
     await outcome;
 
     expect(settled).toHaveBeenCalledWith(expect.objectContaining({ name: 'MiniappError', code: 'internal' }));
-    expect(h.methods()).toEqual(['app.ready', 'backend.call']);
+    expect(h.methods()).toEqual(['app.ready', 'backend.call', 'cancel']);
     expect(hostSaid(h)).toEqual([]);
   });
 
@@ -215,7 +215,7 @@ describe('failure modes', () => {
     host({ preset: 'granted', failureModes: { 'backend.call': 'busy' } }).install();
 
     await expect(echo()).rejects.toMatchObject({ code: 'busy' });
-    await expect(transport.request('ads.showRewarded', { placement: 'revive' })).resolves.toBeNull();
+    await expect(transport.request('ads.showRewarded', { placement: 'revive' })).resolves.toEqual({ granted: false, reason: 'unavailable' });
   });
 
   it('a named method joins the grants, where the host would have refused it as not_declared', async () => {
