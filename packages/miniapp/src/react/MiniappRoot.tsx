@@ -37,9 +37,9 @@ const RootContext = createContext<RootState | null>(null);
 /**
  * Whether the host is there, read again when the page becomes ready. Android can inject the host after the page has
  * rendered, and the handshake that follows is the one signal that says so.
- * WHY: a miniapp renders on the client only, so the server snapshot is the same read.
  */
 export function useHostPresent(): boolean {
+  // WHY: a miniapp renders on the client only, so the server snapshot is the same read.
   return useSyncExternalStore(onReadyChange, isInApp, isInApp);
 }
 
