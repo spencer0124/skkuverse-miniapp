@@ -133,6 +133,9 @@ What unlocks a method: a capability the page's manifest declares, the
 `game` presentation, which implies the game lifecycle, or `every-page`,
 which no manifest has to declare because the host serves it to any page it
 hosts.
+WHY: a page cannot detect `every-page`, because the host's map has no key for it. Protocol 3 therefore closes the
+set: a host that speaks protocol 3 serves every `every-page` method. A later method that every page may use takes
+a capability key of its own, which a page reads from the host's map, and `test/methods.test.ts` pins the set.
 
 ***
 

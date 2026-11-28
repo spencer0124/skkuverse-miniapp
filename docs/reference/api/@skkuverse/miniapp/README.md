@@ -94,7 +94,7 @@ The app's analytics. Needs the `analytics` capability.
 
 > **isSupported**: () => `boolean`
 
-Whether the app records events for this page.
+Whether the app records events for this page: true once `App.ready()` has resolved and the app grants `analytics`.
 
 ###### Returns
 
@@ -147,7 +147,8 @@ What the host says about this page, or that there is no host.
 
 > **isSupported**: () => `boolean`
 
-Whether the page runs inside the app.
+Whether the page runs inside the app: true once the host object is there, before `ready()` resolves, because
+`ready()` is what it opens. A page that calls `close()` waits for `ready()` first.
 
 ###### Returns
 
@@ -174,9 +175,13 @@ event until it hears this, then delivers them in order.
 Resolves once the injected host object is there, however late the app
 injects it, after sending `app.ready`. Rejects with `unsupported` when none
 appears within `waitMs`, as in a plain browser, and a later call looks
-again. Every other call throws `not_ready` until this resolves. One page,
-one handshake: a call while it is pending, or after it resolved, returns
-the same promise.
+again. Every other call throws `not_ready` until this resolves, and every
+other domain's `isSupported()` is false until then. One page, one
+handshake: a call while it is pending, or after it resolved, returns the
+same promise, and its `options` apply to the first search only.
+
+A page that renders inside `MiniappRoot` need not call it: the root does,
+once it has mounted.
 
 ###### Parameters
 
@@ -226,6 +231,46 @@ to ask a game's player to confirm leaving.
 
 ***
 
+### CampusMap
+
+> `const` **CampusMap**: `object`
+
+The app's campus map. Needs the `map` capability.
+WHY: `CampusMap`, not `Map`, which `import { Map }` would shadow in the importing page.
+
+#### Type Declaration
+
+##### isSupported
+
+> **isSupported**: () => `boolean`
+
+Whether the app can open its map on a place: true once `App.ready()` has resolved and the app grants `map`. A
+button that asks for it must not be drawn otherwise.
+
+###### Returns
+
+`boolean`
+
+##### openPlace()
+
+> **openPlace**(`place`): `void`
+
+Close this page and open the campus map on one place, sheet up. `place` is
+`[<kind>:]<placeId>`, `event:<placeId>` for a festival place: the same
+string as the app's `skkuverse://map?place=` link.
+
+###### Parameters
+
+###### place
+
+`string`
+
+###### Returns
+
+`void`
+
+***
+
 ### Haptic
 
 > `const` **Haptic**: `object`
@@ -238,7 +283,7 @@ The device's haptic engine. Needs the `haptic` capability.
 
 > **isSupported**: () => `boolean`
 
-Whether the app serves haptic taps to this page.
+Whether the app serves haptic taps to this page: true once `App.ready()` has resolved and the app grants `haptic`.
 
 ###### Returns
 
@@ -274,7 +319,7 @@ Addresses outside the page. Needs the `link` capability.
 
 > **isSupported**: () => `boolean`
 
-Whether the app opens addresses for this page.
+Whether the app opens addresses for this page: true once `App.ready()` has resolved and the app grants `link`.
 
 ###### Returns
 
@@ -287,7 +332,9 @@ Whether the app opens addresses for this page.
 The click handler for an `<a href target="_blank">` that leaves the page.
 Inside the app the tap goes to the app and the default is cancelled; in a
 browser the anchor's own `href` does the work, which keeps middle-click,
-long-press and popup blockers behaving.
+long-press and popup blockers behaving. So does a tap before `App.ready()`
+has resolved, or where the app does not serve `link`: the handler neither
+cancels the click nor throws.
 
 ###### Parameters
 
@@ -331,44 +378,6 @@ Open `url` outside this page.
 
 ***
 
-### Map
-
-> `const` **Map**: `object`
-
-The app's campus map. Needs the `map` capability.
-
-#### Type Declaration
-
-##### isSupported
-
-> **isSupported**: () => `boolean`
-
-Whether the app can open its map on a place. A button that asks for it must not be drawn otherwise.
-
-###### Returns
-
-`boolean`
-
-##### openPlace()
-
-> **openPlace**(`place`): `void`
-
-Close this page and open the campus map on one place, sheet up. `place` is
-`[<kind>:]<placeId>`, `event:<placeId>` for a festival place: the same
-string as the app's `skkuverse://map?place=` link.
-
-###### Parameters
-
-###### place
-
-`string`
-
-###### Returns
-
-`void`
-
-***
-
 ### Miniapp
 
 > `const` **Miniapp**: `object`
@@ -381,7 +390,7 @@ Other miniapps. Needs the `miniapp` capability.
 
 > **isSupported**: () => `boolean`
 
-Whether the app can open another miniapp for this page.
+Whether the app can open another miniapp for this page: true once `App.ready()` has resolved and the app grants `miniapp`.
 
 ###### Returns
 
@@ -417,7 +426,7 @@ The app's share sheet. Needs the `share` capability.
 
 > **isSupported**: () => `boolean`
 
-Whether the app can share for this page.
+Whether the app can share for this page: true once `App.ready()` has resolved and the app grants `share`.
 
 ###### Returns
 
@@ -454,7 +463,7 @@ The bar the app draws around the page. Needs the `shell` capability.
 
 > **isSupported**: () => `boolean`
 
-Whether the app lets this page change its bar.
+Whether the app lets this page change its bar: true once `App.ready()` has resolved and the app grants `shell`.
 
 ###### Returns
 
@@ -492,7 +501,7 @@ Where content may go, relative to the WebView.
 
 > **isSupported**: () => `boolean` = `isInApp`
 
-Whether the app reports the viewport. Outside it every inset is zero.
+Whether the app reports the viewport: true once the host object is there, and reading it needs no `App.ready()`. Outside it every inset is zero.
 
 Whether this page runs inside the skkuverse app. Feature detection, not a
 user-agent guess: the app injects `window.skkuverse`, a browser does not.

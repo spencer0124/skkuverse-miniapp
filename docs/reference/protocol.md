@@ -25,14 +25,14 @@ A miniapp is a web page the app opens in a `react-native-webview`. The two sides
 | Viewport | `viewport.ts` | Safe-area insets and the `--sv-*` CSS variables |
 | Host object | `host.ts` | `window.skkuverse`, and the two scripts the app injects |
 
-Pages use the SDK, `@skkuverse/miniapp`, and never touch the channel directly. Every call is a method of a domain, such as `Haptic.impact()` or `Link.open()`, and each domain has an `isSupported()`. The SDK holds every call to what the host serves before any message leaves the page, and throws a `MiniappError` otherwise, outside the app too, so a page checks `isSupported()` before it draws the button that makes the call. A game page is the same kind of page with the `game` presentation, speaking the `game.*` methods through `@skkuverse/miniapp/game` ([Games](#games)).
+Pages use the SDK, `@skkuverse/miniapp`, and never touch the channel directly. Every call is a method of a domain, such as `Haptic.impact()` or `Link.open()`, and each domain has an `isSupported()`. The SDK holds every call to what the host serves before any message leaves the page, and throws a `MiniappError` otherwise, outside the app too, so a page checks `isSupported()` before it draws the button that makes the call. `isSupported()` means callable now: it is true only once `App.ready()` has resolved and the host grants the call. A game page is the same kind of page with the `game` presentation, speaking the `game.*` methods through `@skkuverse/miniapp/game` ([Games](#games)).
 
 The app's generic `/webview` screen, which hosts skkuverse-web, speaks the older `@skkuverse/bridge` message set. That is a separate channel and this document does not cover it.
 
 ## Rules both sides follow
 
 1. **A notification has no answer.** A page never waits on one and never assumes one was handled.
-2. **Detect features instead of guessing versions.** A page offers a feature only when its domain's `isSupported()` is true, which it is only when the host reports the capability as `granted`. It never reads a user agent or an app version to decide.
+2. **Detect features instead of guessing versions.** A page offers a feature only when its domain's `isSupported()` is true, which it is only when `App.ready()` has resolved and the host reports the capability as `granted`. It never reads a user agent or an app version to decide.
 3. **Grants follow the manifest.** A method needs a capability the page's manifest declares, or the `game` presentation, and the app grants it from the manifest the registry holds, never from the page. A few methods need neither, because the app serves them to any page it hosts. `grantState(entry, page)` says `granted`, or why not. The app answers a request it does not grant with that state as the error code, and drops a notification.
 4. **Parse everything.** The app runs `parseMessage` on every message, and holds it and its params to the registry's limits in UTF-8 bytes. Anything malformed is dropped without a word. A request is the exception: it is returned whatever its method, so the app can answer `unsupported`, `not_declared` or `invalid_params`. Its `params` are what the method's guard rebuilt, or null when the method is unknown or the guard refused them, so the app never reads an object the page made. A request over its limit is dropped like a notification, because the SDK refuses one before it leaves the page.
 5. **The SDK refuses first.** Before any message leaves the page, the SDK throws `not_ready` until `App.ready()` resolves, then `not_declared` or `unsupported` for a call the host does not grant, then `invalid_params` for params that are over the method's limit, cannot be serialized or fail the method's guard. What the host receives is the params the guard rebuilt. An expected outcome is a result, never an error: the SDK throws only for a call that could not have worked.
@@ -78,6 +78,8 @@ A method needs one of these:
 
 The game lifecycle is not a capability. The `game` presentation implies it. The `every-page` methods are not either: the app serves them to any page it hosts, whatever its manifest declares.
 
+A page cannot detect an `every-page` method, because the host's capability map has no key for it. So the set is closed at protocol 3: a host that speaks protocol 3 serves every `every-page` method, and a test pins the three. A later method that every page may use takes a capability key of its own, which a page reads from the host map.
+
 Every method a capability unlocks:
 
 <!-- docs-gen:begin method-table grant=capability -->
@@ -86,7 +88,7 @@ Every method a capability unlocks:
 | --- | --- | --- | --- | --- | --- | --- |
 | `haptic.impact` | `haptic` | notify | `{ style: 'light' \| 'medium' \| 'heavy' \| 'soft' \| 'rigid' \| 'error' \| 'success' }` | 2 KiB | `Haptic.impact()`, `GameClient.haptic()` | Tap the device's haptic engine |
 | `link.open` | `link` | notify | `{ url, appUrl? }` | 2 KiB | `Link.open()` | Open a URL outside the page |
-| `map.openPlace` | `map` | notify | `{ place }` | 2 KiB | `Map.openPlace()` | Close the page and open the campus map on `place` (`[<kind>:]<placeId>`) |
+| `map.openPlace` | `map` | notify | `{ place }` | 2 KiB | `CampusMap.openPlace()` | Close the page and open the campus map on `place` (`[<kind>:]<placeId>`) |
 | `miniapp.open` | `miniapp` | notify | `{ target }` | 2 KiB | `Miniapp.open()` | Open another registered miniapp: `<id>[/path]` |
 | `share.open` | `share` | notify | `{ url, text? }` | 2 KiB | `Share.open()` | Open the app's share sheet on `url`, with `text` as the message above it |
 | `analytics.track` | `analytics` | notify | `{ event, params? }` | 2 KiB | `Analytics.track()` | Record an analytics event through the app, beside the app's own events |
@@ -115,11 +117,11 @@ Every method a capability unlocks:
 | `app.visibility` | `{ visible: boolean }` | `App.subscribe()` | The page was hidden or shown, so a page that runs a clock pauses itself while it is hidden |
 | `viewport.changed` | `Viewport` | `Viewport.subscribe()`, `useViewport()` | The safe-area insets changed |
 
-`App.subscribe(event, handler)` and `Viewport.subscribe(handler)` return the function that stops listening. They send nothing and need no `App.ready()`, except that the first `app.back` subscriber sends `app.interceptBack`. The SDK checks an event's data before it reaches a handler and drops a malformed one.
+`App.subscribe(event, handler)` and `Viewport.subscribe(handler)` return the function that stops listening. They need no `App.ready()` to listen, and the first `app.back` subscriber sends `app.interceptBack` once `App.ready()` has resolved. The SDK checks an event's data before it reaches a handler and drops a malformed one, and a handler that throws does not stop the others: its error is rethrown on a microtask of its own.
 
 ### Starting, closing and the back button
 
-`App.ready()` is the page's handshake, and the one thing every page does. Call it once the page has rendered its first screen, because it tells the host the page is there:
+`App.ready()` is the page's handshake, and the one thing every page does. Call it once the page has rendered its first screen, because it tells the host the page is there. `MiniappRoot` calls it in an effect after it mounts, and logs a failure with `console.warn`, so a page under it need not. A page without the root calls it itself:
 
 ```ts
 import { useEffect } from 'react';
@@ -137,14 +139,15 @@ export function useHandshake() {
 - It waits for the injected host object, however late the app injects it. Android can run the bootstrap on a document it then replaces and inject it again once loading ends, which a slow network makes late.
 - It resolves with what the host says about the page, after sending `app.ready`.
 - It rejects with `unsupported` when no host appears within `HOST_WAIT_MS`, <!-- docs-gen:begin host-wait -->10 s<!-- docs-gen:end host-wait -->, which is long enough for that late injection and bounds the wait of a page in a plain browser. A page that cannot wait that long passes a shorter `waitMs`. A later call looks again.
-- Until it resolves, every other call throws `not_ready`. Reading `isSupported()` needs no handshake: the host injects the capabilities before the page loads.
+- Until it resolves, every other call throws `not_ready`, and every domain that sends a message reports `isSupported()` false. A button drawn on `isSupported()` or `useSupported()` therefore turns on when the handshake resolves, with no reload. `App.isSupported()` and `Viewport.isSupported()` are true as soon as the host object is there: the first is how a page learns it is in the app, and the second guards a read that needs no handshake.
+- Its `options` apply to the first search only. A call while the search is pending, or after it resolved, returns the same promise.
 - One page makes one handshake. Callers share the promise, and `app.ready` goes out once.
 
 Until the host hears `app.ready` it holds events, so a page that subscribes before it renders loses none.
 
 `App.close()` sends `app.close`, and the host closes the page.
 
-The host decides what the back button does unless the page says it handles it. The first `App.subscribe('app.back', handler)` sends `app.interceptBack { enabled: true }` and the last one to stop sends `{ enabled: false }`. While interception is on, the host sends `app.back` and skips its default. While it is off the host does its default, which depends on the presentation:
+The host decides what the back button does unless the page says it handles it. The first `App.subscribe('app.back', handler)` sends `app.interceptBack { enabled: true }` and the last one to stop sends `{ enabled: false }`. Nothing is sent before `App.ready()` has resolved, so a page that subscribes but never calls it leaves the host its default. A subscriber that came first is announced once, when `ready()` resolves, just before `app.ready`. While interception is on, the host sends `app.back` and skips its default. While it is off the host does its default, which depends on the presentation:
 
 | Presentation | Back button while no page subscribes to `app.back` |
 | --- | --- |

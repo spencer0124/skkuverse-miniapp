@@ -32,7 +32,7 @@ A method is one entry in the `METHODS` registry, one call on an SDK domain, and 
    - Put a comment above the entry. Its first sentence is the Notes column of the table in the protocol reference.
 2. **Wrap it.** Add a member to a domain in `packages/miniapp/src/sdk/`, such as `Haptic.impact`, or a new domain file with an `isSupported()`, and export the domain from `src/index.ts`.
    - Send with `notify(method, params)` or `request(method, params, { timeoutMs })` from `transport.ts`, and nothing else. They hold the call to what the host serves before any message leaves the page: `not_ready` before `App.ready()` resolves, `not_declared` or `unsupported` for a capability the host does not grant, and `invalid_params` for params over the limit or refused by the guard. A domain adds no check of its own and no browser fallback.
-   - `isSupported()` reads whether the host grants the domain's method with `isGranted(method)`.
+   - `isSupported()` reads whether a call would pass the gate now, which is once `App.ready()` has resolved and the host grants it, with `isCallable(method)`. Hooks follow it through `onReadyChange`.
    - A request's own timeout applies when you pass none.
 3. **Test it.** Add the method's valid and invalid params to `CASES` in `test/methods.test.ts`, which then tests its guard and its limit, and a case through the fake host in `test/domains.test.ts`. Run `pnpm build && pnpm typecheck && pnpm test && pnpm lint`.
 4. **Document it.** Run `pnpm docs:gen`. The tables in [protocol](../reference/protocol.md) come from `METHODS`, and a notification with no SDK sender fails the run.

@@ -11,8 +11,9 @@ audience: public
 
 > **useSupported**(`domain`): `boolean`
 
-Whether the app serves a domain to this page: `useSupported(Map)`. A button
-that calls the domain must not be drawn otherwise.
+Whether a domain's calls work now: `useSupported(CampusMap)`. False until
+`App.ready()` resolves, and the component renders again when it does. A
+button that calls the domain must not be drawn otherwise.
 
 ## Parameters
 

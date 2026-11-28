@@ -11,9 +11,10 @@ audience: public
 
 > **capabilityState**(`map`, `capability`): [`CapabilityState`](../README.md#capabilitystate)
 
-What a host's map says about `capability`. A key the map leaves out, and a
-value that is not one of the three states, read as `unsupported`: the page
-is told nothing it can act on, and nothing breaks.
+What a host's map says about `capability`. A key the map leaves out, an
+inherited key, and a value that is not one of the three states, read as
+`unsupported`: the page is told nothing it can act on, and nothing breaks.
+WHY: only an own key is a grant, so a polluted `Object.prototype` or a map built on another object grants nothing.
 
 ## Parameters
 

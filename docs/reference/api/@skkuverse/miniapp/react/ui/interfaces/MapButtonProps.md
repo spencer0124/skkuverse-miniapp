@@ -119,7 +119,7 @@ Renders an anchor instead of a button.
 
 > **place**: `string`
 
-`[<kind>:]<placeId>`, as `Map.openPlace` takes it.
+`[<kind>:]<placeId>`, as `CampusMap.openPlace` takes it.
 
 ***
 

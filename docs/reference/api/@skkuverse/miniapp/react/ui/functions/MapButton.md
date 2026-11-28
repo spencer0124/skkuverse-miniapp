@@ -12,12 +12,13 @@ audience: public
 > **MapButton**(`__namedParameters`): `Element` \| `null`
 
 Opens the app's campus map on `place`, closing this page. Renders nothing
-unless the host app says it can: in a plain browser there is no map to open,
-and a button that does nothing is worse than none.
+until the map can be opened, which is once `App.ready()` has resolved and the
+app serves `map`: in a plain browser there is no map to open, and a button
+that does nothing is worse than none.
 
 Defaults to a full-width weak primary button. Every `Button` prop overrides
-them; for a different element altogether, use `useSupported(Map)` and
-`Map.openPlace` directly.
+them; for a different element altogether, use `useSupported(CampusMap)` and
+`CampusMap.openPlace` directly.
 
 ## Parameters
 

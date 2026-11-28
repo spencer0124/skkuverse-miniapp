@@ -36,17 +36,13 @@ npm install @skkuverse/miniapp @skkuverse/ui
 Use `MiniappRoot` and the SDK to build a page that the app frames and that still opens in a plain browser. In this example, a button gives haptic feedback and opens the share sheet, and only inside the app, where the app serves it.
 
 ```tsx
-import { useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App, Haptic, Share } from '@skkuverse/miniapp';
+import { Haptic, Share } from '@skkuverse/miniapp';
 import { MiniappRoot, useSupported } from '@skkuverse/miniapp/react';
 import { Button, SDSProvider } from '@skkuverse/ui';
 
 function ShareButton() {
-  useEffect(() => {
-    // Once the page has rendered. A plain browser has no app to tell, so this rejects there.
-    App.ready().catch(() => {});
-  }, []);
+  // False until `MiniappRoot` has shaken hands with the app, which it does after it mounts, so the button appears then.
   if (!useSupported(Share)) return null;
   return (
     <Button

@@ -110,14 +110,14 @@ export function boot(): Client { return { start() { notify('game.start', {}); } 
       {
         'a.ts': `declare function notify(m: string, p: object): void;
 export const Link = { open(url: string) { notify('link.open', { url }); } } as const;
-export const Map = { openPlace(place: string) { notify('map.openPlace', { place }); } } satisfies object;
+export const CampusMap = { openPlace(place: string) { notify('map.openPlace', { place }); } } satisfies object;
 `,
       },
       (dir) => methodSenders('a.ts', dir),
     );
 
     assert.deepEqual(senders.get('link.open'), ['Link.open()']);
-    assert.deepEqual(senders.get('map.openPlace'), ['Map.openPlace()']);
+    assert.deepEqual(senders.get('map.openPlace'), ['CampusMap.openPlace()']);
   });
 
   it('credits the methods that call a private helper, as it credits the exported functions that do', () => {
