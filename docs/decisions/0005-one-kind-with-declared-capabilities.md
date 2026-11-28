@@ -71,7 +71,7 @@ The envelope from ADR 0002 already carries requests and is tested, so a new feat
 
 ### D6. A capability is in one of three named states
 
-The host injects `capabilities: Record<Capability, 'granted' | 'not_declared' | 'unsupported'>`. A capability is `granted` when the registry's copy of the manifest declares it and the host serves it. It is `not_declared` when the manifest does not declare it, and `unsupported` when the manifest declares it but the host cannot serve it. When a capability is both undeclared and unsupported, the host reports `not_declared`, because the author fixes that in the manifest. `isSupported()` returns true only for `granted`. The SDK treats that map as the only truth about what the page may do, and a page never compares versions to decide. A capability is what a manifest declares, such as `haptic` or `ads.rewarded`, and it may unlock several methods (D8).
+The host injects `capabilities: Record<Capability, 'granted' | 'not_declared' | 'unsupported'>`. A capability is `granted` when the registry's copy of the manifest declares it and the host serves it. It is `not_declared` when the manifest does not declare it, and `unsupported` when the manifest declares it but the host cannot serve it. When a capability is both undeclared and unsupported, the host reports `not_declared`, because the author fixes that in the manifest. `isSupported()` returns true only for `granted`. A host built before a capability existed leaves that key out of the map. The SDK reads a missing key as `unsupported`, because that host cannot serve the capability whatever the manifest declares, so `isSupported()` returns false and D7 rejects with `unsupported`. The SDK treats that map as the only truth about what the page may do, and a page never compares versions to decide. A capability is what a manifest declares, such as `haptic` or `ads.rewarded`, and it may unlock several methods (D8).
 
 Today `capabilities` lists method names, and a game receives the host's `GAME_PROTOCOL` in `game.init` to learn which game protocol the host speaks. A page that reasons from a version needs a table of host releases, and that table drifts from what a host grants. The host knows what it grants, so it says so directly. A boolean per capability cannot tell an undeclared capability from an unsupported one, and D7 needs that difference to choose an error code. A second map of booleans for declarations could tell them apart, but the two maps could then contradict each other, such as a capability granted but not declared. One map of three states keeps one source of truth, and no value in it contradicts another. In the Apps in Toss web SDK 3.x, the flags the host injects are likewise the only truth.
 
@@ -98,7 +98,7 @@ The manifest now carries grants and a backend, so a typo must fail before the pa
 The manifest's `backend` is an object whose `kind` is one of these:
 
 - `none`.
-- `firebase`, with `functions`, the callables the page may name. The page calls them through the host with `Backend.call`. The page never imports the Firebase SDK and holds no credential.
+- `firebase`, with `functions`, the callables the page may name. The page calls them through the host with `Backend.call`. Before the host calls any callable, it refuses a name that the `functions` of the registry's copy (D4) does not list, and the call rejects with `not_declared`. The page never imports the Firebase SDK and holds no credential.
 - `pages`. The Pages Functions backend that B1 describes, served on the miniapp's own origin.
 - `http`, with `origins`, the origins of a backend of the miniapp's own, under N4.
 
@@ -131,6 +131,7 @@ The states in between are not a coherent API, so none of them is published. A `0
 - **ADR 0002 loses "the manifest can change presentation only".** The manifest also declares capabilities and a backend, and the host grants from the registry's copy (D4). Its envelope, host object and viewport stand, with `cancel` added (D5) and `capabilities` turned into a map (D6).
 - **The SDK can throw.** The rule in `CLAUDE.md` that every SDK function is a no-op or a browser fallback, never a throw, gives way to D7 for an undeclared or unsupported call. The change that ships the domain API rewrites that rule.
 - **The docs keep describing the code.** The spec, the protocol reference and the how-tos describe what the code does at each commit, as `pnpm docs:gen` and the docs checks require. Each change rewrites the parts it changes, and this record says where they are going.
+- **ADR 0001's case for version skew does not cover this release.** ADR 0001 accepts skew because the protocol changes additively, so an old SDK against a new app stays safe. This record removes and reshapes messages (D1, D6, D8), so a page and an app on different sides of `0.5.0` work together only if the app still speaks the page's protocol.
 - **The changes before the last carry no changeset.** The last change leaves one changeset per package for `0.5.0`, so the release notes describe the end state, not each step (D13).
 
 These rules and parts of the protocol change:
@@ -157,6 +158,7 @@ Some of the design stays unproven:
 - How a manifest reaches the registry is not chosen yet. Until it is, nothing shows that the capability declarations in the registry's copy come from a source a page deploy cannot change (D4).
 - The app host is not built against the method registry yet, so the grant model is proven only against the fake host in `./testing`.
 - `Ads.showRewarded()` is proven only against scripted results. The real ad flow belongs to the app, and confirming a reward happens outside this repository.
+- The order in which the app and the pages move to `0.5.0` is not decided. The app's own migration decides it, and with it how a live `0.4.x` page behaves in a migrated app and how a `0.5.0` page behaves in an app that still runs `0.4.x` (D13).
 - `check` will compare the domains a page's source uses against its declared capabilities. A static scan misses a dynamic access, so the host's refusal at run time stays the boundary.
 
 ## Alternatives considered
