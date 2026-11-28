@@ -104,7 +104,6 @@ describe('checkApp for a game', () => {
       'const host = globalThis.skkuverse;',
       "Object.defineProperty(window, 'skkuverse', { value: {} });",
       "const host = window['skkuverse'];",
-      'window.__host?.send({});',
     ];
     for (const line of cases) {
       assert.deepEqual(rules(game('a', { 'src/game/host.ts': `${line}\n` })), ['G2'], line);

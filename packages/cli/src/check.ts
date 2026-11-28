@@ -11,6 +11,7 @@
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
+import { ID_PATTERN } from '@skkuverse/miniapp/manifest';
 import { parseShellFields } from '@skkuverse/miniapp/protocol';
 import { entryOf, FOLDER, hostFor, type AppConfig, type DeployConfig, type Kind } from './config.ts';
 
@@ -52,7 +53,6 @@ export interface CheckTarget {
   config: AppConfig | null;
 }
 
-export const ID_PATTERN = /^[a-z0-9-]+$/;
 /**
  * The lowest `@skkuverse/miniapp` a miniapp or a game may ship with (S4). One
  * floor for both kinds, so it moves only for what both need: a game's own
@@ -87,12 +87,11 @@ const SOURCE_FILE = /\.(?:[cm]?[jt]sx?)$/;
 /** The module a game boots through (G2). */
 export const GAME_CLIENT = '@skkuverse/miniapp/game';
 /**
- * What only `bootGame` may touch (G2): the native bridge, and the host globals
- * as properties of the global object, by dot, bracket or `defineProperty`.
+ * What only `bootGame` may touch (G2): the native bridge, and the host global
+ * as a property of the global object, by dot, bracket or `defineProperty`.
  */
 const HOST_REACH: readonly { pattern: RegExp; what: string }[] = [
   { pattern: /\bReactNativeWebView\b/, what: 'reaches window.ReactNativeWebView itself' },
-  { pattern: /\b__host\b/, what: 'touches the retired window.__host' },
   {
     pattern: /\b(?:window|globalThis|self)\s*(?:\?\.|\.)\s*skkuverse\b|\[\s*['"`]skkuverse['"`]\s*\]|defineProperty\(\s*(?:window|globalThis|self)\s*,\s*['"`]skkuverse['"`]/,
     what: 'reads, defines or replaces window.skkuverse itself',

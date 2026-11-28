@@ -19,6 +19,10 @@
       "types": "./dist/game/index.d.ts",
       "import": "./dist/game/index.js"
     },
+    "./manifest": {
+      "types": "./dist/manifest/index.d.ts",
+      "import": "./dist/manifest/index.js"
+    },
     "./react": {
       "types": "./dist/react/index.d.ts",
       "import": "./dist/react/index.js"
@@ -31,11 +35,13 @@
       "types": "./dist/testing/index.d.ts",
       "import": "./dist/testing/index.js"
     },
-    "./fixtures/bounds.json": "./fixtures/bounds.json"
+    "./fixtures/bounds.json": "./fixtures/bounds.json",
+    "./schema/skkuverse.schema.json": "./schema/skkuverse.schema.json"
   },
   "files": [
     "dist",
-    "fixtures"
+    "fixtures",
+    "schema"
   ],
   "homepage": "https://spencer0124.github.io/skkuverse-miniapp/",
   "repository": {
@@ -50,10 +56,13 @@
     "build": "tsup",
     "typecheck": "tsc --noEmit",
     "lint": "publint && attw --pack . --profile esm-only",
-    "test": "vitest run"
+    "test": "vitest run --update=none",
+    "schema:gen": "vitest run test/schema.test.ts --update",
+    "schema:check": "vitest run test/schema.test.ts --update=none"
   },
   "dependencies": {
-    "@skkuverse/tokens": "workspace:^"
+    "@skkuverse/tokens": "workspace:^",
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
     "@skkuverse/ui": "workspace:^",

@@ -3,7 +3,7 @@ title: CI and Branch Protection
 type: explanation
 status: accepted
 owner: zoyoong124@gmail.com
-last-updated: 2026-11-15
+last-updated: 2026-11-28
 audience: public
 ---
 
@@ -105,7 +105,7 @@ The gate has three known limits. The approved head is the head GitHub had when i
 - **Install scripts.** pnpm runs a dependency's install script only when `allowBuilds` names it. Only `esbuild` is named.
 - **Advisories.** `overrides` in `pnpm-workspace.yaml` holds `esbuild`, `katex` and `re2js` on fixed releases, each with the advisory it closes and the condition for removing it.
 - **Dependabot.** Action pins get one grouped pull request a month into `main`. npm gets security updates only, which GitHub opens against `main`. Dependencies are otherwise bumped by hand, with a changeset when a published package changes.
-- **Unused code.** knip fails CI on a file nothing imports, or a dependency nothing uses or nothing declares. `knip.json` turns off the export, type and duplicate rules.
+- **Unused code.** knip fails CI on a file nothing imports, or a dependency nothing uses or nothing declares. `knip.json` turns off the duplicate and namespace-member rules, and the export and type rules in every package but `packages/miniapp`, where an export no file imports fails too.
 - **Audit.** `pnpm audit` is not a CI step. Dependency review covers what a pull request adds, and Dependabot alerts cover what is already in the lockfile.
 
 ## Releases

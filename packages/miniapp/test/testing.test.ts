@@ -171,7 +171,7 @@ describe('the contract', () => {
     const host = createFakeHost({ init: false });
     host.install();
     post({ method: 'game.ready', params: {} });
-    post({ type: 'game:over', score: 1 });
+    post({ score: 1 });
     post({ method: 'link.open', params: { url: 'https://example.com' } });
     post({ method: 'game.over', params: { score: -1 } });
     expect(rules(host.log)).toEqual(['every-message-parses', 'every-message-parses', 'every-message-parses']);

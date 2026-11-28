@@ -29,7 +29,7 @@ export type ContractEntry =
  * the test. A field passed here wins over the same field of the preset.
  */
 export interface FakeHostOptions extends HostPreset {
-  /** A named host state: `granted`, `nothing-granted`, `no-host`, `late-host`, `slow-init` or `old-host:<version>`. */
+  /** A named host state: `granted`, `nothing-granted`, `no-host`, `late-host` or `slow-init`. */
   preset?: HostPresetName;
   /**
    * What the host does to the request methods it names. A named method joins the

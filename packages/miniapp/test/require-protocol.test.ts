@@ -1,7 +1,7 @@
 /**
  * `./protocol` as a CommonJS consumer gets it: the package built, packed,
  * installed under node_modules of a project outside this repository, and loaded
- * with `require`. A server that is still CommonJS imports the manifest parser
+ * with `require`. A server that is still CommonJS imports the shell parser
  * this way. An exports map that lists only the `import` condition makes Node
  * answer ERR_PACKAGE_PATH_NOT_EXPORTED here, and nothing else in this suite
  * resolves the package through its exports map.
@@ -73,13 +73,13 @@ describe('@skkuverse/miniapp/protocol installed from its tarball', () => {
     writeFileSync(
       join(consumer, 'load.cjs'),
       `const p = require('@skkuverse/miniapp/protocol');
-console.log(JSON.stringify({ names: Object.keys(p).sort(), parseManifest: typeof p.parseManifest }));
+console.log(JSON.stringify({ names: Object.keys(p).sort(), parseShellFields: typeof p.parseShellFields }));
 `,
     );
     const result = run(process.execPath, ['load.cjs'], consumer);
     expect(result.stderr).not.toContain('ERR_PACKAGE_PATH_NOT_EXPORTED');
     expect(result.status).toBe(0);
-    expect(JSON.parse(result.stdout)).toEqual({ names: exportedNames, parseManifest: 'function' });
+    expect(JSON.parse(result.stdout)).toEqual({ names: exportedNames, parseShellFields: 'function' });
   });
 
   it('loads with import and exports the same names', () => {

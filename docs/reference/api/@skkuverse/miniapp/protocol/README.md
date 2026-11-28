@@ -19,7 +19,6 @@ audience: public
 - [HostBootstrapOptions](interfaces/HostBootstrapOptions.md)
 - [HostEvents](interfaces/HostEvents.md)
 - [HostGlobal](interfaces/HostGlobal.md)
-- [Manifest](interfaces/Manifest.md)
 - [MiniappNotifyMethods](interfaces/MiniappNotifyMethods.md)
 - [NotifyMethods](interfaces/NotifyMethods.md)
 - [ProtocolError](interfaces/ProtocolError.md)
@@ -285,14 +284,6 @@ when a `game.*` method, event or field is added.
 
 ***
 
-### MANIFEST\_PATH
-
-> `const` **MANIFEST\_PATH**: `"/skkuverse.json"` = `'/skkuverse.json'`
-
-Where a miniapp serves its manifest, relative to its origin.
-
-***
-
 ### MESSAGE\_EVENT
 
 > `const` **MESSAGE\_EVENT**: `"skkuverse:message"` = `'skkuverse:message'`
@@ -306,14 +297,6 @@ The DOM event the host's `receive` dispatches on `window`, with the message as `
 > `const` **NOTIFY\_METHODS**: readonly [`MiniappNotifyMethod`](#miniappnotifymethod)[]
 
 Every mini-app notify method, for the app's capability list for a mini-app origin.
-
-***
-
-### PROTOCOL\_VERSION
-
-> `const` **PROTOCOL\_VERSION**: `1` = `1`
-
-Bumped only when the envelope itself changes. Methods come and go freely.
 
 ***
 
@@ -334,7 +317,6 @@ Bumped only when the envelope itself changes. Methods come and go freely.
 - [isViewport](functions/isViewport.md)
 - [mergeShell](functions/mergeShell.md)
 - [parseGameEvent](functions/parseGameEvent.md)
-- [parseManifest](functions/parseManifest.md)
 - [parseMessage](functions/parseMessage.md)
 - [parseShellFields](functions/parseShellFields.md)
 - [parseShellPatch](functions/parseShellPatch.md)

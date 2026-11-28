@@ -38,19 +38,12 @@ export interface ShellConfig {
 /** What `shell.set` may change at runtime. `bar` is layout, so manifest only. */
 export type ShellPatch = Partial<Pick<ShellConfig, 'header' | 'statusBar' | 'background'>>;
 
-export interface Manifest {
-  shell: ShellConfig;
-}
-
 export const DEFAULT_SHELL: Readonly<ShellConfig> = Object.freeze({
   bar: 'bottom',
   header: 'opaque',
   statusBar: 'dark',
   background: '#FFFFFF',
 });
-
-/** Where a miniapp serves its manifest, relative to its origin. */
-export const MANIFEST_PATH = '/skkuverse.json';
 
 const BARS: ReadonlySet<string> = new Set<ShellBar>(['top', 'bottom', 'none']);
 const HEADERS: ReadonlySet<string> = new Set<ShellHeader>(['opaque', 'overlay']);
@@ -97,10 +90,4 @@ export function parseShellPatch(value: unknown): ShellPatch | null {
 /** `base` with every field `over` sets replacing it. */
 export function mergeShell(base: ShellConfig, over: Partial<ShellConfig>): ShellConfig {
   return { ...base, ...over };
-}
-
-/** A whole manifest from untrusted JSON. Never throws; falls back to defaults. */
-export function parseManifest(value: unknown): Manifest {
-  const shell = isRecord(value) ? parseShellFields(value.shell) : {};
-  return { shell: mergeShell(DEFAULT_SHELL, shell) };
 }

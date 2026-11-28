@@ -3,8 +3,9 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-// Each published entry promises what it does not pull in: `./protocol` and
-// `./game` have no dependencies at all, and `./react` must work without
+// Each published entry promises what it does not pull in: `./protocol`,
+// `./game`, `./testing` and `.` have no dependencies at all, `./manifest`
+// imports `zod` and nothing else, and `./react` must work without
 // `@skkuverse/ui` installed. Each is checked on the source import graph, which
 // is what the bundler follows.
 
@@ -52,6 +53,17 @@ describe('entry boundaries', () => {
 
   it('. imports nothing', () => {
     expect([...externalImports(`${src}/index.ts`)]).toEqual([]);
+  });
+
+  it('./manifest imports zod and nothing else', () => {
+    expect([...externalImports(`${src}/manifest/index.ts`)]).toEqual(['zod']);
+  });
+
+  it('no other entry reaches zod', () => {
+    for (const entry of ['protocol', 'game', 'testing', 'react', 'react/ui']) {
+      expect(externalImports(`${src}/${entry}/index.ts`).has('zod'), entry).toBe(false);
+    }
+    expect(externalImports(`${src}/index.ts`).has('zod')).toBe(false);
   });
 
   it('./react never reaches @skkuverse/ui', () => {
