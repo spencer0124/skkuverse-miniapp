@@ -109,7 +109,9 @@ describe('the manifest', () => {
     ['backend with no firebase kind', { capabilities: ['backend'] }, /"backend", which needs manifest\.backend\.kind "firebase"/],
     ['a firebase kind with no backend', { backend: { kind: 'firebase', functions: ['echo'] } }, /must include "backend"/],
     ['an id that is no id', { id: 'Wave Run' }, /manifest\.id "Wave Run" must match/],
-  ] as const)('throws for %s, as the manifest parser would refuse it', (_label, manifest, message) => {
+    ['a function name a page cannot pass', { capabilities: ['backend'], backend: { kind: 'firebase', functions: ['bad/name'] } }, /names "bad\/name", which must match/],
+    ['a callable name over the Cloud Functions limit', { id: 'a'.repeat(50), capabilities: ['backend'], backend: { kind: 'firebase', functions: ['submitScore'] } }, /makes the callable "mini_a+_submitScore", \d+ characters/],
+  ] as const)('throws for %s, as the manifest parser refuses it', (_label, manifest, message) => {
     expect(() => testing.createFakeHost({ manifest })).toThrow(message);
   });
 });

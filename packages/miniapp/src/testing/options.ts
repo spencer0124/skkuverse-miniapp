@@ -1,5 +1,7 @@
+import { CALLABLE_NAME_MAX_LENGTH, longCallables } from '../manifest/callable';
 import {
   findMethod,
+  FUNCTION_NAME_PATTERN,
   ID_PATTERN,
   PLACEMENT_PATTERN,
   ZERO_VIEWPORT,
@@ -191,21 +193,32 @@ export function checkFailures(failures: FakeFailures): void {
   }
 }
 
-/** `backend` goes with `backend.kind` `firebase` and with nothing else, which is the rule the manifest parser enforces. */
-function checkBackend(declared: readonly Capability[], backend: FakeBackend): void {
+/**
+ * The rules of the manifest parser that the host depends on: `backend` goes with `backend.kind` `firebase` and with
+ * nothing else, each function name has the shape a page may pass to `backend.call`, and each callable name fits a Cloud
+ * Functions name.
+ */
+function checkBackend(id: string, declared: readonly Capability[], backend: FakeBackend): void {
   const wants = declared.includes('backend');
   if (backend.kind === 'firebase' && !wants) throw new Error('manifest.capabilities must include "backend" when manifest.backend.kind is "firebase"');
   if (backend.kind !== 'firebase' && wants) throw new Error(`manifest.capabilities names "backend", which needs manifest.backend.kind "firebase", and the kind is "${backend.kind}"`);
+  if (backend.kind !== 'firebase') return;
+  for (const fn of backend.functions) {
+    if (!FUNCTION_NAME_PATTERN.test(fn)) throw new Error(`manifest.backend.functions names "${fn}", which must match ${FUNCTION_NAME_PATTERN.source}`);
+  }
+  for (const { name } of longCallables(id, backend.functions)) {
+    throw new Error(`manifest.backend.functions makes the callable "${name}", ${name.length} characters, and a Cloud Functions name has at most ${CALLABLE_NAME_MAX_LENGTH}`);
+  }
 }
 
-/** Apply the defaults and check what the types cannot: a JS caller, a delay, a placement, a manifest the parser would refuse. */
+/** Apply the defaults and check what the types cannot: a JS caller, a delay, a placement, a manifest the host cannot serve. */
 export function resolveOptions(options: FakeHostOptions): ResolvedOptions {
   const manifest = options.manifest ?? {};
   const id = manifest.id ?? DEFAULT_ID;
   if (!ID_PATTERN.test(id)) throw new Error(`manifest.id "${id}" must match ${ID_PATTERN.source}`);
   const declared = manifest.capabilities ?? [];
   const backend = manifest.backend ?? { kind: 'none' };
-  checkBackend(declared, backend);
+  checkBackend(id, declared, backend);
   checkRequestMethods('handlers', options.handlers ?? {});
   checkFailures(options.failures ?? {});
   checkDelay('hostDelayMs', options.hostDelayMs);
