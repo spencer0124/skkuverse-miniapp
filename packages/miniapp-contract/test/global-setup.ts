@@ -5,7 +5,7 @@ import { build, type Plugin } from 'vite';
 
 const pkg = resolve(import.meta.dirname, '..');
 const fixtures = join(pkg, 'test', 'fixtures');
-const template = resolve(pkg, '../cli/templates/miniapp');
+const template = resolve(pkg, '../cli/templates/shell');
 /** Where the template's build goes: outside `templates/`, which `new` copies whole. */
 export const TEMPLATE_BUILD = join(pkg, 'node_modules', '.cache', 'miniapp-contract', 'template');
 

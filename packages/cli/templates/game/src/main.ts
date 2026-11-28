@@ -32,6 +32,15 @@ let size = { width: 0, height: 0, dpr: 1 };
 const game = bootGame({
   // Until game.init arrives, game.start() refuses: no run before the host speaks.
   onInit: () => draw(),
+  // The app's own buttons: play again from its result sheet, and back to the title.
+  onRestart: () => {
+    run = start();
+    onPress();
+  },
+  onReset: () => {
+    run = start();
+    draw();
+  },
   onViewport: () => fit(),
 });
 
