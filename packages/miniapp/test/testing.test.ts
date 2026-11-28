@@ -201,6 +201,30 @@ describe('the fake host answering a request', () => {
     expect(response).toMatchObject({ id: 'r1', ok: true, result: null });
   });
 
+  /** What the host sent the page, by event name, in order. */
+  const hostSaid = (host: ReturnType<typeof createFakeHost>) => host.log.flatMap((entry) => (entry.from === 'host' ? [entry.event] : []));
+
+  it('acks a granted request with its id before it answers', async () => {
+    const host = createFakeHost({ capabilities: ['backend'] });
+    await answerTo(host, backendCall);
+
+    expect(hostSaid(host)).toEqual(['ack', 'response']);
+    expect(host.log.find((entry) => entry.from === 'host' && entry.event === 'ack')).toMatchObject({ data: { ack: { id: 'r1' } } });
+  });
+
+  it.each([
+    ['a capability the page does not declare', { capabilities: ['haptic'] }, backendCall],
+    ['a capability the host lacks', { capabilities: ['backend'], unsupported: ['backend'] }, backendCall],
+    ['params the guard refuses', { capabilities: ['backend'] }, { id: 'r1', method: 'backend.call', params: { fn: 'Not Valid' } }],
+    ['a method nothing lists', { capabilities: ['backend'] }, { id: 'r1', method: 'demo.echo', params: {} }],
+    ['a notify method', { capabilities: ['haptic'] }, { id: 'r1', method: 'haptic.impact', params: { style: 'light' } }],
+  ] as const)('refuses %s with its response and no ack', async (_label, options, message) => {
+    const host = createFakeHost(options);
+    await answerTo(host, message);
+
+    expect(hostSaid(host)).toEqual(['response']);
+  });
+
   it('answers invalid_params for params the guard refuses, and unsupported for a method it does not know', async () => {
     const bad = await answerTo(createFakeHost({ capabilities: ['backend'] }), { id: 'r1', method: 'backend.call', params: { fn: 'Not Valid' } });
     expect(bad).toMatchObject({ ok: false, error: { code: 'invalid_params' } });
@@ -218,7 +242,7 @@ describe('the fake host answering a request', () => {
     await host.flush();
     expect(host.methods()).toEqual(['backend.call', 'cancel']);
     expect(host.messages.at(-1)).toEqual({ cancel: { id: 'r1' } });
-    expect(host.log.some((e) => e.from === 'host')).toBe(false);
+    expect(hostSaid(host)).toEqual(['ack']);
   });
 });
 

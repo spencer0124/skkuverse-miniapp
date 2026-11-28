@@ -14,6 +14,7 @@ import { utf8Bytes } from './utf8';
  *   to request `id`.
  *
  * App → page, through `window.skkuverse.receive(JSON)`:
+ * - an ack, `{ ack: { id } }`: the app took request `id` and has started on it.
  * - a response, `{ id, ok: true, result }` or `{ id, ok: false, error }`.
  * - an event, `{ event, data }`: unsolicited.
  *
@@ -27,12 +28,12 @@ import { utf8Bytes } from './utf8';
  * - `not_declared`: the page's manifest does not declare what it needs.
  * - `not_ready`: the page called before the host was ready for it.
  * - `invalid_params`: the params failed the method's guard.
- * - `timeout`: no answer came in time.
+ * - `timeout`: the host acked the request and no answer came in time.
  * - `cancelled`: the page cancelled the request.
  * - `busy`: the host is serving another call of this kind.
  * - `rate_limited`: the page called too often.
  * - `backend`: the page's backend refused or failed. `data.code` says why.
- * - `internal`: the host failed, whatever the page did.
+ * - `internal`: the host failed, whatever the page did, or never acked the request.
  */
 export type ErrorCode =
   | 'unsupported'
@@ -83,13 +84,21 @@ export interface Cancel {
 
 export type PageMessage = Notification | Request | Cancel;
 
+/**
+ * The app took request `id` and has started on it: it parsed, the page is granted the method, and its params passed
+ * the guard. It is not an answer. A request the app refuses gets a response with the error and no ack.
+ */
+export interface Ack {
+  ack: { id: string };
+}
+
 export type Response =
   | { id: string; ok: true; result: unknown }
   | { id: string; ok: false; error: ProtocolError };
 
 export type EventMessage = { [E in HostEvent]: { event: E; data: HostEvents[E] } }[HostEvent];
 
-export type HostMessage = Response | EventMessage;
+export type HostMessage = Ack | Response | EventMessage;
 
 /**
  * Bumped only when the envelope itself changes. Methods come and go freely.

@@ -22,6 +22,9 @@ dropped: it is logged, and nothing follows from it.
 Like the app, the host holds every event until the page sends `app.ready`
 and delivers them then, in order, so an early `app.back` is not lost.
 
+A request the host accepts gets an ack before its answer: it parsed, the page is granted the
+method and the guard passed its params. A refusal gets its error response and no ack.
+
 ## Extends
 
 - [`HostPreset`](HostPreset.md)

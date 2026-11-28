@@ -39,7 +39,7 @@ A method is one entry in the `METHODS` registry, one call on an SDK domain, and 
 5. **Release the SDK.** Add a `minor` changeset and follow [release-packages](release-packages.md).
 6. **Implement it in the app.** In skkuverse-app, handle the method in `apps/mobile/src/features/mini-app/dispatch.ts`.
    - Grant it with `grantState(entry, page)` from the registry, so a page that does not declare its capability is refused with that state.
-   - Answer every request exactly once, including errors.
+   - Ack every request once it parses, is granted and passes its guard, then answer it exactly once, including errors. A refusal gets the response and no ack.
    - Bump `@skkuverse/miniapp` there so `parseMessage` knows the new method.
 7. **Ship the app before relying on it.** A page must check the domain's `isSupported()` before offering the feature. An older app reports the capability `unsupported`, and a page built for it still runs, reduced.
 
@@ -49,7 +49,8 @@ A method is one entry in the `METHODS` registry, one call on an SDK domain, and 
 | --- | --- | --- |
 | A request always rejects with `not_declared` | The page's manifest does not declare the method's capability | Declare it in the manifest the registry holds |
 | A request always rejects with `unsupported` | The page declares the capability and the app cannot serve it | Ship the app that handles the method |
-| A request always rejects with `timeout` | The app never answers it | Every branch of the handler must reply, errors included |
+| A request always rejects with `timeout` | The app acks it and never answers | Every branch of the handler must reply, errors included |
+| A request rejects with `internal` when the ack window ends | The app never acks it | Send the ack as soon as the request parses, is granted and passes its guard |
 | A call throws `invalid_params` before it is sent | Its params fail the guard in `METHODS`, are over the method's limit, or cannot be serialized | Check the params against the table in the protocol reference |
 | A notification is silently dropped | The app's `parseMessage` is from an older SDK | Bump the SDK in the app |
 | A request rejects with `invalid_params` from the app | A page that did not use the SDK sent params the guard refuses | Check the params against the table in the protocol reference |

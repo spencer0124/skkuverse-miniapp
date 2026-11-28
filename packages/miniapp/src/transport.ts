@@ -1,8 +1,9 @@
 import { CAPABILITIES, capabilityState, type Capability, type CapabilityMap, type CapabilityState } from './protocol/capability';
 import { MESSAGE_EVENT, parsePageEvent, type PageHostEvent, type PageHostEvents } from './protocol/events';
 import type { HostGlobal } from './protocol/host';
-import type { HostMessage, ProtocolError } from './protocol/messages';
+import type { Ack, HostMessage, ProtocolError, Response } from './protocol/messages';
 import {
+  ACK_TIMEOUT_MS,
   findMethod,
   grantState,
   type Method,
@@ -70,7 +71,7 @@ export function hostInfo(): HostInfo {
   return h ? { inApp: true, protocol: h.protocol, capabilities: stateMap(h.capabilities) } : { inApp: false, protocol: 0, capabilities: OUTSIDE_THE_APP };
 }
 
-/** Thrown by a call the host does not serve, that the page made too early or with params the method refuses, and by a request the host answers with an error or never answers. */
+/** Thrown by a call the host does not serve, that the page made too early or with params the method refuses, and by a request the host answers with an error, never acks or never answers. */
 export class MiniappError extends Error {
   readonly code: ProtocolError['code'];
   readonly data: ProtocolError['data'];
@@ -82,7 +83,8 @@ export class MiniappError extends Error {
   }
 }
 
-type Pending = { resolve(value: unknown): void; reject(error: MiniappError): void; timer: ReturnType<typeof setTimeout> };
+/** What the listener tells a request in flight: the host acked it, or answered it. */
+type Pending = { acknowledge(): void; answer(response: Response): void };
 
 /** What one page's transport remembers. It belongs to the window, so a page that is loaded again starts over. */
 export interface Channel {
@@ -149,12 +151,12 @@ function listen(ch: Channel): void {
     const msg = (event as CustomEvent<HostMessage>).detail;
     if (!msg || typeof msg !== 'object') return;
     if ('id' in msg && typeof msg.id === 'string') {
-      const entry = ch.pending.get(msg.id);
-      if (!entry) return;
-      ch.pending.delete(msg.id);
-      clearTimeout(entry.timer);
-      if (msg.ok) entry.resolve(msg.result);
-      else entry.reject(new MiniappError(msg.error));
+      ch.pending.get(msg.id)?.answer(msg);
+      return;
+    }
+    if ('ack' in msg) {
+      const id = (msg.ack as Partial<Ack['ack']> | null)?.id;
+      if (typeof id === 'string') ch.pending.get(id)?.acknowledge();
       return;
     }
     if ('event' in msg && typeof msg.event === 'string') {
@@ -272,14 +274,19 @@ const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 /**
  * Send a request and await the app's answer. Rejects with a `MiniappError`
  * before anything is sent when the call is not admitted (see `admit`).
- * Otherwise it rejects with `timeout` when no answer arrives in `timeoutMs`
- * (the method's own by default, and a whole number of milliseconds a timer
- * keeps), or with whatever code the app sent.
+ * Otherwise it waits in two stages. The app must ack the request within
+ * `ACK_TIMEOUT_MS`, or the request rejects with `internal`, because the app
+ * never took it. After the ack the app has `timeoutMs` (the method's own by
+ * default, and a whole number of milliseconds a timer keeps), counted from the
+ * ack, or the request rejects with `timeout`. An answer settles the request at
+ * either stage, so an app that skips the ack is still heard. The request rejects
+ * with whatever code the app sent, and with `cancelled` when `signal` aborts,
+ * which also tells the app that the page no longer wants the answer.
  */
 export function request<M extends RequestMethod>(
   method: M,
   params: RequestParams[M],
-  { timeoutMs }: { timeoutMs?: number } = {},
+  { timeoutMs, signal }: { timeoutMs?: number; signal?: AbortSignal } = {},
 ): Promise<unknown> {
   return new Promise<unknown>((resolve, reject) => {
     const entry = findMethod(method)!;
@@ -289,20 +296,52 @@ export function request<M extends RequestMethod>(
       return refuse('invalid_params', `timeoutMs must be a whole number from 1 to ${MAX_TIMEOUT_MS}, got ${wait}`);
     }
     const rebuilt = admit(entry, params);
+    if (signal?.aborted) return reject(new MiniappError({ code: 'cancelled', message: `${method} was cancelled before it was sent` }));
     const ch = channel();
     listen(ch);
     ch.counter += 1;
     const id = `r${ch.counter}-${Math.random().toString(36).slice(2, 10)}`;
-    const timer = setTimeout(() => {
+    let acked = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const end = () => {
       ch.pending.delete(id);
-      reject(new MiniappError({ code: 'timeout', message: `${method} got no answer in ${wait}ms` }));
-    }, wait);
-    ch.pending.set(id, { resolve, reject, timer });
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+    };
+    const fail = (error: MiniappError) => {
+      end();
+      reject(error);
+    };
+    function onAbort() {
+      fail(new MiniappError({ code: 'cancelled', message: `${method} was cancelled` }));
+      try {
+        post({ cancel: { id } });
+      } catch {
+        // WHY: the request is already cancelled for the page, whether or not the host hears it.
+      }
+    }
+    timer = setTimeout(
+      () => fail(new MiniappError({ code: 'internal', message: `${method} got no ack in ${ACK_TIMEOUT_MS}ms: the host did not take the request` })),
+      ACK_TIMEOUT_MS,
+    );
+    ch.pending.set(id, {
+      acknowledge() {
+        if (acked) return;
+        acked = true;
+        clearTimeout(timer);
+        timer = setTimeout(() => fail(new MiniappError({ code: 'timeout', message: `${method} got no answer in ${wait}ms` })), wait);
+      },
+      answer(response) {
+        end();
+        if (response.ok) resolve(response.result);
+        else reject(new MiniappError(response.error));
+      },
+    });
+    signal?.addEventListener('abort', onAbort, { once: true });
     try {
       post({ id, method, params: rebuilt });
     } catch (error) {
-      ch.pending.delete(id);
-      clearTimeout(timer);
+      end();
       throw error;
     }
   });
