@@ -4,7 +4,7 @@
   "description": "The skkuverse miniapp SDK: the web↔app bridge protocol, a typed client for it, and React bindings.",
   "license": "Apache-2.0",
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": ["**/*.css"],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
