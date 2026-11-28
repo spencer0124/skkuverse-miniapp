@@ -3,9 +3,8 @@ import { ID_PATTERN, type Presentation } from '../protocol';
 import { backendSchema, type Backend } from './backend';
 import { CALLABLE_NAME_MAX_LENGTH, longCallables } from './callable';
 import { capabilitySchema } from './capability';
-import { gameSchema } from './game';
 import { shellSchema } from './shell';
-import { uniqueItems } from './text';
+import { uniqueItems } from './unique-items';
 
 const common = {
   $schema: z.string().optional().describe('The URL of this schema, for the editor.'),
@@ -18,15 +17,14 @@ const common = {
 
 const shellManifest = z.strictObject({
   ...common,
-  presentation: z.literal('shell'),
+  presentation: z.literal('shell').describe('The app draws its full bar around the page, as the `shell` block says.'),
   shell: shellSchema,
-  game: z.never({ error: 'is not allowed when presentation is "shell"' }).optional(),
 });
 
+/** The page draws every screen. The app draws a transparent bar with the close button, and nothing else. */
 const gameManifest = z.strictObject({
   ...common,
-  presentation: z.literal('game'),
-  game: gameSchema,
+  presentation: z.literal('game').describe('The app draws a transparent bar with the close button only. The page draws everything else.'),
   shell: z.never({ error: 'is not allowed when presentation is "game"' }).optional(),
 });
 
@@ -117,7 +115,7 @@ export type ShellManifest = Extract<Manifest, { presentation: 'shell' }>;
 export type GameManifest = Extract<Manifest, { presentation: 'game' }>;
 
 export interface ManifestIssue {
-  /** Where in the manifest, as `game.overlay.controls[0].key`. `(root)` for the whole value. */
+  /** Where in the manifest, as `backend.functions[0]`. `(root)` for the whole value. */
   readonly path: string;
   readonly message: string;
 }
@@ -136,7 +134,7 @@ export class ManifestError extends Error {
 
 const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
-/** `game.overlay.controls[0].key`. A key that is not an identifier is quoted, so `shell.bar` as a root key reads `["shell.bar"]`. */
+/** `backend.functions[0]`. A key that is not an identifier is quoted, so `shell.bar` as a root key reads `["shell.bar"]`. */
 function formatPath(path: readonly PropertyKey[]): string {
   let out = '';
   for (const segment of path) {

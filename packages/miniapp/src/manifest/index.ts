@@ -10,4 +10,3 @@ export {
   type ManifestIssue,
   type ShellManifest,
 } from './manifest';
-export { type LocalizedText } from './text';
