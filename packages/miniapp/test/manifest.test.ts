@@ -556,6 +556,15 @@ describe('every problem, even beside one that hides it', () => {
     expect(paths(manifest).sort()).toEqual(['backend', 'id', 'presentation']);
   });
 
+  it('the backend rule is reported once when the presentation cannot pick a branch', () => {
+    const manifest = edit(shellApp(), (m) => {
+      m.presentation = 'widget';
+      m.capabilities = ['backend'];
+      m.backend = { kind: 'none' };
+    });
+    expect(paths(manifest).sort()).toEqual(['capabilities', 'presentation']);
+  });
+
   it('a v2 manifest, the shell alone, reports what v3 adds, each field once', () => {
     expect(paths({ shell: shellApp().shell }).sort()).toEqual(['backend', 'capabilities', 'id', 'presentation']);
   });

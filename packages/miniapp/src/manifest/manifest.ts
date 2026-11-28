@@ -60,8 +60,12 @@ const coupled = z.looseObject({
 });
 const whenCoupled = ({ value }: { value: unknown }) => coupled.safeParse(value).success;
 
-/** The fields every presentation shares, read on their own when `presentation` cannot pick a branch. */
-const commonFields = z.looseObject(common).superRefine(checkCoupling, { when: whenCoupled });
+/**
+ * The fields every presentation shares, read on their own when `presentation`
+ * cannot pick a branch. The backend rule is not repeated here: the union's own
+ * check already runs on a manifest it could not branch.
+ */
+const commonFields = z.looseObject(common);
 
 /**
  * The manifest as a zod schema. `parseManifest` is the reader that reports
