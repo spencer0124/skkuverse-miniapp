@@ -11,6 +11,7 @@
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
+import { ID_PATTERN } from '@skkuverse/miniapp/manifest';
 import { parseShellFields } from '@skkuverse/miniapp/protocol';
 import { entryOf, FOLDER, hostFor, type AppConfig, type DeployConfig, type Kind } from './config.ts';
 
@@ -52,7 +53,6 @@ export interface CheckTarget {
   config: AppConfig | null;
 }
 
-export const ID_PATTERN = /^[a-z0-9-]+$/;
 /**
  * The lowest `@skkuverse/miniapp` a miniapp or a game may ship with (S4). One
  * floor for both kinds, so it moves only for what both need: a game's own
