@@ -2,29 +2,33 @@
 
 Checks a skkuverse miniapp or game against the
 [miniapp spec](https://github.com/spencer0124/skkuverse-miniapp/blob/main/docs/reference/miniapp-spec.md),
-scaffolds new ones, and deploys them to Cloudflare Pages. It needs <!-- docs-gen:begin engines package=cli -->Node 22.13 or later<!-- docs-gen:end engines -->.
+scaffolds new ones, and deploys them to Cloudflare Pages. Every package is one kind: its
+manifest, `public/skkuverse.json`, says whether it is a `shell` page or a `game`, what the
+host may grant it and which backend it has, and `check` reads the rest from there. It needs <!-- docs-gen:begin engines package=cli -->Node 22.13 or later<!-- docs-gen:end engines -->.
 
 ```sh
 pnpm add -Dw @skkuverse/miniapp-cli
 pnpm exec miniapp-cli check
 ```
 
-The CLI works on a repository with a `deploy.config.json` at its root and one entry in it
-for each package under `apps/` (miniapps) and `games/` (games). It finds the repository by
-walking up from the working directory. Every command also takes `--root <path>`.
+The CLI works on a repository with a `deploy.config.json` at its root and one entry in its
+`apps` map for each package under `apps/`. It finds the repository by walking up from the
+working directory. Every command also takes `--root <path>`.
 
 <!-- docs-gen:begin cli-commands -->
 
 | Command | What it does |
 | --- | --- |
-| `miniapp-cli check [<id>...] [--kind app\|game] [--json]` | Check every package, or the ones named. |
-| `miniapp-cli check --dir <path> --id <id> [--kind game] [--json]` | Check a package outside `apps/` and `games/`. |
-| `miniapp-cli new [--kind game] <id>` | Scaffold `apps/<id>`, or `games/<id>` for a game. |
+| `miniapp-cli check [<id>...] [--json]` | Check every package under `apps/`, or the ones named. |
+| `miniapp-cli check --dir <path> --id <id> [--json]` | Check a package outside `apps/`. |
+| `miniapp-cli new <id> --presentation game\|shell [--backend firebase]` | Scaffold `apps/<id>` from the template of a presentation. |
 | `miniapp-cli ship <id> [--preview]` | Build, check and deploy. |
 
 <!-- docs-gen:end cli-commands -->
 
-`check` exits 1 when a package breaks a rule. `ship` runs the repository's `wrangler pages deploy`, and a production deploy needs a clean `main` that matches `origin/main`.
+`check` exits 1 when a package breaks a rule. `ship` runs the repository's `wrangler pages deploy`, and a production deploy needs a clean `main` that matches `origin/main`. The host, the headers and the folder the deploy runs from follow from the manifest's `presentation` and `backend`, so an entry in `deploy.config.json` names a Pages project, and an exception to the host rule, and nothing else a manifest says.
+
+`check` also reads the page's source, with the TypeScript parser. It compares the SDK domains the source calls with the capabilities the manifest declares, so a call the host would refuse fails before the package ships (C1), and a capability nothing uses is a warning (C2). It fails a page that imports the Firebase SDK when the backend is `firebase` (B2), and a page, source or built, that evaluates a string, loads code from another origin or navigates off its origin (T1 to T3). The spec says what each of these cannot see.
 
 The spec marks each rule `checked` or `review`. A `checked` rule is enforced by this CLI or
 by `@skkuverse/miniapp-contract`, which runs N1 to N4 in a browser. `src/check.ts` holds the
@@ -46,14 +50,13 @@ pnpm exec miniapp-cli check club --json
 
 ```json
 [
-  {"id":"club","kind":"app","rule":"S2","level":"error","message":"package.json does not depend on react","spec":"docs/reference/miniapp-spec.md#package"}
+  {"id":"club","rule":"S2","level":"error","message":"package.json does not depend on react","spec":"docs/reference/miniapp-spec.md#package"}
 ]
 ```
 
 | Field | Value |
 | --- | --- |
-| `id` | The package the finding is about. With `--dir`, the `--id` you gave. |
-| `kind` | `app` for a miniapp under `apps/`, `game` for a game under `games/`. The two can share an id until G1 reports it, so `id` alone does not name a folder. With `--dir`, the kind the package was checked as, and the folder is the one `--dir` names. |
+| `id` | The package the finding is about, which is its folder under `apps/`. With `--dir`, the `--id` you gave. |
 | `rule` | The rule ID, such as `S2`. |
 | `level` | `error` fails the check. `warn` is an exception the spec allows, such as a host exception with a reason (R4). |
 | `message` | What is wrong, as the check prints it without `--json`. |
@@ -63,21 +66,25 @@ pnpm exec miniapp-cli check club --json
 
 `new` and `ship` expect the repository to be a pnpm workspace laid out like this:
 
-- `pnpm-workspace.yaml` lists `apps/*` and `games/*` as packages. `pnpm install` then links
-  a new package, and `ship` builds it with `pnpm --filter ./apps/<id>` or `./games/<id>`.
+- `pnpm-workspace.yaml` lists `apps/*` as packages. `pnpm install` then links a new package,
+  and `ship` builds it with `pnpm --filter ./apps/<id>`.
 - The same file has a `catalog` entry for every dependency that the
-  [miniapp template](https://github.com/spencer0124/skkuverse-miniapp/blob/main/packages/cli/templates/miniapp/package.json)
+  [shell template](https://github.com/spencer0124/skkuverse-miniapp/blob/main/packages/cli/templates/shell/package.json)
   and the [game template](https://github.com/spencer0124/skkuverse-miniapp/blob/main/packages/cli/templates/game/package.json)
-  take as `catalog:`.
+  take as `catalog:`, `vitest` for their tests among them.
 - With pnpm 11, the same file allows esbuild's install script, which vite brings in:
   `allowBuilds: { esbuild: true }`. Without it, `pnpm install` stops with
   `ERR_PNPM_IGNORED_BUILDS` after `new`.
 - The root has a `tsconfig.base.json`, which the `tsconfig.json` of each template extends.
 - For `ship`, the root has `wrangler` installed, so that `node_modules/.bin/wrangler`
   exists, and wrangler can deploy to the Pages projects that `deploy.config.json` names.
-  Every command refuses a `deploy.config.json` whose `project` does not start with
-  `miniapp-` under `apps` or `game-` under `games`, or that names one project twice.
+  Every command refuses a `deploy.config.json` that names one project twice, that still
+  has a `games` section, or that gives an entry a `backend` field: both moved into the
+  manifest. `check` holds a package's Pages project to `miniapp-` for a shell page and
+  `game-` for a game (R4).
 
 The README that `new` writes runs `pnpm check`, `pnpm ship` and, in a game,
 `pnpm contract`. Define them as scripts in the root `package.json`, such as
-`"check": "miniapp-cli check"` and `"contract": "game-contract"`.
+`"check": "miniapp-cli check"` and `"contract": "game-contract"`. A scaffolded package has a
+`test` script that runs vitest, and its page calls the domains of `@skkuverse/miniapp`, so
+the package needs the SDK release that has them.
