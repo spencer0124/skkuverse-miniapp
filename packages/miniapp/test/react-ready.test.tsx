@@ -39,7 +39,7 @@ afterEach(async () => {
 });
 
 function app(options: FakeHostOptions = {}): FakeHost {
-  const host = createFakeHost({ presentation: 'shell', capabilities: ['haptic', 'map'], viewport: IPHONE_VIEWPORT, ...options });
+  const host = createFakeHost({ viewport: IPHONE_VIEWPORT, ...options, manifest: { presentation: 'shell', capabilities: ['haptic', 'map'], ...options.manifest } });
   hosts.push(host);
   return host;
 }
@@ -173,7 +173,7 @@ describe('MapButton', () => {
   });
 
   it('stays out of a page whose app does not serve the map', async () => {
-    const host = app({ capabilities: ['haptic'] });
+    const host = app({ manifest: { capabilities: ['haptic'] } });
     host.install();
     await render(inRoot(<MapButton place="event:42">Open the map</MapButton>));
     expect(container.querySelector('button')).toBeNull();

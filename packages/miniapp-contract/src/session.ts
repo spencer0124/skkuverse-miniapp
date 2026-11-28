@@ -14,7 +14,7 @@ import type { Duplex } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, type Browser, type BrowserContext, type Locator, type Page, type Request } from 'playwright';
 import { CAPABILITIES, hostBootstrapScript, parseMessage, resolveCapabilities } from '@skkuverse/miniapp/protocol';
-import { resolvePreset } from '@skkuverse/miniapp/testing';
+import { IPHONE_VIEWPORT } from '@skkuverse/miniapp/testing';
 import { serve } from './serve.ts';
 
 /** A message the page posted to the host, its request id left out so two loads compare. */
@@ -170,9 +170,9 @@ const INSTRUMENT = `(function () {
 })();`;
 
 function hostScript(): string {
-  const { capabilities: declared = [], presentation = 'shell', viewport } = resolvePreset('granted');
-  if (viewport === undefined) throw new Error('the granted preset names no viewport');
-  const capabilities = resolveCapabilities(declared, CAPABILITIES);
+  const presentation = 'game';
+  const viewport = IPHONE_VIEWPORT;
+  const capabilities = resolveCapabilities(CAPABILITIES, CAPABILITIES);
   return `if (window.top === window) {
 (function () {
   var report = window[${JSON.stringify(BINDING)}];

@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 async function inApp(options: FakeHostOptions = {}, { readied = true }: { readied?: boolean } = {}) {
-  const host = createFakeHost({ presentation: 'game', capabilities: ['leaderboard'], ...options });
+  const host = createFakeHost({ ...options, manifest: { presentation: 'game', capabilities: ['leaderboard'], ...options.manifest } });
   hosts.push(host);
   host.install();
   if (readied) await App.ready();
@@ -47,7 +47,7 @@ describe('Leaderboard.open', () => {
   });
 
   it('is gated by the leaderboard capability: not_declared when the manifest does not declare it, and nothing is posted', async () => {
-    const host = await inApp({ capabilities: ['haptic', 'backend', 'ads.rewarded'] });
+    const host = await inApp({ manifest: { capabilities: ['haptic', 'backend', 'ads.rewarded'], backend: { kind: 'firebase', functions: ['submit'] } } });
 
     expect(Leaderboard.isSupported()).toBe(false);
     expect(error(() => Leaderboard.open())).toMatchObject({ name: 'MiniappError', code: 'not_declared' });
@@ -75,7 +75,7 @@ describe('Leaderboard.open', () => {
   });
 
   it('is granted by no other capability: a page that declares every other one still gets not_declared', async () => {
-    await inApp({ capabilities: ['haptic', 'link', 'map', 'miniapp', 'share', 'analytics', 'shell', 'backend', 'ads.rewarded'] });
+    await inApp({ manifest: { capabilities: ['haptic', 'link', 'map', 'miniapp', 'share', 'analytics', 'shell', 'backend', 'ads.rewarded'], backend: { kind: 'firebase', functions: ['submit'] } } });
 
     expect(error(() => Leaderboard.open())).toMatchObject({ code: 'not_declared' });
   });
@@ -121,7 +121,7 @@ describe('Leaderboard.open', () => {
   });
 
   it('does not hide a page whose host never granted the ranking', async () => {
-    const host = await inApp({ capabilities: ['haptic'] });
+    const host = await inApp({ manifest: { capabilities: ['haptic'] } });
     const visibility = vi.fn();
     App.subscribe('app.visibility', visibility);
 

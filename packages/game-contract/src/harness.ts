@@ -133,7 +133,7 @@ export async function runContract(page: ContractPage, options: ContractOptions =
   const input: PlayerInput = { document, press, dispatch: trusted };
   const startSession = () => (player.start ? player.start(input) : pressFirstScreen());
   // A game declares `haptic`, so the runner's host serves the taps a page sends.
-  const host = createFakeHost({ capabilities: ['haptic'] });
+  const host = createFakeHost({ manifest: { presentation: 'game', capabilities: ['haptic'] } });
   const advance = async (ms: number) => {
     await vi.advanceTimersByTimeAsync(ms);
     await host.flush();
