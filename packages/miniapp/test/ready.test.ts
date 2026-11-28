@@ -85,18 +85,6 @@ describe('App.ready', () => {
     expect(await outcome).toMatchObject({ code: 'unsupported' });
   });
 
-  it('stops looking once it has rejected, so a host that comes later hears nothing', async () => {
-    vi.useFakeTimers();
-    const host = app();
-    const outcome = rejection(App.ready({ waitMs: 200 }));
-    await vi.advanceTimersByTimeAsync(300);
-    await outcome;
-    expect(vi.getTimerCount()).toBe(0);
-    host.install();
-    await vi.advanceTimersByTimeAsync(5_000);
-    expect(host.methods()).toEqual([]);
-  });
-
   it('looks again when called again after it rejected, and resolves once the host is there', async () => {
     vi.useFakeTimers();
     const host = app();
@@ -129,6 +117,158 @@ describe('App.ready', () => {
     await vi.advanceTimersByTimeAsync(1_100);
     await ready;
     expect(() => Haptic.impact('light')).not.toThrow();
+  });
+});
+
+describe('a host that comes after ready() gave up', () => {
+  /** Reach the moment `App.ready()` rejects, with the host not there. */
+  async function giveUp(options?: Parameters<typeof App.ready>[0]) {
+    const outcome = rejection(App.ready(options));
+    await vi.advanceTimersByTimeAsync((options?.waitMs ?? HOST_WAIT_MS) + 100);
+    expect(await outcome).toMatchObject({ code: 'unsupported' });
+  }
+
+  it('is connected by the SDK itself: app.ready goes out, the calls open and the page is told', async () => {
+    vi.useFakeTimers();
+    const host = app({ hostDelayMs: 15_000 });
+    host.install();
+    const told = vi.fn();
+    onReadyChange(told);
+    await giveUp();
+    expect(App.info().inApp).toBe(false);
+    expect(Haptic.isSupported()).toBe(false);
+    expect(told).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(host.methods()).toEqual(['app.ready']);
+    expect(App.info().inApp).toBe(true);
+    expect(Haptic.isSupported()).toBe(true);
+    expect(told).toHaveBeenCalledOnce();
+    expect(() => Haptic.impact('light')).not.toThrow();
+  });
+
+  it('resolves a later App.ready() with the info of the host that came, and sends app.ready once', async () => {
+    vi.useFakeTimers();
+    const host = app({ hostDelayMs: 15_000 });
+    host.install();
+    await giveUp();
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    const later = App.ready();
+    await expect(later).resolves.toMatchObject({ inApp: true, capabilities: { haptic: 'granted' } });
+    expect(App.ready()).toBe(later);
+    expect(host.methods()).toEqual(['app.ready']);
+  });
+
+  it('resolves an App.ready() still waiting when the host comes', async () => {
+    vi.useFakeTimers();
+    const host = app({ hostDelayMs: 15_000 });
+    host.install();
+    await giveUp();
+    const pending = App.ready();
+    await vi.advanceTimersByTimeAsync(5_000);
+    await expect(pending).resolves.toMatchObject({ inApp: true });
+    expect(host.methods()).toEqual(['app.ready']);
+  });
+
+  it('tells the host the page handles the back button, before app.ready, as a host that came in time is told', async () => {
+    vi.useFakeTimers();
+    const host = app({ hostDelayMs: 15_000 });
+    host.install();
+    App.subscribe('app.back', () => {});
+    await giveUp();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(host.messages).toEqual([
+      { method: 'app.interceptBack', params: { enabled: true } },
+      { method: 'app.ready', params: {} },
+    ]);
+  });
+
+  it('delivers what the host held, in order, once it is connected', async () => {
+    vi.useFakeTimers();
+    const host = app({ hostDelayMs: 15_000 });
+    host.install();
+    const seen: boolean[] = [];
+    App.subscribe('app.visibility', ({ visible }) => seen.push(visible));
+    await giveUp();
+    await vi.advanceTimersByTimeAsync(5_000);
+    host.visibility(false);
+    host.visibility(true);
+    expect(seen).toEqual([false, true]);
+  });
+
+  it('keeps one search going, and a later call takes it over instead of adding a second', async () => {
+    vi.useFakeTimers();
+    await giveUp();
+    expect(vi.getTimerCount()).toBe(1);
+    const again = rejection(App.ready({ waitMs: 200 }));
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(await again).toMatchObject({ code: 'unsupported' });
+    expect(vi.getTimerCount()).toBe(1);
+  });
+
+  it('looks in the background after a wait of zero too, and connects a host that comes later', async () => {
+    vi.useFakeTimers();
+    const host = app({ hostDelayMs: 2_000 });
+    host.install();
+    expect(await rejection(App.ready({ waitMs: 0 }))).toMatchObject({ code: 'unsupported' });
+    expect(vi.getTimerCount()).toBe(2);
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(host.methods()).toEqual(['app.ready']);
+    expect(Haptic.isSupported()).toBe(true);
+  });
+
+  it('stops looking once it is connected', async () => {
+    vi.useFakeTimers();
+    const host = app({ hostDelayMs: 15_000 });
+    host.install();
+    await giveUp();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('surfaces a handshake that cannot be sent, and leaves the next App.ready() to try again', async () => {
+    vi.useFakeTimers();
+    let channel: unknown;
+    let broken = true;
+    Object.defineProperty(win, 'ReactNativeWebView', {
+      configurable: true,
+      get: () =>
+        broken && channel !== undefined
+          ? {
+              postMessage() {
+                throw new Error('the web view is gone');
+              },
+            }
+          : channel,
+      set: (value) => {
+        channel = value;
+      },
+    });
+    const host = app({ hostDelayMs: 15_000 });
+    host.install();
+    const surfaced: unknown[] = [];
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation((task) => {
+      try {
+        task();
+      } catch (error) {
+        surfaced.push(error);
+      }
+    });
+    const told = vi.fn();
+    onReadyChange(told);
+    await giveUp();
+    await vi.advanceTimersByTimeAsync(5_000);
+    queue.mockRestore();
+
+    expect(surfaced).toEqual([expect.objectContaining({ name: 'MiniappError', code: 'internal' })]);
+    expect(told).not.toHaveBeenCalled();
+    expect(Haptic.isSupported()).toBe(false);
+
+    broken = false;
+    await expect(App.ready()).resolves.toMatchObject({ inApp: true });
+    expect(told).toHaveBeenCalledOnce();
   });
 });
 

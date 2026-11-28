@@ -1,5 +1,5 @@
 import type { PageHostEvents } from '../protocol/events';
-import { channel, handshake, host, hostInfo, isGranted, listenerCount, MiniappError, notify, subscribe, type HostInfo } from '../transport';
+import { channel, handshake, host, hostInfo, isGranted, listenerCount, MiniappError, notify, subscribe, surface, type HostInfo } from '../transport';
 import { watchHost, type HostWatchOptions } from '../watch-host';
 
 /** How long `App.ready` looks for the host, and how often. */
@@ -39,13 +39,20 @@ export const App = {
    * Call it once the page has rendered its first screen: the host holds every
    * event until it hears this, then delivers them in order.
    *
-   * Resolves once the injected host object is there, however late the app
-   * injects it, after sending `app.ready`. Rejects with `unsupported` when none
-   * appears within `waitMs`, as in a plain browser, and a later call looks
-   * again. Every other call throws `not_ready` until this resolves, and every
-   * other domain's `isSupported()` is false until then. One page, one
-   * handshake: a call while it is pending, or after it resolved, returns the
-   * same promise, and its `options` apply to the first search only.
+   * Resolves once the injected host object is there, after sending `app.ready`.
+   * Rejects with `unsupported` when none appears within `waitMs`, as in a plain
+   * browser, so a page can draw its fallback. Every other call throws
+   * `not_ready` until the handshake is done, and every other domain's
+   * `isSupported()` is false until then.
+   *
+   * The SDK never stops looking for the host, however late the app injects it
+   * (Android can inject it again after a slow load): after the rejection it
+   * goes on, slowly, and when the host comes it does the handshake itself, so
+   * `isSupported()`, `useSupported` and `onReadyChange` turn on, the events the
+   * host held reach the page, and a call to `ready()` resolves. One search runs
+   * at a time: a call after a rejection takes over from it, with its own
+   * `options`. One page, one handshake: a call while it is pending, or after
+   * it resolved, returns the same promise.
    *
    * A page that renders inside `MiniappRoot` need not call it: the root does,
    * once it has mounted.
@@ -53,28 +60,40 @@ export const App = {
   ready(options: ReadyOptions = {}): Promise<HostInfo> {
     const ch = channel();
     if (ch.ready) return ch.ready;
+    ch.stopSearch?.();
+    // Whether a caller still awaits this search's promise. It stops once the promise settles, and the search goes on.
+    let waiting = true;
     const promise = new Promise<HostInfo>((resolve, reject) => {
-      let stop: (() => void) | undefined;
-      stop = watchHost(
+      const giveUp = (message: string) => {
+        if (!waiting) return;
+        waiting = false;
+        reject(new MiniappError({ code: 'unsupported', message }));
+      };
+      const stop = watchHost(
         host,
         () => {
+          const awaited = waiting;
+          waiting = false;
           try {
             handshake(() => {
               syncInterception();
               notify('app.ready', {});
             });
           } catch (error) {
-            reject(error);
+            if (awaited) reject(error);
+            else surface(error);
             return;
           }
-          resolve(hostInfo());
+          if (awaited) resolve(hostInfo());
+          else ch.ready = Promise.resolve(hostInfo());
         },
-        () => {
-          stop?.();
-          reject(new MiniappError({ code: 'unsupported', message: 'no host appeared: not in the app' }));
-        },
+        () => giveUp('no host appeared: not in the app'),
         options,
       );
+      ch.stopSearch = () => {
+        stop();
+        giveUp('stopped looking for the host');
+      };
     });
     ch.ready = promise;
     promise.catch(() => {
@@ -117,3 +136,13 @@ export const App = {
     };
   },
 };
+
+/**
+ * End the search for the host when nothing follows its outcome: no `onReadyChange` listener. A call to `ready()` still
+ * waiting then rejects with `unsupported`. For `bootGame`'s stop, which a page does not call, and which is for tests
+ * and hot reloads.
+ */
+export function releaseHostSearch(): void {
+  const ch = channel();
+  if (ch.readyListeners.size === 0) ch.stopSearch?.();
+}

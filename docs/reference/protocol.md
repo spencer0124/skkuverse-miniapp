@@ -137,9 +137,10 @@ export function useHandshake() {
 
 - It waits for the injected host object, however late the app injects it. Android can run the bootstrap on a document it then replaces and inject it again once loading ends, which a slow network makes late.
 - It resolves with what the host says about the page, after sending `app.ready`.
-- It rejects with `unsupported` when no host appears within `HOST_WAIT_MS`, <!-- docs-gen:begin host-wait -->10 s<!-- docs-gen:end host-wait -->, which is long enough for that late injection and bounds the wait of a page in a plain browser. A page that cannot wait that long passes a shorter `waitMs`. A later call looks again.
+- It rejects with `unsupported` when no host appears within `HOST_WAIT_MS`, <!-- docs-gen:begin host-wait -->10 s<!-- docs-gen:end host-wait -->, which is long enough for that late injection and bounds the wait of a page in a plain browser. A page that cannot wait that long passes a shorter `waitMs`.
+- It never stops looking. After the rejection the SDK goes on, slowly, and when a host comes it does the handshake itself: it tells the host whether the page handles the back button, sends `app.ready`, and turns on every `isSupported()`, `useSupported()` and `onReadyChange` listener. A `ready()` call then resolves, and the host delivers what it held. Only one search runs. A call after a rejection takes over from it and waits `waitMs` again.
 - Until it resolves, every other call throws `not_ready`, and every domain that sends a message reports `isSupported()` false. A button drawn on `isSupported()` or `useSupported()` therefore turns on when the handshake resolves, with no reload. `App.isSupported()` and `Viewport.isSupported()` are true as soon as the host object is there: the first is how a page learns it is in the app, and the second guards a read that needs no handshake.
-- Its `options` apply to the first search only. A call while the search is pending, or after it resolved, returns the same promise.
+- A call while the handshake is pending, or after it resolved, returns the same promise, and its `options` are ignored.
 - One page makes one handshake. Callers share the promise, and `app.ready` goes out once.
 
 Until the host hears `app.ready` it holds events, so a page that subscribes before it renders loses none.
@@ -281,11 +282,13 @@ bootGame({
 
 1. Installs the page guard (`installPageGuard`, which a page may also call alone): an input event a script dispatched never reaches the game, the clipboard, drags, the long-press menu and an iOS pinch are blocked, and the clock, the dice, the timers and `requestAnimationFrame` are pinned. `window.skkuverse` needs no pin, because the bootstrap defines it non-writable.
 2. Subscribes to `app.visibility`, and to `app.back` when the page passes `onBack`. A hiding calls `onSilence(true)` and then `onPause()`, once however many times the app says it. Showing the page again calls `onSilence(false)` and then `onResume()`.
-3. Calls `App.ready()` once the entry module has run to its end, so a handler may name anything the module declares below the `bootGame` call. `App.ready()` sends `app.ready`, and the host delivers what it held. When no host appears within `HOST_WAIT_MS` the page plays on its own, as in a browser, and `bootGame` says nothing. A host that comes later is not looked for again.
+3. Calls `App.ready()` one microtask later, so a handler may name anything the entry module declares below the `bootGame` call. `App.ready()` sends `app.ready`, and the host delivers what it held. A handshake that breaks surfaces as an error. When no host appears within `HOST_WAIT_MS` the page plays on its own, as in a browser, and `bootGame` says nothing. The SDK goes on looking, and a host that comes later is connected: the handlers then hear what it held.
 
-`bootGame` returns the function that stops it, for tests and hot reloads.
+A handler that throws does not keep the next from running: each runs on its own, and its error surfaces on a microtask. `bootGame` returns the function that stops it and its search for the host, for tests and hot reloads.
 
-The page decides what each callback means for its run. `onResume` may resume the run, or leave it paused behind the pause screen until the player taps. Sound follows `onSilence` either way, because a game that is in the background must be silent at once and audible on return, whether or not its run resumes.
+A microtask is later than the entry's own code and earlier than a top-level `await`. An entry module that awaits something before the declarations a handler names has not run to its end when `app.ready` goes out, and the host's held events reach a handler that names a binding which does not exist yet. Waiting longer does not help: in Chromium the browser fires `DOMContentLoaded` and `load`, and runs a zero-delay timer, while such a module is still suspended. Declare what the handlers name above the `await`, or call `bootGame` after it.
+
+The page decides what each callback means for its run. `onResume` runs after every hiding, including one that found the run already paused by the player, so it resumes only a run the hiding paused, or leaves the run paused behind the pause screen until the player taps. Sound follows `onSilence` either way, because a game that is in the background must be silent at once and audible on return, whether or not its run resumes.
 
 A game reads its safe area the way a miniapp does. The host's bootstrap sets `--sv-inset-*` on `<html>` before the page's script runs, and updates them on `viewport.changed`, so CSS needs nothing from `bootGame`:
 

@@ -45,7 +45,9 @@ once per hiding, and never while the page is already hidden.
 
 > `optional` **onResume**(): `void`
 
-The page is visible again. A page may resume its run here, or keep it paused until the player taps.
+The page is visible again. Called after every hiding, including one that found the run already paused by the
+player, so the page decides whether to unpause: resume here only a run that the hiding paused, or keep it paused
+until the player taps.
 
 #### Returns
 

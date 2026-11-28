@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src';
 import { bootGame, installPageGuard, type GameHandlers } from '../src/game';
 import { createFakeHost, IPHONE_VIEWPORT, type FakeHost, type FakeHostOptions } from '../src/testing';
+import { onReadyChange } from '../src/transport';
 import { HOST_WAIT_MS } from '../src/watch-host';
 
 type Page = EventTarget & Record<string, unknown>;
@@ -40,6 +41,19 @@ function boot(handlers: Partial<GameHandlers> = {}) {
 /** Let the page's `app.ready` go out: `bootGame` sends it once the entry module has run to its end. */
 const settle = () => vi.advanceTimersByTimeAsync(0);
 
+/** Make `queueMicrotask` run at once, and collect what a task threw, as the page's error handling would see it. */
+function surfaced() {
+  const errors: unknown[] = [];
+  const spy = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation((task) => {
+    try {
+      task();
+    } catch (error) {
+      errors.push(error);
+    }
+  });
+  return { errors, restore: () => spy.mockRestore() };
+}
+
 /** A trusted event, as the browser would deliver one. A test cannot make one otherwise. */
 function trusted(type: string) {
   const event = new Event(type, { cancelable: true });
@@ -68,6 +82,39 @@ describe('the handshake', () => {
     expect(host.methods()).toEqual([]);
     await vi.advanceTimersByTimeAsync(200);
     expect(host.methods()).toEqual(['app.ready']);
+  });
+
+  it('connects a host injected after ready() gave up: app.ready, pause on hidden, the sound stops, resume on shown', async () => {
+    const host = app({ hostDelayMs: 15_000 });
+    host.install();
+    const calls: string[] = [];
+    boot({
+      onPause: () => calls.push('pause'),
+      onResume: () => calls.push('resume'),
+      onSilence: (silent) => calls.push(`silent:${silent}`),
+    });
+    await vi.advanceTimersByTimeAsync(HOST_WAIT_MS + 1_000);
+    expect(host.methods()).toEqual([]);
+    expect(App.info().inApp).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(host.methods()).toEqual(['app.ready']);
+    expect(App.info().inApp).toBe(true);
+    host.visibility(false);
+    expect(calls).toEqual(['silent:true', 'pause']);
+    host.visibility(true);
+    expect(calls).toEqual(['silent:true', 'pause', 'silent:false', 'resume']);
+  });
+
+  it('takes Android’s back button from a host injected that late, as it does from one that came in time', async () => {
+    const host = app({ hostDelayMs: 15_000 });
+    host.install();
+    const onBack = vi.fn();
+    boot({ onBack });
+    await vi.advanceTimersByTimeAsync(HOST_WAIT_MS + 6_000);
+    expect(host.methods()).toEqual(['app.interceptBack', 'app.ready']);
+    expect(host.back()).toBe(true);
+    expect(onBack).toHaveBeenCalledOnce();
   });
 
   it('delivers what the host held after the entry module has run, so a handler may name what the module declares below', async () => {
@@ -220,5 +267,158 @@ describe('stopping', () => {
     stop();
     host.visibility(false);
     expect(onPause).not.toHaveBeenCalled();
+  });
+});
+
+describe('stopping while the host has not come', () => {
+  it('ends the search that goes on after ready() gave up, so a host that comes later hears nothing', async () => {
+    const host = app({ hostDelayMs: 15_000 });
+    host.install();
+    const stop = bootGame({ onPause: vi.fn() });
+    await vi.advanceTimersByTimeAsync(HOST_WAIT_MS + 1_000);
+    // The slow search, and the fake host's own timer for the injection.
+    expect(vi.getTimerCount()).toBe(2);
+    stop();
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(host.methods()).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('ends the search that ready() waits on, and leaves no promise hanging', async () => {
+    const stop = bootGame({ onPause: vi.fn() });
+    await settle();
+    expect(vi.getTimerCount()).toBe(1);
+    stop();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(App.info().inApp).toBe(false);
+  });
+
+  it('ends a search whose wait was zero, which gave up before bootGame could hold it', async () => {
+    const host = app({ hostDelayMs: 5_000 });
+    host.install();
+    const stop = bootGame({ onPause: vi.fn() }, { waitMs: 0 });
+    await settle();
+    expect(vi.getTimerCount()).toBe(2);
+    stop();
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(host.methods()).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('leaves the search to a page that follows readiness: the host that comes is still connected and announced', async () => {
+    const host = app({ hostDelayMs: 15_000 });
+    host.install();
+    const told = vi.fn();
+    onReadyChange(told);
+    const stop = bootGame({ onPause: vi.fn() });
+    await vi.advanceTimersByTimeAsync(HOST_WAIT_MS + 1_000);
+    stop();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(host.methods()).toEqual(['app.ready']);
+    expect(told).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a handler that throws', () => {
+  it('does not stop the next handler of the same event, and its error surfaces on a microtask', async () => {
+    const host = app();
+    host.install();
+    const calls: string[] = [];
+    const boom = new Error('onSilence threw');
+    boot({
+      onSilence: () => {
+        throw boom;
+      },
+      onPause: () => calls.push('pause'),
+      onResume: () => calls.push('resume'),
+    });
+    await settle();
+    const seen = surfaced();
+    host.visibility(false);
+    host.visibility(true);
+    seen.restore();
+    expect(calls).toEqual(['pause', 'resume']);
+    expect(seen.errors).toEqual([boom, boom]);
+  });
+
+  it('does not stop the app from hearing the next event: onResume throwing leaves onBack working', async () => {
+    const host = app();
+    host.install();
+    const onBack = vi.fn();
+    boot({
+      onResume: () => {
+        throw new Error('onResume threw');
+      },
+      onBack,
+    });
+    await settle();
+    const seen = surfaced();
+    host.visibility(false);
+    host.visibility(true);
+    expect(host.back()).toBe(true);
+    seen.restore();
+    expect(seen.errors).toHaveLength(1);
+    expect(onBack).toHaveBeenCalledOnce();
+  });
+
+  it('surfaces onBack’s error and leaves the back button taken', async () => {
+    const host = app();
+    host.install();
+    const boom = new Error('onBack threw');
+    boot({
+      onBack: () => {
+        throw boom;
+      },
+    });
+    await settle();
+    const seen = surfaced();
+    expect(host.back()).toBe(true);
+    expect(host.back()).toBe(true);
+    seen.restore();
+    expect(seen.errors).toEqual([boom, boom]);
+  });
+});
+
+describe('handlers', () => {
+  it('are called as methods of the object the page passed, so a handler may use this', async () => {
+    const host = app();
+    host.install();
+    const page = {
+      pauses: 0,
+      onPause() {
+        this.pauses += 1;
+      },
+    };
+    stops.push(bootGame(page));
+    await settle();
+    host.visibility(false);
+    expect(page.pauses).toBe(1);
+  });
+});
+
+describe('a handshake that breaks', () => {
+  it('surfaces the failure on a microtask instead of leaving an unhandled rejection', async () => {
+    const host = app();
+    host.install();
+    win.ReactNativeWebView = {
+      postMessage() {
+        throw new Error('the web view is gone');
+      },
+    };
+    const seen = surfaced();
+    boot();
+    await settle();
+    seen.restore();
+    expect(seen.errors).toEqual([expect.objectContaining({ name: 'MiniappError', code: 'internal' })]);
+  });
+
+  it('says nothing for a page in a browser, which only finds no host', async () => {
+    const seen = surfaced();
+    boot();
+    await vi.advanceTimersByTimeAsync(HOST_WAIT_MS * 2);
+    seen.restore();
+    expect(seen.errors).toEqual([]);
   });
 });
