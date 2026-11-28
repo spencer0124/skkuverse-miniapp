@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -39,9 +39,9 @@ describe('miniapp-cli help', () => {
 describe('miniapp-cli --root', () => {
   it('works on the repository it names, whatever the working directory', () => {
     const root = folder('root-');
-    writeFileSync(join(root, 'deploy.config.json'), '{"apps":{},"games":{}}');
+    writeFileSync(join(root, 'deploy.config.json'), '{"apps":{}}');
     const elsewhere = folder('elsewhere-');
-    const result = run(elsewhere, 'new', 'club', '--root', root);
+    const result = run(elsewhere, 'new', 'club', '--presentation', 'shell', '--root', root);
     assert.equal(result.status, 0, result.stderr);
     assert.ok(existsSync(join(root, 'apps', 'club', 'package.json')));
     assert.ok(!existsSync(join(elsewhere, 'apps')));
@@ -70,14 +70,49 @@ describe('miniapp-cli check --dir', () => {
   });
 });
 
+describe('miniapp-cli new', () => {
+  const repoWith = (config = '{"apps":{}}') => {
+    const root = folder('new-');
+    writeFileSync(join(root, 'deploy.config.json'), config);
+    return root;
+  };
+
+  it('scaffolds the template of the presentation it is given, and says what to do next', () => {
+    const root = repoWith();
+    const shell = run(root, 'new', 'club', '--presentation', 'shell');
+    assert.equal(shell.status, 0, shell.stderr);
+    assert.match(shell.stdout, /created .*apps\/club\nnext: add "club" to deploy\.config\.json "apps" \(project miniapp-club\)/);
+    const game = run(root, 'new', 'apple', '--presentation', 'game', '--backend', 'firebase');
+    assert.equal(game.status, 0, game.stderr);
+    assert.match(game.stdout, /\(project game-apple\)/);
+    const manifest = JSON.parse(readFileSync(join(root, 'apps', 'apple', 'public', 'skkuverse.json'), 'utf8'));
+    assert.deepEqual([manifest.presentation, manifest.backend.kind], ['game', 'firebase']);
+  });
+
+  it('needs a presentation, a backend it can scaffold, and no longer takes --kind', () => {
+    const root = repoWith();
+    for (const [args, message] of [
+      [['new', 'club'], /--presentation must be one of shell, game; got nothing/],
+      [['new', 'club', '--presentation', 'app'], /got "app"/],
+      [['new', 'club', '--presentation', 'shell', '--backend', 'pages'], /--backend must be firebase/],
+      [['new', 'club', '--presentation', 'shell', '--kind', 'game'], /Unknown option '--kind'/],
+    ] as const) {
+      const result = run(root, ...args);
+      assert.equal(result.status, 1, args.join(' '));
+      assert.match(result.stderr, message, args.join(' '));
+    }
+    assert.ok(!existsSync(join(root, 'apps', 'club')));
+  });
+});
+
 describe('miniapp-cli check --json', () => {
-  const FIELDS = ['id', 'kind', 'level', 'message', 'rule', 'spec'];
+  const FIELDS = ['id', 'level', 'message', 'rule', 'spec'];
 
   /** A repository with the scaffolded miniapp `club` registered, and `react` dropped from its package.json (S2). */
   function repoBreakingS2(): string {
     const root = folder('json-');
-    writeFileSync(join(root, 'deploy.config.json'), JSON.stringify({ apps: { club: { project: 'miniapp-club' } }, games: {} }));
-    assert.equal(run(root, 'new', 'club').status, 0);
+    writeFileSync(join(root, 'deploy.config.json'), JSON.stringify({ apps: { club: { project: 'miniapp-club' } } }));
+    assert.equal(run(root, 'new', 'club', '--presentation', 'shell').status, 0);
     const file = join(root, 'apps', 'club', 'package.json');
     const pkg = JSON.parse(readFileSync(file, 'utf8'));
     delete pkg.dependencies.react;
@@ -87,14 +122,14 @@ describe('miniapp-cli check --json', () => {
 
   it('prints an empty array and exits 0 when no package breaks a rule', () => {
     const root = folder('json-empty-');
-    writeFileSync(join(root, 'deploy.config.json'), '{"apps":{},"games":{}}');
+    writeFileSync(join(root, 'deploy.config.json'), '{"apps":{}}');
     const result = run(root, 'check', '--json');
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(JSON.parse(result.stdout), []);
     assert.equal(result.stderr, '');
   });
 
-  it('prints each finding with its package, kind, rule, level, message and spec heading, and exits 1', () => {
+  it('prints each finding with its package, rule, level, message and spec heading, and exits 1', () => {
     const result = run(repoBreakingS2(), 'check', 'club', '--json');
     assert.equal(result.status, 1);
     assert.equal(result.stderr, '');
@@ -107,7 +142,6 @@ describe('miniapp-cli check --json', () => {
       [
         {
           id: 'club',
-          kind: 'app',
           rule: 'S2',
           level: 'error',
           message: 'package.json does not depend on react',
@@ -140,42 +174,28 @@ describe('miniapp-cli check --json', () => {
     assert.deepEqual(json.map((f) => `${f.id} ${f.rule} ${f.message}`), text);
   });
 
-  it('prints the findings of a package outside the repository under its id and kind', () => {
+  it('prints the findings of a package outside the repository under its id', () => {
     const outside = folder('json-outside-');
     const dir = join(outside, 'club');
     mkdirSync(dir);
-    const repo = folder('json-repo-');
-    writeFileSync(join(repo, 'deploy.config.json'), '{"apps":{},"games":{}}');
-    const kinds = [
-      { flags: [], kind: 'app' },
-      { flags: ['--kind', 'game', '--root', repo], kind: 'game' },
-    ];
-    for (const { flags, kind } of kinds) {
-      const result = run(outside, 'check', '--dir', dir, '--id', 'club', ...flags, '--json');
-      assert.equal(result.status, 1, result.stderr);
-      const findings: { id: string; kind: string }[] = JSON.parse(result.stdout);
-      assert.ok(findings.length > 0);
-      assert.ok(findings.every((finding) => finding.id === 'club' && finding.kind === kind), kind);
-    }
+    const result = run(outside, 'check', '--dir', dir, '--id', 'club', '--json');
+    assert.equal(result.status, 1, result.stderr);
+    const findings: { id: string }[] = JSON.parse(result.stdout);
+    assert.ok(findings.length > 0);
+    assert.ok(findings.every((finding) => finding.id === 'club'));
   });
 
-  it('tells the findings of an app and a game that share an id apart', () => {
-    const root = folder('json-shared-');
-    writeFileSync(join(root, 'deploy.config.json'), JSON.stringify({ apps: { dup: { project: 'miniapp-dup' } }, games: { dup: { project: 'game-dup' } } }));
-    assert.equal(run(root, 'new', 'dup').status, 0);
-    // `new` refuses a game with the id of a miniapp, so the clash is made by renaming the folder.
-    assert.equal(run(root, 'new', '--kind', 'game', 'other').status, 0);
-    renameSync(join(root, 'games', 'other'), join(root, 'games', 'dup'));
-    const findings: { id: string; kind: string; rule: string }[] = JSON.parse(run(root, 'check', 'dup', '--json').stdout);
-    // Neither package is installed, so each reports S4 under the same id and the same message.
-    assert.deepEqual(findings.filter((f) => f.rule === 'S4').map((f) => f.kind).sort(), ['app', 'game']);
+  it('check no longer takes --kind', () => {
+    const result = run(repoBreakingS2(), 'check', '--kind', 'game');
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Unknown option '--kind'/);
   });
 
   it('prints an error to stderr and nothing to stdout when a package does not exist', () => {
     const result = run(repoBreakingS2(), 'check', 'nope', '--json');
     assert.equal(result.status, 1);
     assert.equal(result.stdout, '');
-    assert.match(result.stderr, /apps\/nope or games\/nope does not exist/);
+    assert.match(result.stderr, /apps\/nope does not exist/);
   });
 
   it('is refused by the commands that have no JSON output', () => {

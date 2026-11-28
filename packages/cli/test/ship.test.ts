@@ -11,8 +11,10 @@ import {
   HEADERS_FILE,
   REDIRECTS_FILE,
   platformFiles,
+  type PageKind,
 } from '../src/platform.ts';
 import { planDeploy, ship, stageSite } from '../src/ship.ts';
+import { gameManifest, shellManifest } from './fixture.ts';
 
 /**
  * `git rebase -x` and git hooks export GIT_DIR and its kin, and every git this
@@ -31,16 +33,21 @@ function write(dir: string, files: Record<string, string>): void {
   }
 }
 
-/** A repository root holding only its deploy config: planning reads nothing else. */
-function repo(config: unknown): string {
+/** A repository root holding its deploy config and each package's manifest: planning reads nothing else. */
+function repo(config: unknown, manifests: Record<string, object> = {}): string {
   const root = mkdtempSync(join(scratch, 'root-'));
   write(root, { 'deploy.config.json': JSON.stringify(config) });
+  for (const [id, manifest] of Object.entries(manifests)) write(root, { [`apps/${id}/public/skkuverse.json`]: JSON.stringify(manifest) });
   return root;
 }
 
+const NONE = { kind: 'none' } as const;
+const shell = (backend: PageKind['backend'] = NONE): PageKind => ({ presentation: 'shell', backend });
+const game = (backend: PageKind['backend'] = NONE): PageKind => ({ presentation: 'game', backend });
+
 describe('ship', () => {
-  // The miniapp headers as they were before games existed: a change here
-  // changes every deployed miniapp.
+  // The headers as they were when a package was a miniapp or a game by its folder:
+  // a change here changes every deployed package that keeps its presentation.
   const APP_HEADERS = `/*
   Content-Security-Policy: script-src 'self'; object-src 'none'; base-uri 'self'
 
@@ -55,12 +62,25 @@ describe('ship', () => {
 `;
   const REDIRECTS = '/*    /index.html   200\n';
 
-  it('writes the miniapp headers unchanged, and the game headers for a game', () => {
+  it('writes the shell headers and the game headers unchanged', () => {
     assert.equal(HEADERS_FILE, APP_HEADERS);
     assert.equal(GAME_HEADERS_FILE, GAME_HEADERS);
     assert.equal(REDIRECTS_FILE, REDIRECTS);
-    assert.deepEqual(platformFiles('app'), { _headers: APP_HEADERS, _redirects: REDIRECTS });
-    assert.deepEqual(platformFiles('game'), { _headers: GAME_HEADERS, _redirects: REDIRECTS });
+  });
+
+  it('derives the same files from the manifest for every backend that opens no origin', () => {
+    const backends: PageKind['backend'][] = [NONE, { kind: 'pages' }, { kind: 'firebase', functions: ['submit'] }];
+    for (const backend of backends) {
+      assert.deepEqual(platformFiles(shell(backend)), { _headers: APP_HEADERS, _redirects: REDIRECTS }, backend.kind);
+      assert.deepEqual(platformFiles(game(backend)), { _headers: GAME_HEADERS, _redirects: REDIRECTS }, backend.kind);
+    }
+  });
+
+  it('opens the origins of an http backend to a game, which a shell page never needed', () => {
+    const http: PageKind['backend'] = { kind: 'http', origins: ['https://api.example.com', 'https://api.example.com:8443'] };
+    assert.match(platformFiles(game(http))._headers, /connect-src 'self' https:\/\/api\.example\.com https:\/\/api\.example\.com:8443; img-src/);
+    assert.equal(platformFiles(game(http))._headers.replace(/connect-src [^;]*;/, "connect-src 'self';"), GAME_HEADERS);
+    assert.equal(platformFiles(shell(http))._headers, APP_HEADERS);
   });
 
   it('closes frames for a game only', () => {
@@ -68,10 +88,13 @@ describe('ship', () => {
     assert.doesNotMatch(CONTENT_SECURITY_POLICY, /frame-src/);
   });
 
-  it('plans a miniapp as before', () => {
-    const root = repo({ apps: { inja: { project: 'miniapp-inja', backend: 'functions' }, mukja: { project: 'miniapp-mukja' } } });
+  it('plans a shell page as before: its host, its headers, and its own folder for a pages backend', () => {
+    const root = repo(
+      { apps: { inja: { project: 'miniapp-inja' }, mukja: { project: 'miniapp-mukja' } } },
+      { inja: { ...shellManifest('inja'), backend: { kind: 'pages' } }, mukja: shellManifest('mukja') },
+    );
     const inja = planDeploy(root, 'inja');
-    assert.equal(inja.kind, 'app');
+    assert.equal(inja.presentation, 'shell');
     assert.equal(inja.dir, join(root, 'apps', 'inja'));
     assert.equal(inja.filter, './apps/inja');
     assert.equal(inja.config.project, 'miniapp-inja');
@@ -81,37 +104,47 @@ describe('ship', () => {
     assert.equal(planDeploy(root, 'mukja').cwd, 'stage');
   });
 
-  it('plans a game onto game-<id> at <id>.game.skkuverse.com with the game headers, never from its folder', () => {
-    const root = repo({ apps: {}, games: { apple: { project: 'game-apple', backend: 'functions' } } });
+  it('plans a game onto game-<id> at <id>.game.skkuverse.com with the game headers, from the staging folder unless its backend is pages', () => {
+    const root = repo(
+      { apps: { apple: { project: 'game-apple' }, pear: { project: 'game-pear' } } },
+      { apple: gameManifest('apple'), pear: { ...gameManifest('pear'), backend: { kind: 'pages' } } },
+    );
     const plan = planDeploy(root, 'apple');
-    assert.equal(plan.kind, 'game');
-    assert.equal(plan.dir, join(root, 'games', 'apple'));
-    assert.equal(plan.filter, './games/apple');
+    assert.equal(plan.presentation, 'game');
+    assert.equal(plan.dir, join(root, 'apps', 'apple'));
+    assert.equal(plan.filter, './apps/apple');
     assert.equal(plan.config.project, 'game-apple');
     assert.equal(plan.host, 'apple.game.skkuverse.com');
     assert.equal(plan.cwd, 'stage');
     assert.equal(plan.files._headers, GAME_HEADERS);
+    assert.equal(planDeploy(root, 'pear').cwd, 'package');
   });
 
-  it('refuses an id under both sections, or under neither', () => {
-    const root = repo({ apps: { x: { project: 'miniapp-x' } }, games: { x: { project: 'game-x' } } });
-    assert.throws(() => planDeploy(root, 'x'), /G1/);
-    assert.throws(() => planDeploy(root, 'y'), /not in deploy\.config\.json/);
+  it('keeps the host an entry names for either presentation', () => {
+    const root = repo({ apps: { eskara: { project: 'miniapp-eskara', host: 'eskara.example' } } }, { eskara: shellManifest('eskara') });
+    assert.equal(planDeploy(root, 'eskara').host, 'eskara.example');
+  });
+
+  it('refuses an id the file does not list, and a package whose manifest is missing or does not parse', () => {
+    const root = repo({ apps: { x: { project: 'miniapp-x' }, y: { project: 'miniapp-y' } } }, { y: { id: 'y' } });
+    assert.throws(() => planDeploy(root, 'z'), /not in deploy\.config\.json/);
+    assert.throws(() => planDeploy(root, 'x'), /apps\/x has no manifest/);
+    assert.throws(() => planDeploy(root, 'y'), /y has a manifest that does not parse:\n {2}public\/skkuverse\.json: /);
   });
 
   it('plans an id that names a property every object inherits', () => {
-    const root = repo({ apps: { constructor: { project: 'miniapp-constructor' } }, games: {} });
-    assert.equal(planDeploy(root, 'constructor').kind, 'app');
+    const root = repo({ apps: { constructor: { project: 'miniapp-constructor' } } }, { constructor: shellManifest('constructor') });
+    assert.equal(planDeploy(root, 'constructor').presentation, 'shell');
     assert.throws(() => planDeploy(root, 'toString'), /not in deploy\.config\.json/);
   });
 
   it('stages the build with the platform files written byte for byte', () => {
-    for (const kind of ['app', 'game'] as const) {
+    for (const page of [shell(), game()]) {
       const dist = join(mkdtempSync(join(scratch, 'dist-')), 'dist');
       write(dist, { 'index.html': '<!doctype html>', 'assets/index-AbCd1234.js': 'x' });
       const site = join(mkdtempSync(join(scratch, 'stage-')), 'site');
-      stageSite(dist, site, platformFiles(kind));
-      assert.equal(readFileSync(join(site, '_headers'), 'utf8'), kind === 'app' ? APP_HEADERS : GAME_HEADERS);
+      stageSite(dist, site, platformFiles(page));
+      assert.equal(readFileSync(join(site, '_headers'), 'utf8'), page.presentation === 'shell' ? APP_HEADERS : GAME_HEADERS);
       assert.equal(readFileSync(join(site, '_redirects'), 'utf8'), REDIRECTS);
       assert.equal(readFileSync(join(site, 'assets', 'index-AbCd1234.js'), 'utf8'), 'x');
       assert.ok(!existsSync(join(dist, '_headers')));
@@ -125,7 +158,7 @@ describe('ship', () => {
      * either runs, so nothing builds and nothing reaches Cloudflare.
      */
     function shipRepo(branch = 'main'): { root: string; marks: string } {
-      const root = repo({ apps: { mukja: { project: 'miniapp-mukja' } } });
+      const root = repo({ apps: { mukja: { project: 'miniapp-mukja' } } }, { mukja: shellManifest('mukja') });
       const marks = join(root, '.marks');
       const stub = `#!/bin/sh\necho "$0 $*" >> "${marks}"\n`;
       write(root, { '.gitignore': 'node_modules/\n.bin/\n.marks\n', 'node_modules/.bin/wrangler': stub, '.bin/pnpm': stub });

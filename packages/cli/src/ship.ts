@@ -7,18 +7,21 @@
  * deploys whatever is in the tree and says so (`--commit-dirty`).
  *
  * The deploy runs from a staging copy of `dist/` with the platform's
- * `_headers` and `_redirects` written in, the miniapp or the game set by kind.
- * Wrangler uploads a `functions/` directory from its working directory, not
- * from the uploaded folder, so a static package deploys from an empty temp
- * directory and only a miniapp's declared B1 backend deploys from its own
- * package directory. A game never does (G3).
+ * `_headers` and `_redirects` written in. The host, the headers and where the
+ * deploy runs from follow from the package's manifest: its `presentation` and
+ * its `backend`. Wrangler uploads a `functions/` directory from its working
+ * directory, not from the uploaded folder, so a static package deploys from an
+ * empty temp directory and only a package whose backend is `pages` (B1)
+ * deploys from its own package directory.
  */
 import { spawnSync, type SpawnSyncOptions } from 'node:child_process';
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkApp, checkIdNamespace } from './check.ts';
-import { entryOf, FOLDER, hostFor, loadConfig, type AppConfig, type Kind } from './config.ts';
+import type { Backend, Presentation } from '@skkuverse/miniapp/manifest';
+import { checkApp } from './check.ts';
+import { APPS_FOLDER, entryOf, hostFor, loadConfig, type AppConfig } from './config.ts';
+import { readManifest } from './manifest.ts';
 import { platformFiles } from './platform.ts';
 import { report } from './report.ts';
 
@@ -29,7 +32,9 @@ export interface ShipOptions {
 /** Everything `ship` decides from the id and the repository, before it runs anything. */
 export interface DeployPlan {
   id: string;
-  kind: Kind;
+  /** What the manifest says: which bar the app draws, and the backend whose origins the headers allow. */
+  presentation: Presentation;
+  backend: Backend;
   /** The package directory. */
   dir: string;
   /** The `pnpm --filter` selector that builds it. */
@@ -38,28 +43,29 @@ export interface DeployPlan {
   host: string;
   /** The platform files written into the staged site. */
   files: Readonly<Record<string, string>>;
-  /** Whether wrangler runs from the package (a B1 backend) or from the empty staging directory. */
+  /** Whether wrangler runs from the package (a `pages` backend, B1) or from the empty staging directory. */
   cwd: 'package' | 'stage';
 }
 
-/** Resolves the id to its kind from `deploy.config.json`; an id under both sections is refused (G1). */
+/** Reads the package's manifest and `deploy.config.json` and decides everything `ship` does from them. */
 export function planDeploy(root: string, id: string): DeployPlan {
-  const config = loadConfig(root);
-  const app = entryOf(config, 'app', id);
-  const game = entryOf(config, 'game', id);
-  if (app && game) throw new Error(`${id} is under both "apps" and "games" in deploy.config.json (G1)`);
-  const entry = app ?? game;
+  const entry = entryOf(loadConfig(root), id);
   if (!entry) throw new Error(`${id} is not in deploy.config.json`);
-  const kind: Kind = app ? 'app' : 'game';
+  const dir = join(root, APPS_FOLDER, id);
+  const read = readManifest(dir);
+  if (read.status === 'missing') throw new Error(`${APPS_FOLDER}/${id} has no manifest`);
+  if (read.status === 'invalid') throw new Error(`${id} has a manifest that does not parse:\n${read.problems.map((problem) => `  ${problem}`).join('\n')}`);
+  const { presentation, backend } = read.manifest;
   return {
     id,
-    kind,
-    dir: join(root, FOLDER[kind], id),
-    filter: `./${FOLDER[kind]}/${id}`,
+    presentation,
+    backend,
+    dir,
+    filter: `./${APPS_FOLDER}/${id}`,
     config: entry,
-    host: hostFor(id, entry, kind),
-    files: platformFiles(kind),
-    cwd: kind === 'app' && entry.backend === 'functions' ? 'package' : 'stage',
+    host: hostFor(id, entry, presentation),
+    files: platformFiles({ presentation, backend }),
+    cwd: backend.kind === 'pages' ? 'package' : 'stage',
   };
 }
 
@@ -71,7 +77,7 @@ export function stageSite(dist: string, site: string, files: DeployPlan['files']
 
 export function ship(root: string, id: string, { preview }: ShipOptions): void {
   const plan = planDeploy(root, id);
-  const { kind, dir, config } = plan;
+  const { dir, config } = plan;
 
   const branch = git(root, ['rev-parse', '--abbrev-ref', 'HEAD']);
   const dirty = git(root, ['status', '--porcelain']) !== '';
@@ -85,8 +91,7 @@ export function ship(root: string, id: string, { preview }: ShipOptions): void {
   }
 
   run('pnpm', ['--filter', plan.filter, 'run', 'build'], { cwd: root });
-  const findings = checkApp({ id, dir, kind, config });
-  if (kind === 'game') findings.push(...checkIdNamespace(root, id, dir, loadConfig(root)));
+  const findings = checkApp({ id, dir, config });
   if (!report(id, findings)) throw new Error(`${id} does not pass the check`);
 
   const stage = mkdtempSync(join(tmpdir(), `skkuverse-mini-${id}-`));

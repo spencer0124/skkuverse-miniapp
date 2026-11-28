@@ -1,55 +1,17 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
-import { checkApp, checkIdNamespace, type CheckTarget, type RuleId } from '../src/check.ts';
-import { hostFor, type DeployConfig } from '../src/config.ts';
+import { checkApp, type CheckTarget, type RuleId } from '../src/check.ts';
+import { hostFor } from '../src/config.ts';
+import { BOOTS_GAME as BOOTS, GAME_HTML as GOOD_HTML, gamePackage, shellManifest, shellPackage } from './fixture.ts';
 
 const scratch = mkdtempSync(join(tmpdir(), 'miniapp-cli-game-test-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
 
-const GOOD_HTML = `<!DOCTYPE html>
-<html lang="ko">
-  <head>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <script type="module" crossorigin src="/assets/index-AbCd1234.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-EfGh5678.css">
-  </head>
-  <body><canvas id="game"></canvas></body>
-</html>`;
-const BOOTS = `import { bootGame } from '@skkuverse/miniapp/game';\nbootGame({});\n`;
-
-function write(dir: string, files: Record<string, string | null>): void {
-  for (const [path, content] of Object.entries(files)) {
-    if (content === null) continue;
-    mkdirSync(dirname(join(dir, path)), { recursive: true });
-    writeFileSync(join(dir, path), content);
-  }
-}
-
-/** A game that passes every rule, with `files` overriding or (null) deleting paths. */
-function fixture(id: string, files: Record<string, string | null> = {}): string {
-  const dir = join(mkdtempSync(join(scratch, 'game-')), id);
-  write(dir, {
-    'package.json': JSON.stringify({
-      scripts: { dev: 'vite', build: 'vite build', typecheck: 'tsc --noEmit' },
-      dependencies: { '@skkuverse/miniapp': '^0.4.0' },
-      devDependencies: { vite: '^6', typescript: '^5' },
-    }),
-    'index.html': GOOD_HTML,
-    'src/main.ts': BOOTS,
-    'node_modules/@skkuverse/miniapp/package.json': JSON.stringify({ version: '0.4.0' }),
-    'dist/index.html': GOOD_HTML,
-    'dist/assets/index-AbCd1234.js': '',
-    'dist/assets/index-EfGh5678.css': '',
-    ...files,
-  });
-  return dir;
-}
-
 const game = (id: string, files?: Record<string, string | null>, config: CheckTarget['config'] = { project: `game-${id}` }) =>
-  ({ id, dir: fixture(id, files), kind: 'game', config }) satisfies CheckTarget;
+  ({ id, dir: gamePackage(scratch, id, files), config }) satisfies CheckTarget;
 
 function rules(target: CheckTarget, level: 'error' | 'warn' = 'error'): RuleId[] {
   return checkApp(target)
@@ -62,20 +24,19 @@ describe('checkApp for a game', () => {
     assert.deepEqual(checkApp(game('good')), []);
   });
 
-  it('skips the miniapp rules: no MiniappRoot, manifest, src/main.tsx or React', () => {
-    // A miniapp with this tree fails S1, S2, R2 (no main.tsx is S1), O1 and M1.
+  it('skips the shell rules: no MiniappRoot, src/main.tsx or React', () => {
+    // A shell page with this tree fails S1 (no src/main.tsx), S2 (no React) and R2.
     assert.deepEqual(rules(game('a')), []);
-    const asApp = { ...game('a'), kind: 'app' } as const;
-    assert.ok(rules(asApp).includes('S1'));
-    assert.ok(rules(asApp).includes('S2'));
-    assert.ok(rules(asApp).includes('O1'));
+    const asShell = { id: 'a', dir: gamePackage(scratch, 'a', {}, shellManifest('a')), config: null };
+    assert.ok(rules(asShell).includes('S1'));
+    assert.ok(rules(asShell).includes('S2'));
   });
 
   it('keeps the shared rules: R1, S3, S4, O1–O4, H1', () => {
     assert.ok(rules(game('Bad_Id')).includes('R1'));
     const noTypecheck = JSON.stringify({ scripts: { dev: 'vite', build: 'vite build' } });
     assert.deepEqual(rules(game('a', { 'package.json': noTypecheck })), ['S3']);
-    assert.deepEqual(rules(game('a', { 'package.json': null })), ['S3']);
+    assert.deepEqual(rules(game('a', { 'package.json': null })), ['S1']);
     assert.deepEqual(rules(game('a', { 'node_modules/@skkuverse/miniapp/package.json': JSON.stringify({ version: '0.2.1' }) })), ['S4']);
     assert.deepEqual(rules(game('a', { 'dist/index.html': null })), ['O1']);
     assert.deepEqual(rules(game('a', { 'dist/_redirects': '' })), ['O2']);
@@ -120,9 +81,9 @@ describe('checkApp for a game', () => {
     assert.deepEqual(findings.map((f) => [f.rule, f.level]), [['G2', 'error']]);
   });
 
-  it('G2: a game with no src/ fails', () => {
+  it('G2: a game with no src/ fails, and so does its missing entry (S1)', () => {
     const findings = checkApp(game('a', { 'src/main.ts': null }));
-    assert.deepEqual(findings.map((f) => [f.rule, f.level]), [['G2', 'error']]);
+    assert.deepEqual(findings.map((f) => [f.rule, f.level]), [['S1', 'error'], ['G2', 'error']]);
   });
 
   it('G2: naming the client without calling the bootGame it exports fails', () => {
@@ -147,11 +108,6 @@ describe('checkApp for a game', () => {
     for (const page of cases) {
       assert.deepEqual(checkApp(game('a', { 'src/main.ts': page })), [], page);
     }
-  });
-
-  it('G3: a game has no backend', () => {
-    assert.deepEqual(rules(game('a', { 'functions/api/score.ts': '' })), ['G3']);
-    assert.deepEqual(rules(game('a', {}, { project: 'game-a', backend: 'functions' })), ['G3']);
   });
 
   it('G4: a game ships no headers of its own', () => {
@@ -211,7 +167,7 @@ describe('checkApp for a game', () => {
       for (const html of cases) assert.deepEqual(rules(game('a', { 'dist/index.html': html })), ['G5'], html);
     });
 
-    it('leaves an off-origin <script src> to H1, for both kinds', () => {
+    it('leaves an off-origin <script src> to H1, for both presentations', () => {
       assert.deepEqual(rules(game('a', { 'dist/index.html': head('<script type="module" src="https://cdn.example/x.js"></script>') })), ['H1']);
     });
 
@@ -244,48 +200,12 @@ describe('checkApp for a game', () => {
     });
   });
 
-  it('a miniapp is never checked against the game rules', () => {
-    const app = {
-      ...game('a', {
-        'src/main.ts': 'window.ReactNativeWebView.postMessage("x");',
-        'public/_headers': '',
-        'dist/assets/index-EfGh5678.css': '@font-face{font-family:T;src:url(https://cdn.example/t.woff2)}',
-      }),
-      kind: 'app',
-    } as const;
-    for (const rule of ['G1', 'G2', 'G3', 'G4', 'G5'] as const) assert.ok(!rules(app).includes(rule), rule);
-    const noKind = { id: 'a', dir: fixture('a', { 'functions/x.ts': '' }), config: { project: 'p' } };
-    assert.ok(rules(noKind).includes('B1'));
-    assert.ok(!rules(noKind).includes('G3'));
-  });
-});
-
-describe('checkIdNamespace (G1)', () => {
-  const root = mkdtempSync(join(scratch, 'repo-'));
-  write(root, { 'apps/timetable/package.json': '{}', 'games/ginkgo/package.json': '{}', 'games/timetable/package.json': '{}' });
-  const config: DeployConfig = { apps: { timetable: { project: 'miniapp-timetable' } }, games: { ginkgo: { project: 'game-ginkgo' } } };
-
-  it('passes an id no miniapp uses', () => {
-    assert.deepEqual(checkIdNamespace(root, 'ginkgo', join(root, 'games', 'ginkgo'), config), []);
-  });
-
-  it('fails a game whose id a miniapp folder uses, naming both folders', () => {
-    const findings = checkIdNamespace(root, 'timetable', join(root, 'games', 'timetable'), { apps: {}, games: {} });
-    assert.deepEqual(findings.map((f) => f.rule), ['G1']);
-    assert.match(findings[0]!.message, /games\/timetable and apps\/timetable/);
-  });
-
-  it('fails a game whose id deploy.config.json lists as a miniapp', () => {
-    const findings = checkIdNamespace(root, 'mukja', join(root, 'games', 'mukja'), { apps: { mukja: { project: 'miniapp-mukja' } }, games: {} });
-    assert.deepEqual(findings.map((f) => f.rule), ['G1']);
-  });
-
-  it('checks an outside folder against both folders', () => {
-    const outside = join(mkdtempSync(join(scratch, 'club-')), 'ginkgo');
-    assert.deepEqual(checkIdNamespace(root, 'ginkgo', outside, config).map((f) => f.rule), ['G1']);
-    const clash = join(mkdtempSync(join(scratch, 'club-')), 'timetable');
-    assert.deepEqual(checkIdNamespace(root, 'timetable', clash, null).map((f) => f.rule), ['G1', 'G1']);
-    const free = join(mkdtempSync(join(scratch, 'club-')), 'free');
-    assert.deepEqual(checkIdNamespace(root, 'free', free, config), []);
+  it('a shell page is never checked against the game rules', () => {
+    const page = shellPackage(scratch, 'a', {
+      'src/main.tsx': '<MiniappRoot id="a" browser="block">\nwindow.ReactNativeWebView.postMessage("x");',
+      'public/_headers': '',
+      'dist/assets/index-EfGh5678.css': '@font-face{font-family:T;src:url(https://cdn.example/t.woff2)}',
+    });
+    for (const rule of ['G2', 'G4', 'G5'] as const) assert.ok(!rules({ id: 'a', dir: page, config: null }).includes(rule), rule);
   });
 });

@@ -49,7 +49,7 @@ function repositoryTargets(root: string, ids: string[]): Target[] {
   const folder = join(root, 'apps');
   const named = ids.length > 0 ? ids : existsSync(folder) ? readdirSync(folder, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort() : [];
   return named.map((id) => {
-    const entry = entryOf(config, 'app', id);
+    const entry = entryOf(config, id);
     if (!entry) throw new UsageError(`${id} is not under "apps" in ${CONFIG_FILE}`);
     return {
       id,

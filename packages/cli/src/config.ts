@@ -1,31 +1,24 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import type { Presentation } from '@skkuverse/miniapp/manifest';
 
-/**
- * The two kinds of package the platform hosts. The folder is the kind: a
- * package under `apps/` is a miniapp and one under `games/` is a game. They
- * share the id namespace (spec G1) and nothing that grants trust.
- */
-export type Kind = 'app' | 'game';
+/** The one folder a repository keeps its packages in. The manifest says what each one is. */
+export const APPS_FOLDER = 'apps';
 
-export const KINDS: readonly Kind[] = ['app', 'game'];
+/** The host every package of a presentation is served at, unless its entry names an exception (spec R4). */
+const HOST_SUFFIX: Record<Presentation, string> = { shell: 'mini.skkuverse.com', game: 'game.skkuverse.com' };
 
-/** The repository folder, and the `deploy.config.json` section, of each kind. */
-export const FOLDER: Record<Kind, 'apps' | 'games'> = { app: 'apps', game: 'games' };
+/** The prefix of a Pages project, so no package deploys over one of the other presentation (spec R4). */
+export const PROJECT_PREFIX: Record<Presentation, string> = { shell: 'miniapp-', game: 'game-' };
 
-/** The host every package of a kind is served at, unless its entry names an exception (spec R4). */
-const HOST_SUFFIX: Record<Kind, string> = { app: 'mini.skkuverse.com', game: 'game.skkuverse.com' };
-
-/** One package's line in `deploy.config.json`, a miniapp's or a game's. */
+/** One package's line in `deploy.config.json`. */
 export interface AppConfig {
-  /** The Cloudflare Pages project `ship` deploys to (`miniapp-<id>` or `game-<id>`). */
+  /** The Cloudflare Pages project `ship` deploys to (`miniapp-<id>` for a shell page, `game-<id>` for a game). */
   project: string;
-  /** Set only for an exception to the kind's host rule (spec R4). */
+  /** Set only for an exception to the presentation's host rule (spec R4). */
   host?: string;
   /** Why the host is an exception. Required with `host`. */
   hostReason?: string;
-  /** A first-party same-origin Functions backend (spec B1). Never on a game (spec G3). */
-  backend?: 'functions';
   /** Operator pages, such as `/admin`, that `miniapp-contract` does not hold to N3, each with every route under it. */
   operatorPaths?: string[];
   /** Query keys that are part of the miniapp, such as a deep link to a tab, that `miniapp-contract` does not hold to N2. */
@@ -34,18 +27,12 @@ export interface AppConfig {
 
 export interface DeployConfig {
   apps: Record<string, AppConfig>;
-  games: Record<string, AppConfig>;
 }
 
 export const CONFIG_FILE = 'deploy.config.json';
 
-export function hostFor(id: string, entry: AppConfig | undefined, kind: Kind = 'app'): string {
-  return entry?.host ?? `${id}.${HOST_SUFFIX[kind]}`;
-}
-
-export function parseKind(value: string): Kind {
-  if ((KINDS as readonly string[]).includes(value)) return value as Kind;
-  throw new Error(`--kind must be one of ${KINDS.join(', ')}; got "${value}"`);
+export function hostFor(id: string, entry: AppConfig | undefined, presentation: Presentation = 'shell'): string {
+  return entry?.host ?? `${id}.${HOST_SUFFIX[presentation]}`;
 }
 
 /** The repository a command runs in: the nearest folder at or above `start` that holds `deploy.config.json`. */
@@ -62,9 +49,6 @@ export function namedRoot(path: string): string {
   if (!existsSync(join(dir, CONFIG_FILE))) throw new Error(`no ${CONFIG_FILE} in ${dir}; --root must name the folder that holds it`);
   return dir;
 }
-
-/** The prefix of every Pages project in a section, so no entry deploys over a package of the other kind. */
-const PROJECT_PREFIX: Record<Kind, string> = { app: 'miniapp-', game: 'game-' };
 
 /** `/admin` or `/admin/staff`: never `/` or the empty string, which would skip every route, or `admin`, which would skip none. */
 const OPERATOR_PATH = /^\/[^/?#\s][^?#\s]*$/;
@@ -94,39 +78,27 @@ export function loadConfig(root: string): DeployConfig {
   if (typeof raw !== 'object' || raw === null || !('apps' in raw)) {
     throw new Error(`${CONFIG_FILE}: expected an object with "apps"`);
   }
-  const config = { ...(raw as DeployConfig) };
-  const deployedBy = new Map<string, string>();
-  for (const kind of KINDS) {
-    const section = FOLDER[kind];
-    const entries: unknown = section in raw ? (raw as Record<string, unknown>)[section] : {};
-    if (typeof entries !== 'object' || entries === null || Array.isArray(entries)) {
-      throw new Error(`${CONFIG_FILE}: "${section}" must be an object`);
-    }
-    config[section] = entries as Record<string, AppConfig>;
-    for (const [id, entry] of Object.entries(config[section])) {
-      const where = `${section}.${id}`;
-      const project: unknown = (entry as Partial<AppConfig> | null)?.project;
-      if (typeof project !== 'string') throw new Error(`${CONFIG_FILE}: ${where} has no "project"`);
-      if (!project.startsWith(PROJECT_PREFIX[kind])) {
-        throw new Error(`${CONFIG_FILE}: ${where} deploys to "${project}"; a ${kind === 'app' ? 'miniapp' : 'game'}'s Pages project starts with "${PROJECT_PREFIX[kind]}"`);
-      }
-      const other = deployedBy.get(project);
-      if (other !== undefined) throw new Error(`${CONFIG_FILE}: ${where} deploys to "${project}", which ${other} deploys to`);
-      deployedBy.set(project, where);
-      stringList(entry, 'operatorPaths', where);
-      stringList(entry, 'queryParams', where);
-    }
+  if ('games' in raw) throw new Error(`${CONFIG_FILE}: "games" is gone. Move each game into "apps" and under ${APPS_FOLDER}/; its manifest says presentation "game"`);
+  const { apps } = raw as { apps: unknown };
+  if (typeof apps !== 'object' || apps === null || Array.isArray(apps)) {
+    throw new Error(`${CONFIG_FILE}: "apps" must be an object`);
   }
-  return config;
+  const deployedBy = new Map<string, string>();
+  for (const [id, entry] of Object.entries(apps)) {
+    const where = `apps.${id}`;
+    const project: unknown = (entry as Partial<AppConfig> | null)?.project;
+    if (typeof project !== 'string') throw new Error(`${CONFIG_FILE}: ${where} has no "project"`);
+    if ('backend' in entry) throw new Error(`${CONFIG_FILE}: ${where}.backend is gone. Set backend.kind "pages" in public/skkuverse.json`);
+    const other = deployedBy.get(project);
+    if (other !== undefined) throw new Error(`${CONFIG_FILE}: ${where} deploys to "${project}", which ${other} deploys to`);
+    deployedBy.set(project, where);
+    stringList(entry as AppConfig, 'operatorPaths', where);
+    stringList(entry as AppConfig, 'queryParams', where);
+  }
+  return { apps: apps as Record<string, AppConfig> };
 }
 
-/** The entries of one kind. */
-export function entriesOf(config: DeployConfig, kind: Kind): Record<string, AppConfig> {
-  return config[FOLDER[kind]];
-}
-
-/** The entry of one kind for `id`, never a property every object inherits, such as `constructor`. */
-export function entryOf(config: DeployConfig, kind: Kind, id: string): AppConfig | undefined {
-  const entries = entriesOf(config, kind);
-  return Object.hasOwn(entries, id) ? entries[id] : undefined;
+/** The entry for `id`, never a property every object inherits, such as `constructor`. */
+export function entryOf(config: DeployConfig, id: string): AppConfig | undefined {
+  return Object.hasOwn(config.apps, id) ? config.apps[id] : undefined;
 }

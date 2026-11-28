@@ -6,14 +6,20 @@
  * The check reads the source tree and the built `dist/`, so run it after
  * `build`. It never builds, installs or fetches anything.
  *
- * Each rule applies to miniapps, games or both (the spec's For column). A rule
- * for one kind is never checked against the other.
+ * Every package is the same kind of thing. Its manifest says whether it is a
+ * `shell` page or a `game`, and what backend it has, and the rules for one presentation are
+ * never checked against the other. A manifest that does not parse leaves the
+ * presentation unknown, so M1 reports it and the rules that follow from it wait.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { basename, join, relative, resolve } from 'node:path';
-import { ID_PATTERN } from '@skkuverse/miniapp/manifest';
-import { parseShellFields } from '@skkuverse/miniapp/protocol';
-import { entryOf, FOLDER, hostFor, type AppConfig, type DeployConfig, type Kind } from './config.ts';
+import { basename, join, relative } from 'node:path';
+import { ID_PATTERN, type Manifest, type Presentation } from '@skkuverse/miniapp/manifest';
+import { checkBundleTrust, checkFrames, isFirebaseModule } from './bundle.ts';
+import { checkCapabilities, domainCapabilities, type DomainUses } from './capabilities.ts';
+import { hostFor, PROJECT_PREFIX, type AppConfig } from './config.ts';
+import { MANIFEST_BUILT, MANIFEST_SOURCE, readManifest } from './manifest.ts';
+import { attribute, originOf, shorten, withoutHtmlComments } from './markup.ts';
+import { parseScript, scriptFacts, sdkDomainUses } from './scan.ts';
 
 /**
  * Every rule `check` raises, with the anchor of the spec heading that defines
@@ -23,13 +29,15 @@ import { entryOf, FOLDER, hostFor, type AppConfig, type DeployConfig, type Kind 
  * the other side has it.
  */
 export const RULE_SECTIONS = {
-  R1: 'identity', R2: 'identity', R3: 'identity', R4: 'identity', G1: 'identity',
+  R1: 'identity', R2: 'identity', R3: 'identity', R4: 'identity',
   S1: 'package', S2: 'package', S3: 'package', S4: 'package',
   O1: 'build-output', O2: 'build-output', O3: 'build-output', O4: 'build-output',
   H1: 'page', G2: 'page',
   M1: 'manifest',
-  B1: 'backend', G3: 'backend',
+  C1: 'capabilities', C2: 'capabilities',
+  B1: 'backend', B2: 'backend',
   G4: 'what-the-platform-writes', G5: 'what-the-platform-writes',
+  T1: 'bundle-trust', T2: 'bundle-trust', T3: 'bundle-trust',
 } as const;
 
 export type RuleId = keyof typeof RULE_SECTIONS;
@@ -42,32 +50,24 @@ export interface Finding {
 
 export interface CheckTarget {
   id: string;
-  /** The package directory (`apps/<id>` or `games/<id>`). */
+  /** The package directory (`apps/<id>`). */
   dir: string;
-  /** Which rules apply. A miniapp when left out. */
-  kind?: Kind;
   /**
-   * The operator's deploy entry. `null` checks a miniapp nobody has registered
+   * The operator's deploy entry. `null` checks a package nobody has registered
    * yet (a club's submission), which skips R4 and treats B1 as undeclared.
    */
   config: AppConfig | null;
 }
 
 /**
- * The lowest `@skkuverse/miniapp` a miniapp or a game may ship with (S4). One
- * floor for both kinds, so it moves only for what both need: a game's own
- * behaviour, such as coming back from a late host, is held by `game-contract`.
+ * The lowest `@skkuverse/miniapp` a package may ship with (S4): the first
+ * release with the manifest this check reads and the domains it scans for.
  */
-export const SDK_FLOOR = '0.4.0';
-export const REQUIRED_FILES = [
-  'package.json',
-  'index.html',
-  'vite.config.ts',
-  'tsconfig.json',
-  'public/skkuverse.json',
-  'src/main.tsx',
-  'README.md',
-] as const;
+export const SDK_FLOOR = '0.5.0';
+/** The files every package has. Its entry file is `ENTRY_FILE` of its presentation. */
+export const REQUIRED_FILES = ['package.json', 'index.html', 'vite.config.ts', 'tsconfig.json', MANIFEST_SOURCE, 'README.md'] as const;
+/** The module a page boots from. A shell page is React, and a game draws on a canvas. */
+export const ENTRY_FILE: Record<Presentation, string> = { shell: 'src/main.tsx', game: 'src/main.ts' };
 export const REQUIRED_SCRIPTS = ['dev', 'build', 'typecheck'] as const;
 export const REQUIRED_DEPENDENCIES = ['@skkuverse/miniapp', 'react', 'react-dom', 'vite', 'typescript'] as const;
 /** Files only the platform writes, or that would run server code (O2). */
@@ -75,15 +75,16 @@ export const PLATFORM_FILES = ['_headers', '_redirects', '_routes.json', '_worke
 // Cloudflare Pages limits: https://developers.cloudflare.com/pages/platform/limits/
 export const MAX_FILES = 20_000;
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
-/** The server's manifest fetch cap (skkuverse-server `miniapps.manifest.ts`). */
-export const MAX_MANIFEST_BYTES = 16 * 1024;
-const SHELL_KEYS = ['bar', 'header', 'statusBar', 'background'] as const;
 /** Vite names emitted assets `<name>-<hash>.<ext>`; the immutable cache relies on it. */
 const HASHED_ASSET = /-[A-Za-z0-9_-]{8,}\.[A-Za-z0-9]+$/;
 /** `<script type>` values a browser does not execute, which CSP does not govern. */
 const DATA_SCRIPT_TYPES = new Set(['application/json', 'application/ld+json', 'importmap']);
-/** Where a game's page code lives; G2 reads it. */
+/** Where a page's code lives; G2, C1, C2, B2 and T1 to T3 read it. */
 const SOURCE_FILE = /\.(?:[cm]?[jt]sx?)$/;
+/** A file that is not part of the page: a declaration, a test, or a folder of them. */
+const NOT_PAGE_CODE = /\.d\.[cm]?ts$|\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|\/)__tests__\//;
+/** Built scripts, which T1 to T3 read. */
+const BUILT_SCRIPT = /\.[cm]?js$/;
 /** The module a game boots through (G2). */
 export const GAME_CLIENT = '@skkuverse/miniapp/game';
 /**
@@ -104,7 +105,7 @@ const GAME_HEADER_FILES = ['_headers', 'public/_headers'] as const;
  * that names it. `data` is true where the policy allows inline data: images
  * (`img-src 'self' data:`) and media (`media-src 'self' data:`). Fonts, styles
  * and links fall to `default-src 'self'`, and frames and plugins are closed.
- * A `<script src>` is H1's, for both kinds.
+ * A `<script src>` is H1's.
  */
 const GAME_URL_ATTRIBUTES: Readonly<Record<string, readonly { attr: string; data: boolean; list?: boolean }[]>> = {
   img: [{ attr: 'src', data: true }, { attr: 'srcset', data: true, list: true }],
@@ -120,24 +121,29 @@ const GAME_CLOSED_ELEMENTS = new Set(['iframe', 'frame', 'object', 'embed']);
 
 export function checkApp(target: CheckTarget): Finding[] {
   const out: Finding[] = [];
-  const add = (rule: RuleId, message: string, level: Finding['level'] = 'error') =>
-    out.push({ rule, level, message });
+  const add: Add = (rule, message, level = 'error') => out.push({ rule, level, message });
   const { id, dir, config } = target;
-  const kind = target.kind ?? 'app';
-  const app = kind === 'app';
 
   // R1
   if (!ID_PATTERN.test(id)) add('R1', `id "${id}" must match ${ID_PATTERN}`);
   if (basename(dir) !== id) add('R1', `directory "${basename(dir)}" must be named after the id "${id}"`);
 
+  // M1: the manifest is the one source of the package's presentation, capabilities and backend.
+  const read = readManifest(dir);
+  const manifest = read.status === 'ok' ? read.manifest : undefined;
+  const presentation = manifest?.presentation;
+  if (read.status === 'invalid') for (const problem of read.problems) add('M1', problem);
+  if (manifest !== undefined && manifest.id !== id) add('M1', `${MANIFEST_SOURCE}: id "${manifest.id}" must be the package id "${id}"`);
+
   // S1
-  if (app) {
-    for (const file of REQUIRED_FILES) {
-      if (!existsSync(join(dir, file))) add('S1', `missing ${file}`);
-    }
+  for (const file of REQUIRED_FILES) {
+    if (!existsSync(join(dir, file))) add('S1', `missing ${file}`);
+  }
+  if (presentation !== undefined && !existsSync(join(dir, ENTRY_FILE[presentation]))) {
+    add('S1', `missing ${ENTRY_FILE[presentation]}, the entry of a ${presentation} page`);
   }
 
-  // S2 (miniapps), S3
+  // S2 (shell pages), S3
   const pkg = readJson(join(dir, 'package.json'));
   if (isRecord(pkg)) {
     const scripts = isRecord(pkg.scripts) ? pkg.scripts : {};
@@ -145,15 +151,13 @@ export function checkApp(target: CheckTarget): Finding[] {
       if (typeof scripts[name] !== 'string') add('S3', `package.json has no "${name}" script`);
     }
     const deps = { ...asRecord(pkg.dependencies), ...asRecord(pkg.devDependencies) };
-    if (app) {
+    if (presentation === 'shell') {
       for (const name of REQUIRED_DEPENDENCIES) {
         if (!(name in deps)) add('S2', `package.json does not depend on ${name}`);
       }
     }
   } else if (existsSync(join(dir, 'package.json'))) {
-    add(app ? 'S1' : 'S3', 'package.json is not a JSON object');
-  } else if (!app) {
-    add('S3', 'missing package.json');
+    add('S1', 'package.json is not a JSON object');
   }
 
   // S4: the installed copy, not the declared range. A 0.x caret never crosses
@@ -167,34 +171,37 @@ export function checkApp(target: CheckTarget): Finding[] {
   }
 
   // R2, R3
-  if (app) {
-    const main = readText(join(dir, 'src', 'main.tsx'));
+  if (presentation === 'shell') {
+    const main = readText(join(dir, ENTRY_FILE.shell));
     if (main !== null) checkRoot(main, id, add);
   }
 
   // R4
-  if (config !== null) {
-    const host = hostFor(id, config, kind);
+  if (config !== null && presentation !== undefined) {
+    const prefix = PROJECT_PREFIX[presentation];
+    if (!config.project.startsWith(prefix)) {
+      add('R4', `deploys to "${config.project}"; the Pages project of a ${presentation} page starts with "${prefix}"`);
+    }
+    const host = hostFor(id, config, presentation);
     if (config.host !== undefined) {
       if (!config.hostReason) add('R4', `host ${host} is an exception and needs a hostReason`);
       else add('R4', `host ${host} is an exception: ${config.hostReason}`, 'warn');
     }
   }
 
-  const hasFunctions = existsSync(join(dir, 'functions'));
-  if (app) {
-    // B1
-    if (config?.backend === 'functions') {
-      if (!hasFunctions) add('B1', 'declares backend "functions" but has no functions/ directory');
-      if (!existsSync(join(dir, 'wrangler.toml'))) add('B1', 'declares backend "functions" but has no wrangler.toml');
+  // B1
+  if (manifest !== undefined) {
+    const hasFunctions = existsSync(join(dir, 'functions'));
+    if (manifest.backend.kind === 'pages') {
+      if (!hasFunctions) add('B1', 'declares backend.kind "pages" but has no functions/ directory');
+      if (!existsSync(join(dir, 'wrangler.toml'))) add('B1', 'declares backend.kind "pages" but has no wrangler.toml');
     } else if (hasFunctions) {
-      add('B1', 'has a functions/ directory but deploy.config.json does not declare backend "functions"');
+      add('B1', `has a functions/ directory but its manifest says backend.kind "${manifest.backend.kind}"; declare "pages"`);
     }
-  } else {
-    // G3
-    if (hasFunctions) add('G3', 'a game has no backend; remove functions/');
-    if (config?.backend !== undefined) add('G3', `a game has no backend; remove "backend" from its deploy.config.json entry`);
-    // G4
+  }
+
+  // G4
+  if (presentation === 'game') {
     for (const file of GAME_HEADER_FILES) {
       if (existsSync(join(dir, file))) add('G4', `${file}: a game ships no headers of its own; ship writes the game headers`);
     }
@@ -202,34 +209,41 @@ export function checkApp(target: CheckTarget): Finding[] {
     checkGameSource(dir, add);
   }
 
-  checkDist(join(dir, 'dist'), kind, add);
+  checkSources(dir, manifest, add);
+  checkDist(join(dir, 'dist'), presentation, read.status === 'ok' ? read.text : undefined, add);
   return out;
 }
 
 /**
- * G1, for a game: the id names no other package. `dir` is the game being
- * checked, which may sit outside the repository (`check --dir`); a folder at
- * the same path is the game itself.
+ * C1, C2, B2 and T1 to T3 over the page's source: every script under `src/`
+ * that is neither a declaration nor a test. A package whose manifest does not
+ * parse still gets T1 to T3, which need nothing from it.
  */
-export function checkIdNamespace(root: string, id: string, dir: string, config: DeployConfig | null): Finding[] {
-  const out: Finding[] = [];
-  const self = resolve(dir);
-  const inRepo = self === resolve(root, FOLDER.game, id);
-  const appDir = join(root, FOLDER.app, id);
-  if (existsSync(appDir)) {
-    const where = inRepo ? `${FOLDER.game}/${id}` : `the game at ${dir}`;
-    out.push({ rule: 'G1', level: 'error', message: `${where} and ${FOLDER.app}/${id} share the id` });
+function checkSources(dir: string, manifest: Manifest | undefined, add: Add): void {
+  const src = join(dir, 'src');
+  if (!existsSync(src)) return;
+  const domains = domainCapabilities();
+  const names = new Set(domains.keys());
+  const uses: DomainUses[] = [];
+  for (const path of walk(src)) {
+    const file = relative(dir, path);
+    if (!SOURCE_FILE.test(path) || NOT_PAGE_CODE.test(file)) continue;
+    const text = readText(path);
+    if (text === null) continue;
+    const parsed = parseScript(path, text);
+    const facts = scriptFacts(parsed);
+    checkBundleTrust(file, facts, add);
+    uses.push({ file, domains: sdkDomainUses(parsed, names) });
+    if (manifest?.backend.kind === 'firebase') {
+      for (const { specifier, line } of facts.references.filter((ref) => isFirebaseModule(ref.specifier))) {
+        add('B2', `${file}:${line} imports ${specifier}; with backend.kind "firebase" the host calls the callables for the page, so the page never imports the Firebase SDK`);
+      }
+    }
   }
-  if (!inRepo && existsSync(join(root, FOLDER.game, id))) {
-    out.push({ rule: 'G1', level: 'error', message: `the id is taken by ${FOLDER.game}/${id}` });
-  }
-  if (config !== null && entryOf(config, 'app', id) !== undefined) {
-    out.push({ rule: 'G1', level: 'error', message: `deploy.config.json lists ${id} under "apps"` });
-  }
-  return out;
+  if (manifest !== undefined) checkCapabilities(manifest.capabilities, uses, add, domains);
 }
 
-type Add = (rule: RuleId, message: string, level?: Finding['level']) => void;
+export type Add = (rule: RuleId, message: string, level?: Finding['level']) => void;
 
 /**
  * R2, R3 over every `<MiniappRoot>` tag outside a comment, so a tag the page
@@ -310,18 +324,18 @@ function stripComments(source: string): string {
     .replace(/(^|[\s;{}(),])(\/\/.*)$/gm, (_, lead: string, comment: string) => lead + blank(comment));
 }
 
-function checkDist(dist: string, kind: Kind, add: Add): void {
+function checkDist(dist: string, presentation: Presentation | undefined, sourceManifest: string | undefined, add: Add): void {
   if (!existsSync(dist)) {
     add('O1', 'no dist/ (run the build first)');
     return;
   }
-  for (const file of kind === 'app' ? ['index.html', 'skkuverse.json'] : ['index.html']) {
+  for (const file of ['index.html', MANIFEST_BUILT]) {
     if (!existsSync(join(dist, file))) add('O1', `dist/ has no ${file}`);
   }
 
   // O2
   for (const name of PLATFORM_FILES) {
-    if (existsSync(join(dist, name))) add('O2', `dist/${name} is platform-owned or server code; remove it from the ${kind === 'app' ? 'miniapp' : 'game'}`);
+    if (existsSync(join(dist, name))) add('O2', `dist/${name} is platform-owned or server code; remove it from the package`);
   }
 
   // O3, O4, and 404.html at any depth (Pages uses the nearest one, which
@@ -339,8 +353,21 @@ function checkDist(dist: string, kind: Kind, add: Add): void {
 
   const html = readText(join(dist, 'index.html'));
   if (html !== null) checkHtml(html, add);
-  if (kind === 'app') checkManifest(join(dist, 'skkuverse.json'), add);
-  else checkGameOutput(dist, files, add);
+
+  // M1: the built copy is the one the registry may fetch, so it is the one the author wrote.
+  const built = readText(join(dist, MANIFEST_BUILT));
+  if (sourceManifest !== undefined && built !== null && built !== sourceManifest) {
+    add('M1', `dist/${MANIFEST_BUILT} differs from ${MANIFEST_SOURCE}; build again`);
+  }
+
+  if (presentation === 'game') checkGameOutput(dist, files, add);
+
+  // T1 to T3
+  for (const file of files) {
+    const rel = `dist/${relative(dist, file)}`;
+    if (BUILT_SCRIPT.test(file)) checkBundleTrust(rel, scriptFacts(parseScript(file, readText(file) ?? '')), add);
+    else if (file.endsWith('.html')) checkFrames(rel, readText(file) ?? '', add);
+  }
 }
 
 /**
@@ -370,8 +397,7 @@ function checkGameOutput(dist: string, files: readonly string[], add: Add): void
 }
 
 function checkGameHtml(rel: string, source: string, add: Add): void {
-  // A space, not nothing: the text on either side of a comment must not join into a tag.
-  const html = source.replace(/<!--[\s\S]*?-->/g, ' ');
+  const html = withoutHtmlComments(source);
   if (/<style\b/i.test(html)) add('G5', `${rel}: an inline <style> is blocked by the game headers (default-src 'self'); move it to a .css file`);
   for (const match of html.matchAll(/<([a-z][a-z0-9-]*)\b([^>]*)>/gi)) {
     const name = (match[1] ?? '').toLowerCase();
@@ -419,21 +445,6 @@ function checkGameCss(rel: string, source: string, add: Add): void {
   }
 }
 
-/** Where a URL in the page points, as the game headers see it. */
-function originOf(url: string): 'self' | 'data' | 'other' {
-  const u = url.trim();
-  if (/^data:/i.test(u)) return 'data';
-  // Protocol-relative, including the backslash forms a browser reads as `//`.
-  if (/^[\\/]{2}/.test(u)) return 'other';
-  return /^[a-z][a-z0-9+.-]*:/i.test(u) ? 'other' : 'self';
-}
-
-/** An attribute's value, quoted or bare; `undefined` when the tag has none. */
-function attribute(attrs: string, name: string): string | undefined {
-  const match = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, 'i').exec(attrs);
-  return match ? (match[1] ?? match[2] ?? match[3] ?? '') : undefined;
-}
-
 /** The URLs of a `srcset`. A data: URL holds a comma, so a candidate runs to whitespace. */
 function srcsetUrls(value: string): string[] {
   return [...value.matchAll(/(?:^|,)\s*([^\s,][^\s]*)/g)].map((m) => (m[1] ?? '').replace(/,$/, ''));
@@ -441,10 +452,6 @@ function srcsetUrls(value: string): string[] {
 
 function cssUrls(css: string): string[] {
   return [...css.matchAll(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*?))\s*\)/gi)].map((m) => m[1] ?? m[2] ?? m[3] ?? '');
-}
-
-function shorten(url: string): string {
-  return url.length > 60 ? `${url.slice(0, 57)}...` : url;
 }
 
 function checkHtml(html: string, add: Add): void {
@@ -469,35 +476,6 @@ function checkHtml(html: string, add: Add): void {
   for (const tag of html.matchAll(/<[a-z][^>]*>/gi)) {
     const handler = /\s(on[a-z]+)\s*=/i.exec(tag[0]);
     if (handler) add('H1', `index.html: an inline ${handler[1]} handler is blocked by the CSP`);
-  }
-}
-
-function checkManifest(path: string, add: Add): void {
-  if (!existsSync(path)) return; // O1 already reported it
-  const bytes = statSync(path).size;
-  if (bytes > MAX_MANIFEST_BYTES) add('M1', `skkuverse.json is ${bytes} bytes; the server reads at most ${MAX_MANIFEST_BYTES}`);
-  const raw = readJson(path);
-  if (!isRecord(raw)) {
-    add('M1', 'skkuverse.json is not a JSON object');
-    return;
-  }
-  for (const key of Object.keys(raw)) {
-    if (key !== 'shell') add('M1', `skkuverse.json: unknown top-level key "${key}"`);
-  }
-  const shell = raw.shell;
-  if (!isRecord(shell)) {
-    add('M1', 'skkuverse.json: "shell" must be an object');
-    return;
-  }
-  // The SDK's parser drops anything it cannot use without saying so. Diffing
-  // its output against the input turns each silent drop into an error.
-  const parsed: Record<string, unknown> = { ...parseShellFields(shell) };
-  for (const key of Object.keys(shell)) {
-    if (!(SHELL_KEYS as readonly string[]).includes(key)) add('M1', `skkuverse.json: unknown shell key "${key}"`);
-  }
-  for (const key of SHELL_KEYS) {
-    if (!(key in shell)) add('M1', `skkuverse.json: shell.${key} is missing`);
-    else if (!(key in parsed)) add('M1', `skkuverse.json: shell.${key} = ${JSON.stringify(shell[key])} is not a valid value`);
   }
 }
 
