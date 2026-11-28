@@ -21,11 +21,11 @@ createRoot(document.getElementById('root')!).render(
 In a Vite app, pass `dev={import.meta.env.DEV}` to `MiniappRoot` for the dev banner and mock insets. Without `dev` it turns them on at localhost and private addresses.
 
 ```ts
-import { getCapabilities, haptic, openUrl, openMapPlace } from '@skkuverse/miniapp';
+import { hasCapability, haptic, openUrl, openMapPlace } from '@skkuverse/miniapp';
 
 haptic('light');
 openUrl('https://open.spotify.com/track/…', { appUrl: 'spotify:track:…' });
-if (getCapabilities().capabilities.has('map.openPlace')) openMapPlace('event:42');
+if (hasCapability('map')) openMapPlace('event:42');
 ```
 
 ```css

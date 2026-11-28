@@ -37,15 +37,18 @@ audience: public
 
 ### HapticStyle
 
-> **HapticStyle** = `"light"` \| `"medium"` \| `"heavy"`
+> **HapticStyle** = `"light"` \| `"medium"` \| `"heavy"` \| `"soft"` \| `"rigid"` \| `"error"` \| `"success"`
 
-A mini app's haptic styles (`haptic.impact`). A game has its own set, `GameHapticStyle`.
+`light`, `medium`, `heavy`, `soft` and `rigid` are impact taps. `error` is a
+short, hard tap for a slip, not the notification pattern, which is too long
+to repeat. `success` is that notification pattern, for a moment that comes
+at most once a run.
 
 ***
 
 ### Method
 
-> **Method** = [`NotifyMethod`](protocol/README.md#notifymethod) \| [`RequestMethod`](protocol/README.md#requestmethod)
+> **Method** = [`MethodEntry`](protocol/README.md#methodentry)\[`"name"`\]
 
 ***
 

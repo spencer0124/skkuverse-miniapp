@@ -13,9 +13,9 @@ audience: public
 
 ### capabilities
 
-> **capabilities**: readonly `string`[]
+> **capabilities**: `Readonly`\<`Record`\<[`Capability`](../README.md#capability), [`CapabilityState`](../README.md#capabilitystate)\>\>
 
-Method names this app grants the page.
+`resolveCapabilities` builds it from the registry's manifest and what the host supports.
 
 ***
 
@@ -26,6 +26,12 @@ Method names this app grants the page.
 The origin the page must be on, such as `https://wave-run.game.skkuverse.com`.
 When given, the script installs nothing in another origin's document or
 in any frame but the top one. Required for a game host.
+
+***
+
+### presentation
+
+> **presentation**: [`Presentation`](../README.md#presentation)
 
 ***
 

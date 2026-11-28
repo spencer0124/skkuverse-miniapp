@@ -18,7 +18,7 @@ not grant. There is no answer, so never depend on it having happened.
 
 ### M
 
-`M` *extends* keyof [`NotifyMethods`](../protocol/interfaces/NotifyMethods.md)
+`M` *extends* `"haptic.impact"` \| `"link.open"` \| `"map.openPlace"` \| `"miniapp.open"` \| `"share.open"` \| `"analytics.track"` \| `"app.ready"` \| `"shell.set"` \| `"game.ready"` \| `"game.start"` \| `"game.phase"` \| `"game.layout"` \| `"game.over"`
 
 ## Parameters
 
@@ -28,7 +28,7 @@ not grant. There is no answer, so never depend on it having happened.
 
 ### params
 
-[`NotifyMethods`](../protocol/interfaces/NotifyMethods.md)\[`M`\]
+[`NotifyParams`](../protocol/README.md#notifyparams)\[`M`\]
 
 ## Returns
 

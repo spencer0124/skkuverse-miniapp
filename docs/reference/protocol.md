@@ -3,35 +3,37 @@ title: Miniapp Bridge Protocol
 type: reference
 status: accepted
 owner: zoyoong124@gmail.com
-last-updated: 2026-11-15
+last-updated: 2026-11-28
 audience: public
 ---
 
 # Miniapp bridge protocol
 
-> How a miniapp or game page and the skkuverse app talk, what shell the app draws around a page, and where a page may put its content. For anyone building a miniapp or a game, or changing the app's mini-app shell or game host.
+> How a miniapp or game page and the skkuverse app talk, which methods a page may send and what unlocks each, what shell the app draws around a page, and where a page may put its content. For anyone building a miniapp or a game, or changing the app's mini-app shell or game host.
 
 ## Overview
 
-A miniapp is a web page the app opens in a `react-native-webview`. The two sides agree on three things, all defined in `packages/miniapp/src/protocol/`. That module has no DOM, no React and no dependencies, so the app imports it from npm. skkuverse-server is CommonJS and `./protocol` has a `default` export condition, so the server can `require` it. It has not switched to it yet, and keeps a hand-copied manifest parser.
+A miniapp is a web page the app opens in a `react-native-webview`. The two sides agree on these things, all defined in `packages/miniapp/src/protocol/`. That module has no DOM, no React and no dependencies, so the app imports it from npm. skkuverse-server is CommonJS and `./protocol` has a `default` export condition, so the server can `require` it. It has not switched to it yet, and keeps a hand-copied manifest parser.
 
 | Part | File | What it defines |
 | --- | --- | --- |
-| Messages | `messages.ts` | Notifications, requests, responses and events, and the parser the app runs on every message |
-| Shell | `manifest.ts` | What a miniapp declares in `public/skkuverse.json`, and what `shell.set` may change |
+| Methods | `methods.ts` | The registry, `METHODS`: every method a page may send, what unlocks it, and what it may carry |
+| Messages | `messages.ts` | Notifications, requests, cancellations, responses and events, and the parser the app runs on every message |
+| Capabilities | `capability.ts` | The capability names a manifest declares, and the three states a host reports for each |
+| Shell | `shell.ts` | What a miniapp declares in `public/skkuverse.json`, and what `shell.set` may change |
 | Viewport | `viewport.ts` | Safe-area insets and the `--sv-*` CSS variables |
 | Host object | `host.ts` | `window.skkuverse`, and the two scripts the app injects |
 
-Pages use the SDK, `@skkuverse/miniapp`, and never touch the channel directly. Every SDK function is safe outside the app: it is a no-op or a browser fallback. A game page is the same kind of page on its own origin, speaking the `game.*` methods through `@skkuverse/miniapp/game` ([Games](#games)).
+Pages use the SDK, `@skkuverse/miniapp`, and never touch the channel directly. Every SDK function is safe outside the app: it is a no-op or a browser fallback. A game page is the same kind of page with the `game` presentation, speaking the `game.*` methods through `@skkuverse/miniapp/game` ([Games](#games)).
 
 The app's generic `/webview` screen, which hosts skkuverse-web, speaks the older `@skkuverse/bridge` message set. That is a separate channel and this document does not cover it.
 
 ## Rules both sides follow
 
 1. **A notification has no answer.** A page never waits on one and never assumes one was handled.
-2. **Detect features instead of guessing versions.** A page offers a feature only when `getCapabilities()` lists its method. It never reads a user agent or an app version to decide.
-3. **Grants follow the origin and its kind.** The app decides per message, from the URL of the document that sent it: a miniapp origin against the server's `BRIDGE_ORIGINS`, which grants `NOTIFY_METHODS`, and a game origin against its own list, which grants `GAME_NOTIFY_METHODS`. The two lists share no method. The app answers a request it does not grant with `denied` or `unsupported`, and drops a notification.
-4. **Parse everything.** The app runs `parseMessage` on every message. Anything malformed is dropped without a word.
+2. **Detect features instead of guessing versions.** A page offers a feature only when `getCapabilities()` reports its capability as `granted`. It never reads a user agent or an app version to decide.
+3. **Grants follow the manifest.** A method needs a capability the page's manifest declares, or the `game` presentation, and the app grants it from the manifest the registry holds, never from the page. `grantState(entry, page)` says `granted`, or why not. The app answers a request it does not grant with that state as the error code, and drops a notification.
+4. **Parse everything.** The app runs `parseMessage` on every message, and holds it and its params to the registry's limits in UTF-8 bytes. Anything malformed is dropped without a word. A request is the exception: it is returned whatever its method and params, so the app can answer `unsupported`, `not_declared` or `invalid_params`.
 
 ## Messages
 
@@ -41,35 +43,65 @@ Page to app goes through `window.ReactNativeWebView.postMessage(JSON)`. App to p
 | --- | --- | --- |
 | Notification | page → app | `{ method, params }` |
 | Request | page → app | `{ id, method, params }`, answered by exactly one response |
-| Response | app → page | `{ id, ok: true, result }` or `{ id, ok: false, error: { code, message } }` |
+| Cancel | page → app | `{ cancel: { id } }`: the page no longer wants the answer to request `id` |
+| Response | app → page | `{ id, ok: true, result }` or `{ id, ok: false, error: { code, message, data? } }` |
 | Event | app → page | `{ event, data }` |
 
-Error codes are <!-- docs-gen:begin error-codes -->`unsupported`, `denied`, `cancelled`, `timeout` and `failed`<!-- docs-gen:end error-codes -->.
+Error codes are <!-- docs-gen:begin error-codes -->`unsupported`, `not_declared`, `not_ready`, `invalid_params`, `timeout`, `cancelled`, `busy`, `rate_limited`, `backend` and `internal`<!-- docs-gen:end error-codes -->.
 
 ### Methods
 
-These are a miniapp's methods, the ones `NOTIFY_METHODS` lists. A game's are under [Games](#games).
+`METHODS` in `methods.ts` is the one table of what a page may send. Each entry names the method (`<namespace>.<verb>`), what unlocks it, whether it is a notification or a request, a guard that rebuilds its params or refuses them, and a limit on its params in UTF-8 bytes. A request also has a timeout. A notification has none, and the type refuses one. The guard drops a field it does not know, and the parser measures the limit on `JSON.stringify(params)`.
 
-<!-- docs-gen:begin method-table kind=miniapp -->
+A method needs one of these:
 
-| Method | Params | SDK | Notes |
-| --- | --- | --- | --- |
-| `haptic.impact` | `{ style: 'light' \| 'medium' \| 'heavy' }` | `haptic()` | - |
-| `link.open` | `{ url, appUrl? }` | `openUrl()`, `handleLinkClick()` | Open a URL outside the page |
-| `map.openPlace` | `{ place }` | `openMapPlace()` | Close the page and open the campus map on `place` (`[<kind>:]<placeId>`) |
-| `miniapp.open` | `{ target }` | `openMiniapp()` | Open another registered miniapp: `<id>[/path]` |
-| `share.open` | `{ url, text? }` | `share()` | Open the app's share sheet on `url`, with `text` as the message above it |
-| `analytics.track` | `{ event, params? }` | `track()` | - |
-| `app.ready` | none | `ready()` | The page has rendered |
-| `shell.set` | `{ header?: 'opaque' \| 'overlay', statusBar?: 'light' \| 'dark', background? }` | `setShell()` | - |
+<!-- docs-gen:begin capability-table -->
+
+| Grant | Unlocks |
+| --- | --- |
+| `haptic` | `haptic.impact` |
+| `link` | `link.open` |
+| `map` | `map.openPlace` |
+| `miniapp` | `miniapp.open` |
+| `share` | `share.open` |
+| `analytics` | `analytics.track` |
+| `shell` | `app.ready` and `shell.set` |
+| `backend` | `backend.call` |
+| `ads.rewarded` | `ads.showRewarded` |
+| the `game` presentation | `game.ready`, `game.start`, `game.phase`, `game.layout` and `game.over` |
+
+<!-- docs-gen:end capability-table -->
+
+The game lifecycle is not a capability. The `game` presentation implies it.
+
+Every method a capability unlocks:
+
+<!-- docs-gen:begin method-table grant=capability -->
+
+| Method | Capability | Kind | Params | Max params | SDK | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| `haptic.impact` | `haptic` | notify | `{ style: 'light' \| 'medium' \| 'heavy' \| 'soft' \| 'rigid' \| 'error' \| 'success' }` | 2 KiB | `haptic()`, `GameClient.haptic()` | Tap the device's haptic engine |
+| `link.open` | `link` | notify | `{ url, appUrl? }` | 2 KiB | `openUrl()`, `handleLinkClick()` | Open a URL outside the page |
+| `map.openPlace` | `map` | notify | `{ place }` | 2 KiB | `openMapPlace()` | Close the page and open the campus map on `place` (`[<kind>:]<placeId>`) |
+| `miniapp.open` | `miniapp` | notify | `{ target }` | 2 KiB | `openMiniapp()` | Open another registered miniapp: `<id>[/path]` |
+| `share.open` | `share` | notify | `{ url, text? }` | 2 KiB | `share()` | Open the app's share sheet on `url`, with `text` as the message above it |
+| `analytics.track` | `analytics` | notify | `{ event, params? }` | 2 KiB | `track()` | Record an analytics event through the app, beside the app's own events |
+| `app.ready` | `shell` | notify | none | 2 KiB | `ready()` | The page has rendered |
+| `shell.set` | `shell` | notify | `{ header?: 'opaque' \| 'overlay', statusBar?: 'light' \| 'dark', background? }` | 2 KiB | `setShell()` | Change the shell mid-session |
+| `backend.call` | `backend` | request, 75 s | `{ fn, data? }` | 16 KiB | - | Call one of the callables the manifest's `backend.functions` lists |
+| `ads.showRewarded` | `ads.rewarded` | request, 120 s | `{ placement }` | 2 KiB | - | Show a rewarded ad for `placement` |
 
 <!-- docs-gen:end method-table -->
 
-<!-- docs-gen:begin request-methods -->No request method exists yet<!-- docs-gen:end request-methods -->. The channel is implemented and tested, so the first request method is an entry in the table rather than a protocol change.
+<!-- docs-gen:begin request-methods -->Two request methods exist<!-- docs-gen:end request-methods -->, `backend.call` and `ads.showRewarded`. Their SDK wrappers have not landed, so a page that sends one posts it itself. `backend.call` takes the larger limit because a callable's data can be a run's result with a trace of its input. The app's JS thread parses a message in full before any check, so the limit is a ceiling and not a figure the app measured. `backend.call` waits 75 s because Firebase's callable client gives up after 70 s, which lets the host's own `backend` error reach the page first.
 
 `link.open` tries `appUrl` first and falls back to `url` only when nothing on the device handles the scheme. An app that takes the scheme but ignores its path never reaches `url`: Instagram opens its home feed for `instagram://p/<shortcode>`. Leave `appUrl` off for a site whose https links its app already claims, Instagram included. The app hands the https address to the OS, which opens it in that app or in the browser.
 
 `share()` works without the grant too: outside the app it opens the browser's share sheet (Web Share), and where there is none it copies `text` and `url` to the clipboard and resolves `'copied'`, which the page should say. Call it from a tap, since browsers allow both only inside a user gesture.
+
+`haptic.impact` takes <!-- docs-gen:begin haptic-count -->seven<!-- docs-gen:end haptic-count --> styles: `light`, `medium`, `heavy`, `soft` and `rigid` are impact taps, `error` is a short hard tap for a slip, and `success` is the notification pattern, for a moment that comes at most once a run. A game uses the same method, so a game that taps declares `haptic`.
+
+`backend.call` names a callable in the manifest's `backend.functions`, and the host calls `callableName(id, fn)` for the page, which is `mini_<id with "-" as "_">_<fn>`. An id is `a-z`, `0-9` and `-`, and a function name has no `_`, so the last `_` splits the two and no two pairs share a name. The manifest check refuses a pair whose name passes 63 characters, the most a Cloud Functions name has.
 
 | Event | Data | SDK |
 | --- | --- | --- |
@@ -77,7 +109,7 @@ These are a miniapp's methods, the ones `NOTIFY_METHODS` lists. A game's are und
 
 ### Adding a method
 
-Adding a method means one entry here, one SDK wrapper and one handler in the app. See [add-a-bridge-method](../how-to/add-a-bridge-method.md). Anything that grants value, such as a reward or a ranking, must be confirmed by a server, never by an app response the page relays.
+Adding a method means one entry in `METHODS`, one SDK wrapper and one handler in the app. See [add-a-bridge-method](../how-to/add-a-bridge-method.md). Anything that grants value, such as a reward or a ranking, must be confirmed by a server, never by an app response the page relays.
 
 ## The host object
 
@@ -85,16 +117,19 @@ Before the page's own script runs, the app injects `hostBootstrapScript({ capabi
 
 ```text
 window.skkuverse = Object.freeze({
-  protocol: 1,             // envelope version, not a feature list
-  capabilities: [...],     // method names this page may use
+  protocol: 3,             // envelope version, not a feature list
+  presentation: 'shell',   // or 'game': how the app hosts this page
+  capabilities: { haptic: 'granted', share: 'not_declared', ... },  // every capability
   getViewport(),           // current viewport, a fresh copy
   receive(json),           // app → page delivery
 });
 ```
 
+A capability is `granted` when the page's manifest declares it and this app serves it, `not_declared` when the manifest does not declare it, and `unsupported` when the manifest declares it and this app cannot serve it. It is `not_declared` when both apply, because the page asked for nothing and is not told what the app lacks. `resolveCapabilities(declared, supported)` builds the map, so the app and the fake host apply the rule once. A boolean could not tell the last two apart, and a page that reads `unsupported` knows an older app is the reason. The SDK takes a host object that does not have this shape, such as one from the previous protocol version, for no host.
+
 `receive` belongs to the app, not the SDK. On `viewport.changed` it updates its state and the CSS variables. Then it dispatches `skkuverse:message` on `window` with the message as `detail`, and the SDK listens for that event. Because the object is frozen, a page script cannot replace it.
 
-With `origin`, the script installs nothing unless it runs in the top window of a document on exactly that origin. **A game host must pass it.** The app injects the bootstrap again from `onLoadEnd` into whatever document is loaded by then, and on Android a subframe can receive it too, so without the gate a document the web view reached some other way would get a host object that names game methods. Without `origin` the script installs in any document, which is how the mini-app shell calls it, and the per-message origin check stays the gate.
+With `origin`, the script installs nothing unless it runs in the top window of a document on exactly that origin. **A game host must pass it.** The app injects the bootstrap again from `onLoadEnd` into whatever document is loaded by then, and on Android a subframe can receive it too, so without the gate a document the web view reached some other way would get a host object that grants it methods. Without `origin` the script installs in any document, which is how the mini-app shell calls it, and the per-message origin check stays the gate.
 
 The app delivers each message with `hostDeliverScript(origin, message)`. That script first checks `location.origin` against the page the request came from, so a response never reaches a page that has since navigated elsewhere.
 
@@ -158,30 +193,27 @@ Paint the background edge to edge and keep content inside `--sv-inset-*`. The CS
 
 ## Games
 
-A game is a page on its own origin, `https://<id>.game.skkuverse.com`, that the app hosts in its game screen rather than the mini-app shell. It shares this envelope, the host object and the viewport, and nothing that grants trust: the app grants a game origin `GAME_NOTIFY_METHODS` and nothing else, and grants a miniapp origin none of them. The app hosts games over this channel only, never the previous one (`window.__host` with `game:*` and `host:*` messages), and drops a message from it.
+A game is a page whose manifest says `presentation: "game"`, which the app hosts in its game screen rather than the mini-app shell. It shares this envelope, the host object and the viewport. The `game` presentation unlocks the `game.*` methods, and a page that is not a game is refused them as `not_declared`. Every other method a game uses, such as `haptic.impact`, needs the capability its manifest declares, as in any page. The app hosts games over this channel only, never the previous one (`window.__host` with `game:*` and `host:*` messages), and drops a message from it.
 
-The page owns gameplay. The host owns everything a run is worth: the best score, revives, sign-in and the leaderboard. So the page reports what happened and the host tells it what to do next. A ranked result is verified outside the page, never trusted from `game.over`.
+The page owns gameplay. The host owns everything a run is worth: the best score, sign-in and the leaderboard. So the page reports what happened and the host tells it what to do next. A ranked result is verified outside the page, never trusted from `game.over`.
 
 ### Game methods
 
 All are notifications from the page.
 
-<!-- docs-gen:begin method-table kind=game -->
+<!-- docs-gen:begin method-table grant=game -->
 
-| Method | Params | Sent by | Notes |
-| --- | --- | --- | --- |
-| `game.ready` | `{ rect? }` | `bootGame()` | The page can be shown |
-| `game.start` | none | `GameClient.start()` | A run began |
-| `game.phase` | `{ phase: 'ready' \| 'running' \| 'paused' \| 'crashed' }` | `GameClient.phase()` | - |
-| `game.layout` | `{ rect }` | `GameClient.layout()` | A rectangle the host draws over moved, after a resize for example |
-| `game.haptic` | `{ style: 'light' \| 'medium' \| 'heavy' \| 'soft' \| 'rigid' \| 'error' \| 'success' }` | `GameClient.haptic()` | - |
-| `game.over` | `{ score, ticks, hit, revives, revivesLeft, validator?, stats?, telemetry? }` | `GameClient.over()` | - |
+| Method | Kind | Params | Max params | Sent by | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `game.ready` | notify | `{ rect? }` | 2 KiB | `bootGame()` | The page can be shown |
+| `game.start` | notify | none | 2 KiB | `GameClient.start()` | A run began |
+| `game.phase` | notify | `{ phase: 'ready' \| 'running' \| 'paused' \| 'crashed' }` | 2 KiB | `GameClient.phase()` | The run moved to another phase |
+| `game.layout` | notify | `{ rect }` | 2 KiB | `GameClient.layout()` | A rectangle the host draws over moved, after a resize for example |
+| `game.over` | notify | `{ score, ticks, hit, revives, revivesLeft, validator?, stats?, telemetry? }` | 2 KiB | `GameClient.over()` | The run ended |
 
 <!-- docs-gen:end method-table -->
 
-A rectangle is `{ x, y, width, height }` in CSS pixels, relative to the web view. `game.over` is rebuilt from its declared fields only, since its score is what gets submitted: `score`, `ticks`, `revives` and `revivesLeft` are safe non-negative integers, and `hit` is the game's own word for what ended the run, or `null`. `validator` is the version a ranked page was built for, `<gameId>@<n>`. `stats` are figures the result shows and `telemetry` describes how the run was played; neither is submitted. A malformed `rect` on `game.ready`, or a malformed `validator`, `stats` or `telemetry`, is dropped alone and the message kept. The limits are in `messages.ts`, and a test pins the largest `game.over` inside the message limit.
-
-`game.haptic` is a game's one haptic channel, with <!-- docs-gen:begin haptic-count kind=game -->seven<!-- docs-gen:end haptic-count --> styles. A miniapp's `haptic.impact` keeps its <!-- docs-gen:begin haptic-count kind=miniapp -->three<!-- docs-gen:end haptic-count -->.
+A rectangle is `{ x, y, width, height }` in CSS pixels, relative to the web view. `game.over` is rebuilt from its declared fields only, since its score is what gets submitted: `score`, `ticks`, `revives` and `revivesLeft` are safe non-negative integers, and `hit` is the game's own word for what ended the run, or `null`. `validator` is the version a ranked page was built for, `<gameId>@<n>`. `stats` are figures the result shows and `telemetry` describes how the run was played; neither is submitted. A malformed `rect` on `game.ready`, or a malformed `validator`, `stats` or `telemetry`, is dropped alone and the message kept. The limits are in `params.ts`, and a test pins the largest `game.over` inside the method's limit.
 
 ### Game events
 
@@ -189,13 +221,12 @@ A rectangle is `{ x, y, width, height }` in CSS pixels, relative to the web view
 
 | Event | Data | Handler | Notes |
 | --- | --- | --- | --- |
-| `game.init` | `{ gameProtocol, hi, sound }` | `onInit` | - |
+| `game.init` | `{ hi, sound }` | `onInit` | - |
 | `game.pause` | none | `onPause` | Stop the run's clock and its audio |
 | `game.resume` | none | `onResume` | - |
 | `game.sound` | `{ on }` | `onSound` | The player's sound setting changed |
 | `game.reset` | none | `onReset` | Back to the title, with no run started: the player closed the result |
 | `game.restart` | none | `onRestart` | Start a new run straight away |
-| `game.revive` | none | `onRevive` | Continue the crashed run: sent only after a rewarded ad paid out |
 
 <!-- docs-gen:end event-table -->
 
@@ -203,21 +234,7 @@ A page obeys every event. Pause stops the run's clock and its audio, sound off s
 
 ### Versions
 
-`window.skkuverse.protocol` is the envelope's version, `PROTOCOL_VERSION` in `packages/miniapp/src/protocol/messages.ts`, shared with miniapps. The game methods have their own, `GAME_PROTOCOL`, which the host sends in `game.init` as `gameProtocol`. A page built for a newer game protocol than the host's leaves out what the host lacks rather than stopping:
-
-```ts
-import { bootGame } from '@skkuverse/miniapp/game';
-
-let useV2Feature = false;
-
-bootGame({
-  onInit(init) {
-    useV2Feature = init.gameProtocol >= 2; // off on an older host, never an error
-  },
-});
-```
-
-The server's games registry can also hold a game back from a host that is too old (`minHostProtocol`), for a change a page cannot degrade around.
+`window.skkuverse.protocol` is the envelope's version, `PROTOCOL_VERSION` in `packages/miniapp/src/protocol/messages.ts`, and it is the only version. There are no game versions and no table of host releases. A page asks whether the host serves a capability, which `getCapabilities()` answers from the host object, and a host that lacks one reports `unsupported` where an older version number could only be guessed at.
 
 ### Booting a game
 
@@ -231,7 +248,6 @@ declare const loop: {
   resume(): void;
   reset(): void;
   restart(): void;
-  revive(): void;
   fit(viewport: Viewport): void;
   onRunStart?: () => void;
   onCrash?: (result: Omit<GameOver, 'validator'>) => void;
@@ -246,7 +262,6 @@ const game = bootGame({
   onSound: (on) => setSoundOn(on),
   onReset: () => loop.reset(),
   onRestart: () => loop.restart(),
-  onRevive: () => loop.revive(),
   onAudioUnlock: unlockSound,
   onViewport: (viewport) => loop.fit(viewport),
 });
@@ -259,7 +274,7 @@ loop.onCrash = (result) => game.over({ ...result, validator: 'wave-run@1' });
 
 1. Installs the page guard: an input event a script dispatched never reaches the game, the clipboard, drags, the long-press menu and an iOS pinch are blocked, and the clock, the dice, the timers and `requestAnimationFrame` are pinned. `window.skkuverse` needs no pin, because the bootstrap defines it non-writable.
 2. Subscribes to the host's events.
-3. Looks for the host until `window.skkuverse` and `window.ReactNativeWebView` both exist: every `HOST_POLL_MS` for `HOST_WAIT_MS`, then every `HOST_SLOW_POLL_MS` and on each `load` and `pageshow` for as long as the page is open (`packages/miniapp/src/game/boot.ts`). Android can run the before-load bootstrap on a document it then replaces, and the host injects it again when loading ends, which on a slow network can come after `HOST_WAIT_MS`. When `HOST_WAIT_MS` passes with no host, `bootGame` calls `onNoHost` and the page shows nothing interactive, but it keeps looking. A host that grants no game method ends the search with `onNoHost`. Either way `onNoHost` is called at most once.
+3. Looks for the host until `window.skkuverse` and `window.ReactNativeWebView` both exist: every `HOST_POLL_MS` for `HOST_WAIT_MS`, then every `HOST_SLOW_POLL_MS` and on each `load` and `pageshow` for as long as the page is open (`packages/miniapp/src/game/boot.ts`). Android can run the before-load bootstrap on a document it then replaces, and the host injects it again when loading ends, which on a slow network can come after `HOST_WAIT_MS`. When `HOST_WAIT_MS` passes with no host, `bootGame` calls `onNoHost` and the page shows nothing interactive, but it keeps looking. A host that does not present the page as a game ends the search with `onNoHost`. Either way `onNoHost` is called at most once.
 4. Sends `game.ready`, with the rectangle from `rect()` when the page gives one. A host found after `onNoHost` gets it too, and `onInit` follows as usual, so a page must be able to leave its no-host state.
 
 Until `game.init` arrives, `start()` refuses and every other event is ignored, so no run starts before the host has spoken. `onAudioUnlock` runs on every press the player made, before the game hears it: iOS opens audio only inside a tap, and later presses wake a context the OS suspended.
@@ -276,7 +291,7 @@ A canvas sized in script takes the same numbers from `onViewport`, once the host
 
 `@skkuverse/miniapp/testing` is for tests, never for a page:
 
-- `createFakeHost()` stands in for the game host. It runs the real `hostBootstrapScript`, records what the page posts, answers `game.ready` with `game.init`, and sends events (`pause()`, `revive()` and the rest). It needs a `window`, from a browser, jsdom or a test's own stub. It runs the bootstrap with `new Function`, so it cannot run under the production game headers.
+- `createFakeHost()` stands in for the game host. It runs the real `hostBootstrapScript`, records what the page posts, answers `game.ready` with `game.init`, and sends events (`pause()`, `restart()` and the rest). It needs a `window`, from a browser, jsdom or a test's own stub. It runs the bootstrap with `new Function`, so it cannot run under the production game headers.
 - `checkGameContract(host.log)` and `assertGameContract(host.log)` hold a page to the contract and name each rule it broke, listed below.
 - `BOUND_FIXTURES` are the pinned bound points of the ranked games, which the games' bound tests and tests outside this repository both assert. They are also published as plain JSON, `@skkuverse/miniapp/fixtures/bounds.json`, for a CommonJS consumer: `require` it, or `import` it `with { type: 'json' }` from an ES module.
 
@@ -284,57 +299,58 @@ The contract's rules, by the name `checkGameContract` reports:
 
 <!-- docs-gen:begin contract-rules -->
 
-- `every-message-parses`: each message parses as a `game.*` notification.
+- `every-message-parses`: each message parses as a `game.*` notification or `haptic.impact`.
 - `first-message-ready`: the first message is `game.ready`.
 - `no-start-before-init`: no `game.start` before the host sent `game.init`.
 - `start-before-over`: every `game.over` belongs to a run that `game.start` began.
-- `one-over-per-run`: at most one `game.over` per run, and one more after each `game.revive`.
+- `one-over-per-run`: at most one `game.over` per run.
 
 <!-- docs-gen:end contract-rules -->
 
 ### Hosts and failures to test against
 
-`createFakeHost` takes a `preset`, a named host state, and `failureModes`, a table of what the host does to the request methods it names. A page is tested against the hosts and failures it will meet without the real app:
+`createFakeHost` takes a `preset`, a named host state, and `failureModes`, a table of what the host does to the request methods it names. `presentation` says how the host presents the page, `capabilities` is what the page's manifest declares, and `unsupported` names declared capabilities the host cannot serve. A page is tested against the hosts and failures it will meet without the real app:
 
 ```ts
 import { createFakeHost } from '@skkuverse/miniapp/testing';
 
-const host = createFakeHost({ preset: 'granted', failureModes: { 'demo.echo': 'denied' } });
+const host = createFakeHost({ preset: 'granted', failureModes: { 'backend.call': 'busy' } });
 host.install();
 
-host.use({ 'demo.echo': 'failed' }, { once: true });
+host.use({ 'backend.call': 'rate_limited' }, { once: true });
 host.resetHandlers();
 host.dispose();
 ```
 
-The presets and the failure modes are two tables. A field passed beside `preset` wins over the preset's, so `createFakeHost({ preset: 'granted', capabilities: [] })` keeps the iPhone viewport and grants nothing.
+The presets and the failure modes are two tables. A field passed beside `preset` wins over the preset's, so `createFakeHost({ preset: 'granted', capabilities: [] })` keeps the iPhone viewport and declares nothing. A preset presents the page as a game unless it says otherwise, so a page the app's shell hosts passes `presentation: 'shell'` beside it.
 
 <!-- docs-gen:begin host-presets -->
 
-| Preset | Grants | Viewport | What it is |
-| --- | --- | --- | --- |
-| `granted` | every method | inset top 91 px, bottom 34 px | Grants every method of both lists, on the iPhone viewport. |
-| `nothing-granted` | none | inset top 91 px, bottom 34 px | The host is there and grants no method, so every SDK call takes its fallback. |
-| `no-host` | none | - | No host ever appears: `install()` does nothing, as in a plain browser. |
-| `late-host` | every method | inset top 91 px, bottom 34 px | The host appears 15000 ms after `install()`, later than a game page waits before it calls `onNoHost`. |
-| `slow-init` | every method | inset top 91 px, bottom 34 px | The host answers `game.ready` with `game.init` 2000 ms late. |
+| Preset | Presents as | Declares | Viewport | What it is |
+| --- | --- | --- | --- | --- |
+| `granted` | game | every capability | inset top 91 px, bottom 34 px | Presents the page as a game and declares every capability, on the iPhone viewport. |
+| `nothing-granted` | shell | none | inset top 91 px, bottom 34 px | The host is there and the page declares no capability, so every SDK call takes its fallback. |
+| `no-host` | - | none | - | No host ever appears: `install()` does nothing, as in a plain browser. |
+| `late-host` | game | every capability | inset top 91 px, bottom 34 px | The host appears 15000 ms after `install()`, later than a game page waits before it calls `onNoHost`. |
+| `slow-init` | game | every capability | inset top 91 px, bottom 34 px | The host answers `game.ready` with `game.init` 2000 ms late. |
 
 <!-- docs-gen:end host-presets -->
 
-A failure mode changes only the method it names. A named method joins the host's capabilities, because `request()` rejects a method the host does not grant with `unsupported` before it posts anything, and without that every failure mode would measure the grant check. A request with no mode resolves `null`.
+A failure mode changes only the method it names, and only a request method can be named. A named method joins the host's grants: its capability is declared and supported, because `request()` rejects a method the host does not grant before it posts anything, and without that every failure mode would measure the grant check. A request with no mode resolves `null`.
+
+The host also enforces the grants it reports. A request for a method whose capability is not `granted` gets an error response whose code is the state, `not_declared` or `unsupported`. A request that names a method the registry does not list, or a notify method, gets `unsupported`, and a request whose params fail the guard gets `invalid_params`. A `cancel` is logged and changes nothing.
 
 <!-- docs-gen:begin failure-modes -->
 
 | Failure mode | What the page sees |
 | --- | --- |
-| `'denied'` | The request rejects at once with a `MiniappError` whose `code` is `denied`. |
-| `'failed'` | The request rejects at once with a `MiniappError` whose `code` is `failed`. |
-| `'timeout'` | The host never answers, so the request rejects with `timeout` after its own `timeoutMs`, 10 s by default. |
+| `ErrorCode` | The request rejects at once with a `MiniappError` whose `code` is the mode. `timeout` is the exception, below. |
+| `'timeout'` | The host never answers, so the request rejects with `timeout` after its own `timeoutMs`, the method's by default. |
 | `{ slowMs: number }` | The host answers with a `null` result after the given milliseconds. |
 
 <!-- docs-gen:end failure-modes -->
 
-`use(overrides, { once })` layers modes over `failureModes`. The newest override of a method wins, a `once` override answers the next request to its method only, and `resetHandlers()` drops every override. `use()` on a host that is already installed throws for a method the host does not grant, because the bootstrap froze the capability list: name the method in `failureModes`, or call `use()` before `install()`. The host logs each answer as the event `response`.
+`use(overrides, { once })` layers modes over `failureModes`. The newest override of a method wins, a `once` override answers the next request to its method only, and `resetHandlers()` drops every override. `use()` on a host that is already installed throws for a method the host does not grant, because the bootstrap froze the capability map: name the method in `failureModes`, or call `use()` before `install()`. The host logs each answer as the event `response`.
 
 ## Outside the app
 

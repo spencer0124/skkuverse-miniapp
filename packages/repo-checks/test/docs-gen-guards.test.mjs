@@ -218,7 +218,7 @@ describe('the API reference plan', () => {
 
 describe('the command', () => {
   it('exits 1 on --check when a generated part differs', async () => {
-    const edited = (file) => read(file).replace('| `haptic.impact` | `{ style: ', '| `haptic.impact` | `{ look: ');
+    const edited = (file) => read(file).replace('| `haptic.impact` | `haptic` | notify | `{ style: ', '| `haptic.impact` | `haptic` | notify | `{ look: ');
     const errors = mock.method(console, 'error', () => {});
     try {
       assert.equal(await run(['--check'], { read: edited, api: false }), 1);

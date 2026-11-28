@@ -14,9 +14,12 @@ audience: public
 One message from the page, validated, or null. For the app: anything that
 does not parse is dropped without a word, like any other untrusted input.
 
-A request (`id` present) is returned whatever its method, so the app can
-answer `unsupported` instead of leaving the page to time out. A notification
-must name a known method with valid params.
+The message and its params are held to the registry's limits in UTF-8 bytes.
+A notification must name a notify method with params its guard accepts. A
+request (`id` present) is returned whatever its method and params, so the app
+can answer instead of leaving the page to time out: whether it grants the
+method and whether the params pass the guard are for the app to check. A
+cancellation names the request it cancels.
 
 ## Parameters
 

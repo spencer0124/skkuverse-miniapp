@@ -22,7 +22,7 @@ The command ends with one of three exit codes:
 - `0` when every page keeps the contract, and after `--help` or `-h`.
 - `1` when a page breaks a rule of the contract. The command names each rule the page
   broke, such as `one-over-per-run`, and prints `broke the game contract`. The runner's own
-  rules, <!-- docs-gen:begin runner-rules -->`host-found`, `run-starts`, `run-ends` and `revive-capped`<!-- docs-gen:end runner-rules -->, are verdicts too, so a
+  rules, <!-- docs-gen:begin runner-rules -->`host-found`, `run-starts` and `run-ends`<!-- docs-gen:end runner-rules -->, are verdicts too, so a
   game without the player it needs reads as a broken contract. It also exits 1 on a usage
   error, before any page is played: no `deploy.config.json` in the folder, a game that is not
   built, a built `index.html` that loads no module script, `--entry` without a value, `--entry` without `--html`, an option it

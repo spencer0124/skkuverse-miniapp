@@ -11,8 +11,9 @@ audience: public
 
 > **getCapabilities**(): [`HostInfo`](../interfaces/HostInfo.md)
 
-What the app can do for this page. Offer a feature only when its method is
-listed: the app grants per page origin, and an older app lacks newer methods.
+What the app can do for this page. Offer a feature only when its capability
+is `granted`: the manifest declares what the page may use, and an older app
+lacks newer capabilities.
 
 ## Returns
 

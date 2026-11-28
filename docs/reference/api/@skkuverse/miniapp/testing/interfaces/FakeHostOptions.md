@@ -9,11 +9,16 @@ audience: public
 
 # Interface: FakeHostOptions
 
-Without a `preset`, the host grants `GAME_NOTIFY_METHODS` (what the app grants
-a game origin) on `ZERO_VIEWPORT`, and answers `game.ready` with `game.init`
-on a microtask, as the app's delivery is asynchronous. `init` defaults to this
-SDK's `GAME_PROTOCOL`, a best of 0 and sound on, and `false` leaves `init()` to
-the test. A field passed here wins over the same field of the preset.
+Without a `preset`, the host presents the page as a game that declares no
+capability, on `ZERO_VIEWPORT`, and answers `game.ready` with `game.init` on a
+microtask, as the app's delivery is asynchronous. `init` defaults to a best of
+0 and sound on, and `false` leaves `init()` to the test. A field passed here
+wins over the same field of the preset.
+
+A capability is `granted` when the page declares it and the host supports it,
+`unsupported` when it declares it and `unsupported` names it, and
+`not_declared` otherwise. A request for a method the host does not grant is
+answered with that state as its error code.
 
 ## Extends
 
@@ -23,9 +28,9 @@ the test. A field passed here wins over the same field of the preset.
 
 ### capabilities?
 
-> `optional` **capabilities?**: readonly `string`[]
+> `optional` **capabilities?**: readonly (`"haptic"` \| `"link"` \| `"map"` \| `"miniapp"` \| `"share"` \| `"analytics"` \| `"shell"` \| `"backend"` \| `"ads.rewarded"`)[]
 
-Methods the host grants.
+What the page's manifest declares. The host grants each one it supports.
 
 #### Inherited from
 
@@ -38,8 +43,8 @@ Methods the host grants.
 > `optional` **failureModes?**: `Readonly`\<`Record`\<`string`, [`FailureMode`](../README.md#failuremode)\>\>
 
 What the host does to the request methods it names. A named method joins the
-host's capabilities, because `request()` rejects a method the host does not
-grant with `unsupported` before anything is posted.
+host's grants: its capability is declared and supported, so the request meets
+the mode and not the grant check.
 
 ***
 
@@ -80,11 +85,35 @@ Milliseconds the host waits before it answers `game.ready` with `game.init`. `In
 
 ***
 
+### presentation?
+
+> `optional` **presentation?**: [`Presentation`](../../protocol/README.md#presentation)
+
+How the host presents the page. A `game` host also serves the game methods.
+
+#### Inherited from
+
+[`HostPreset`](HostPreset.md).[`presentation`](HostPreset.md#presentation)
+
+***
+
 ### preset?
 
 > `optional` **preset?**: `"granted"` \| `"nothing-granted"` \| `"no-host"` \| `"late-host"` \| `"slow-init"`
 
 A named host state: `granted`, `nothing-granted`, `no-host`, `late-host` or `slow-init`.
+
+***
+
+### unsupported?
+
+> `optional` **unsupported?**: readonly (`"haptic"` \| `"link"` \| `"map"` \| `"miniapp"` \| `"share"` \| `"analytics"` \| `"shell"` \| `"backend"` \| `"ads.rewarded"`)[]
+
+Declared capabilities this host cannot serve, which a page meets as `unsupported`.
+
+#### Inherited from
+
+[`HostPreset`](HostPreset.md).[`unsupported`](HostPreset.md#unsupported)
 
 ***
 
