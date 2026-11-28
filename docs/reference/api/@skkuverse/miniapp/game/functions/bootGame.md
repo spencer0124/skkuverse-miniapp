@@ -19,8 +19,8 @@ looks for the host and sends `game.ready` once it is there. It looks every
 `slowPollMs` and on `load` and `pageshow` until the host appears: Android
 can run the host's first bootstrap on a document it then replaces, and the
 host injects it again once loading ends, which on a slow network can be
-well after `waitMs`. A host that grants no game method ends the search. A
-run may start only after `game.init`.
+well after `waitMs`. A host that does not present the page as a game ends the
+search. A run may start only after `game.init`.
 
 It installs no visibility or focus handler: pausing is the host's call. A
 page that wants to know how often it was hidden counts it for telemetry.

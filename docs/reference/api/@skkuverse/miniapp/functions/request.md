@@ -9,37 +9,36 @@ audience: public
 
 # Function: request()
 
-> **request**\<`T`\>(`method`, `params?`, `__namedParameters?`): `Promise`\<`T`\>
+> **request**\<`M`\>(`method`, `params`, `__namedParameters?`): `Promise`\<`unknown`\>
 
-Send a request and await the app's answer. Rejects with a `MiniappError`:
-`unsupported` outside the app or for a method the app does not grant,
-`timeout` when no answer arrives, otherwise whatever code the app sent.
-
-Typed loosely on purpose while `RequestMethods` is empty; the first request
-method gets a typed wrapper in `sdk/`.
+Send a request and await the app's answer. Rejects with a `MiniappError`
+before anything is sent when the host does not serve the method: its code is
+`not_declared` or `unsupported`, the state the host reports, and `unsupported`
+outside the app. Otherwise `timeout` when no answer arrives in `timeoutMs`
+(the method's own by default), or whatever code the app sent.
 
 ## Type Parameters
 
-### T
+### M
 
-`T` = `unknown`
+`M` *extends* `"backend.call"` \| `"ads.showRewarded"`
 
 ## Parameters
 
 ### method
 
-`string`
+`M`
 
-### params?
+### params
 
-`Record`\<`string`, `unknown`\> = `{}`
+[`RequestParams`](../protocol/README.md#requestparams)\[`M`\]
 
 ### \_\_namedParameters?
 
 #### timeoutMs?
 
-`number` = `10_000`
+`number`
 
 ## Returns
 
-`Promise`\<`T`\>
+`Promise`\<`unknown`\>

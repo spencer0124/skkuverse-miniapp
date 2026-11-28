@@ -23,9 +23,9 @@ caller passes beside the preset wins over it. A delay is `Infinity` or 0 to 2147
 
 ### capabilities?
 
-> `optional` **capabilities?**: readonly `string`[]
+> `optional` **capabilities?**: readonly (`"haptic"` \| `"link"` \| `"map"` \| `"miniapp"` \| `"share"` \| `"analytics"` \| `"shell"` \| `"backend"` \| `"ads.rewarded"`)[]
 
-Methods the host grants.
+What the page's manifest declares. The host grants each one it supports.
 
 ***
 
@@ -51,6 +51,22 @@ What the host answers `game.ready` with, or `false` to leave `init()` to the tes
 > `optional` **initDelayMs?**: `number`
 
 Milliseconds the host waits before it answers `game.ready` with `game.init`. `Infinity` is never.
+
+***
+
+### presentation?
+
+> `optional` **presentation?**: [`Presentation`](../../protocol/README.md#presentation)
+
+How the host presents the page. A `game` host also serves the game methods.
+
+***
+
+### unsupported?
+
+> `optional` **unsupported?**: readonly (`"haptic"` \| `"link"` \| `"map"` \| `"miniapp"` \| `"share"` \| `"analytics"` \| `"shell"` \| `"backend"` \| `"ads.rewarded"`)[]
+
+Declared capabilities this host cannot serve, which a page meets as `unsupported`.
 
 ***
 

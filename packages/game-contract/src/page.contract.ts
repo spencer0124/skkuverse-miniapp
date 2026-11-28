@@ -29,7 +29,7 @@ test(`${name} keeps the game contract${late ? `, the host after ${LATE_HOST_MS} 
   );
   // What the session came to, for the log: each run's end as the page reported it.
   for (const m of result.host.messages) {
-    if (m?.method !== 'game.over' || !('params' in m)) continue;
+    if (m === null || !('method' in m) || m.method !== 'game.over') continue;
     const { score, hit, revives, revivesLeft, validator } = m.params as Record<string, unknown>;
     const line = `game.over score=${String(score)} hit=${String(hit)} revives=${String(revives)} revivesLeft=${String(revivesLeft)}`;
     // Not console.log, which vitest keeps to itself for a passing test.

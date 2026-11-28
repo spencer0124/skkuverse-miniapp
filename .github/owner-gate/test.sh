@@ -109,24 +109,28 @@ new_case unlisted "$A"
 compare "main...$A" ahead packages/miniapp/src/index.ts
 expect "only unlisted files changed" pass "No changed file is on the owner list."
 
+new_case ci-not-listed "$A"
+compare "main...$A" ahead .github/workflows/ci.yml scripts/check-ci.sh pnpm-workspace.yaml .changeset/config.json
+expect "CI, install policy and changeset config are not listed" pass "No changed file is on the owner list."
+
 new_case no-label "$A"
-compare "main...$A" ahead .github/workflows/ci.yml packages/miniapp/src/index.ts
+compare "main...$A" ahead .github/workflows/owner-gate.yml packages/miniapp/src/index.ts
 expect "listed file, no label" fail "has no \`owner-approved\` label"
 
 new_case owner-on-head "$A"
-compare "main...$A" ahead .github/workflows/ci.yml
+compare "main...$A" ahead .github/workflows/owner-gate.yml
 events labeled "$owner" 2026-11-12T10:00:00Z
 run_json "$self_id" 50 pull_request_target 2026-11-12T10:00:03Z "$(title labeled owner-approved "$A" "$owner")" | self_run
 expect "listed file, owner labels the current head" pass "approved by @$owner at $A"
 
 new_case triage-label "$A"
-compare "main...$A" ahead .github/workflows/ci.yml
+compare "main...$A" ahead .github/workflows/owner-gate.yml
 events labeled "$triage" 2026-11-12T10:00:00Z
 run_json "$self_id" 50 pull_request_target 2026-11-12T10:00:03Z "$(title labeled owner-approved "$A" "$triage")" | self_run
 expect "label by a triage user not on the owner list" fail "added by @$triage, who is not on"
 
 new_case relabel-by-triage "$A"
-compare "main...$A" ahead .github/workflows/ci.yml
+compare "main...$A" ahead .github/workflows/owner-gate.yml
 events labeled "$owner" 2026-11-12T10:00:00Z unlabeled "$triage" 2026-11-12T10:01:00Z labeled "$triage" 2026-11-12T10:02:00Z
 {
   run_json 41 41 pull_request_target 2026-11-12T10:00:03Z "$(title labeled owner-approved "$A" "$owner")"
@@ -137,7 +141,7 @@ expect "owner label removed and re-added by a triage user" fail "added by @$tria
 # Pull request history for the next cases: the owner approved at A, then pushes moved the head on.
 approved_at_A() {
   new_case "$1" "$2"
-  compare "main...$2" ahead .github/workflows/ci.yml packages/miniapp/src/index.ts
+  compare "main...$2" ahead .github/workflows/owner-gate.yml packages/miniapp/src/index.ts
   events labeled "$owner" 2026-11-12T10:00:00Z
   run_json 41 41 pull_request_target 2026-11-12T10:00:03Z "$(title labeled owner-approved "$A" "$owner")" | runs
 }
@@ -155,7 +159,7 @@ compare "$A...$C" ahead scripts/publish.mjs packages/miniapp/src/index.ts
 expect "approved at A, listed push B then unlisted push C" fail "changed after @$owner approved $A"
 
 approved_at_A force-push-diverged "$D"
-compare "$A...$D" diverged .github/workflows/ci.yml
+compare "$A...$D" diverged .github/workflows/owner-gate.yml
 expect "approved at A, force-push D, A not an ancestor" fail "not a descendant of $A"
 
 approved_at_A force-push-gone "$D"

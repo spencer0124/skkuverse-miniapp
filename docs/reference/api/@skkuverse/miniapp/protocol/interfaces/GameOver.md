@@ -25,13 +25,15 @@ What ended the run, in the game's own vocabulary.
 
 > **revives**: `number`
 
+How many times the run was continued.
+
 ***
 
 ### revivesLeft
 
 > **revivesLeft**: `number`
 
-How many more times the page would accept `game.revive` for this run.
+How many more continuations the page would offer.
 
 ***
 

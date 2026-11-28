@@ -247,12 +247,39 @@ function enclosingFunction(node, tops, checker) {
 }
 
 /**
- * The page-side functions that send each wire method: every `notify('<method>', ...)` call in the files, named by the
- * exported function it sits in, by the exported functions that reach it through private helpers, or `Type.method()` for
- * an object method. A `notify` in a place docs-gen cannot name is an error. `spec` is a file, or a
+ * Each entry of an array literal of method entries, such as `METHODS`: the params its `guard` returns, as a type is
+ * printed in the docs, and the first sentence of the comment above it, by the entry's `name`.
+ */
+export function registryEntries(file, name) {
+  const { node, checker } = find(file, name, [ts.SyntaxKind.VariableDeclaration]);
+  const { source } = program(file);
+  let init = node.initializer;
+  while (init !== undefined && (ts.isAsExpression(init) || ts.isSatisfiesExpression(init) || ts.isParenthesizedExpression(init))) init = init.expression;
+  if (init === undefined || !ts.isArrayLiteralExpression(init)) throw new Error(`${file}: ${name} is not an array literal.`);
+  const text = source.getFullText();
+  const entries = new Map();
+  for (const element of init.elements) {
+    if (!ts.isObjectLiteralExpression(element)) throw new Error(`${file}: ${name} holds an element that is not an object literal.`);
+    const property = (key) => element.properties.find((candidate) => ts.isPropertyAssignment(candidate) && candidate.name.getText() === key);
+    const entryName = property('name')?.initializer;
+    const guard = property('guard')?.initializer;
+    if (entryName === undefined || !ts.isStringLiteralLike(entryName) || guard === undefined) throw new Error(`${file}: an entry of ${name} has no literal name or no guard.`);
+    const returned = checker.getTypeAtLocation(guard).getCallSignatures()[0]?.getReturnType();
+    if (returned === undefined) throw new Error(`${file}: the guard of ${entryName.text} is not a function.`);
+    const comment = (ts.getLeadingCommentRanges(text, element.pos) ?? []).map((range) => text.slice(range.pos, range.end)).filter((raw) => raw.startsWith('/**')).at(-1) ?? '';
+    const doc = comment.replace(/^\/\*\*|\*\/$/g, '').split('\n').map((line) => line.replace(/^\s*\* ?/, '')).join(' ').replace(/\s+/g, ' ').trim();
+    entries.set(entryName.text, { params: describeParams(checker.getNonNullableType(returned), checker, guard), doc: firstSentence(doc) });
+  }
+  return entries;
+}
+
+/**
+ * The page-side functions that send each wire method: every `<callee>('<method>', ...)` call in the files, `notify` by
+ * default, named by the exported function it sits in, by the exported functions that reach it through private helpers,
+ * or `Type.method()` for an object method. A call in a place docs-gen cannot name is an error. `spec` is a file, or a
  * folder ending in a slash for every `.ts` file in it.
  */
-export function methodSenders(spec, base = root) {
+export function methodSenders(spec, base = root, callees = ['notify']) {
   const found = new Map();
   for (const file of sourceFiles(spec, base)) {
     const { source, checker } = program(file, base);
@@ -269,7 +296,7 @@ export function methodSenders(spec, base = root) {
       return walk(from);
     };
     const visit = (node) => {
-      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'notify' && node.arguments[0] !== undefined && ts.isStringLiteralLike(node.arguments[0])) {
+      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && callees.includes(node.expression.text) && node.arguments[0] !== undefined && ts.isStringLiteralLike(node.arguments[0])) {
         const where = enclosingFunction(node, tops, checker);
         const names = [];
         if (where?.member !== undefined) names.push(where.member);
@@ -278,7 +305,7 @@ export function methodSenders(spec, base = root) {
         }
         const method = node.arguments[0].text;
         if (names.length === 0) {
-          throw new Error(`notify('${method}', ...) in ${file} sits in a function docs-gen cannot name. Move the call into an exported function, a private function an exported one calls, or a method of a typed object.`);
+          throw new Error(`${node.expression.text}('${method}', ...) in ${file} sits in a function docs-gen cannot name. Move the call into an exported function, a private function an exported one calls, or a method of a typed object.`);
         }
         found.set(method, [...new Set([...(found.get(method) ?? []), ...names])]);
       }

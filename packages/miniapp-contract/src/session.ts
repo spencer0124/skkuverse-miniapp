@@ -13,7 +13,7 @@ import type { AddressInfo } from 'node:net';
 import type { Duplex } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, type Browser, type BrowserContext, type Locator, type Page, type Request } from 'playwright';
-import { hostBootstrapScript, parseMessage } from '@skkuverse/miniapp/protocol';
+import { CAPABILITIES, hostBootstrapScript, parseMessage, resolveCapabilities } from '@skkuverse/miniapp/protocol';
 import { resolvePreset } from '@skkuverse/miniapp/testing';
 import { serve } from './serve.ts';
 
@@ -170,8 +170,9 @@ const INSTRUMENT = `(function () {
 })();`;
 
 function hostScript(): string {
-  const { capabilities = [], viewport } = resolvePreset('granted');
+  const { capabilities: declared = [], presentation = 'shell', viewport } = resolvePreset('granted');
   if (viewport === undefined) throw new Error('the granted preset names no viewport');
+  const capabilities = resolveCapabilities(declared, CAPABILITIES);
   return `if (window.top === window) {
 (function () {
   var report = window[${JSON.stringify(BINDING)}];
@@ -187,7 +188,7 @@ function hostScript(): string {
     }
   };
 })();
-${hostBootstrapScript({ capabilities, viewport })}
+${hostBootstrapScript({ presentation, capabilities, viewport })}
 }`;
 }
 
@@ -439,7 +440,8 @@ async function untilIdle(): Promise<string | undefined> {
 
 function posted(raw: string): Posted {
   const message = parseMessage(raw);
-  return message ? { method: message.method, params: message.params } : { method: '?', params: raw };
+  if (message === null) return { method: '?', params: raw };
+  return 'cancel' in message ? { method: 'cancel', params: message.cancel } : { method: message.method, params: message.params };
 }
 
 /** Playwright's `request.frame()` throws for a popup's first navigation, which is issued before the popup's frame exists. */

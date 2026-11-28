@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  GAME_EVENTS,
-  GAME_NOTIFY_METHODS,
-  GAME_PROTOCOL,
-  NOTIFY_METHODS,
-  parseGameEvent,
-  parseMessage,
-} from '../src/protocol';
+import { findMethod, GAME_EVENTS, METHODS, parseGameEvent, parseMessage } from '../src/protocol';
 
 const msg = (value: unknown) => parseMessage(JSON.stringify(value));
 const over = (params: Record<string, unknown>) => msg({ method: 'game.over', params });
@@ -14,28 +7,17 @@ const BASE = { score: 5, ticks: 1, hit: null, revives: 0, revivesLeft: 0 };
 const PLAIN = { method: 'game.over', params: BASE };
 
 describe('the game namespace', () => {
-  it('is version 1', () => {
-    expect(GAME_PROTOCOL).toBe(1);
+  it('unlocks every game method with the game presentation, and no other method with it', () => {
+    const game = METHODS.filter((entry) => entry.name.startsWith('game.'));
+    expect(game.length).toBeGreaterThan(0);
+    expect(game.every((entry) => entry.grant === 'game')).toBe(true);
+    expect(METHODS.filter((entry) => entry.grant === 'game').every((entry) => entry.name.startsWith('game.'))).toBe(true);
   });
 
-  it('keeps the mini-app grant list exactly as it was, with no game method', () => {
-    expect(NOTIFY_METHODS).toEqual([
-      'haptic.impact',
-      'link.open',
-      'map.openPlace',
-      'miniapp.open',
-      'share.open',
-      'analytics.track',
-      'app.ready',
-      'shell.set',
-    ]);
-    expect(NOTIFY_METHODS.filter((m) => m.startsWith('game.'))).toEqual([]);
-  });
-
-  it('grants a game only game methods', () => {
-    expect(GAME_NOTIFY_METHODS.length).toBeGreaterThan(0);
-    expect(GAME_NOTIFY_METHODS.every((m) => m.startsWith('game.'))).toBe(true);
-    expect(GAME_EVENTS.every((e) => e.startsWith('game.'))).toBe(true);
+  it('names the events the host sends a game, none of them a revive', () => {
+    expect(GAME_EVENTS).toEqual(['game.init', 'game.pause', 'game.resume', 'game.sound', 'game.reset', 'game.restart']);
+    expect(GAME_EVENTS.every((event) => event.startsWith('game.'))).toBe(true);
+    expect(findMethod('game.revive')).toBeUndefined();
   });
 });
 
@@ -51,16 +33,6 @@ describe('parseMessage, game notifications', () => {
       method: 'game.over',
       params: { score: 120, ticks: 3000, hit: 'bus', revives: 1, revivesLeft: 1 },
     });
-  });
-
-  it('carries seven haptic styles for a game, and haptic.impact keeps its three', () => {
-    for (const style of ['light', 'medium', 'heavy', 'soft', 'rigid', 'error', 'success']) {
-      expect(msg({ method: 'game.haptic', params: { style } })).toEqual({ method: 'game.haptic', params: { style } });
-    }
-    expect(msg({ method: 'game.haptic', params: { style: 'loud' } })).toBeNull();
-    for (const style of ['soft', 'rigid', 'error', 'success']) {
-      expect(msg({ method: 'haptic.impact', params: { style } })).toBeNull();
-    }
   });
 
   it('carries the title rectangle on game.ready, and drops a malformed one alone', () => {
@@ -109,7 +81,7 @@ describe('parseMessage, game notifications', () => {
       method: 'game.over',
       params: { score: 0, ticks: 0, hit: null, revives: 0, revivesLeft: 2 },
     });
-    expect(Object.is((over({ ...BASE, score: -0 })!.params as { score: number }).score, 0)).toBe(true);
+    expect(Object.is((over({ ...BASE, score: -0 }) as { params: { score: number } }).params.score, 0)).toBe(true);
     expect(over({ ...BASE, hit: 'x'.repeat(32) })).not.toBeNull();
   });
 
@@ -152,7 +124,7 @@ describe('parseMessage, game notifications', () => {
     }
   });
 
-  it('fits the largest allowed game.over, envelope and all, within the message limit', () => {
+  it('fits the largest allowed game.over within the method cap', () => {
     // The longest key, and the longest JSON a finite number can print as.
     const key = (prefix: string, i: number) => `${prefix}${i}`.padEnd(24, 'x');
     const value = -0.0000012345678901234567;
@@ -171,18 +143,18 @@ describe('parseMessage, game notifications', () => {
       telemetry,
     };
     const raw = JSON.stringify({ method: 'game.over', params });
-    expect(raw.length).toBeLessThanOrEqual(4096);
+    expect(new TextEncoder().encode(JSON.stringify(params)).length).toBeLessThanOrEqual(findMethod('game.over')!.maxParamsBytes);
     expect(parseMessage(raw)).toEqual({ method: 'game.over', params });
   });
 });
 
 describe('parseGameEvent', () => {
   it('accepts every well-formed event', () => {
-    expect(parseGameEvent({ event: 'game.init', data: { gameProtocol: 1, hi: 42, sound: true } })).toEqual({
+    expect(parseGameEvent({ event: 'game.init', data: { hi: 42, sound: true } })).toEqual({
       event: 'game.init',
-      data: { gameProtocol: 1, hi: 42, sound: true },
+      data: { hi: 42, sound: true },
     });
-    for (const event of ['game.pause', 'game.resume', 'game.reset', 'game.restart', 'game.revive']) {
+    for (const event of ['game.pause', 'game.resume', 'game.reset', 'game.restart']) {
       expect(parseGameEvent({ event, data: {} })).toEqual({ event, data: {} });
       expect(parseGameEvent({ event })).toEqual({ event, data: {} });
     }
@@ -192,14 +164,15 @@ describe('parseGameEvent', () => {
     });
   });
 
-  it('rejects anything else', () => {
+  it('rejects anything else, game.revive included', () => {
     expect(parseGameEvent(null)).toBeNull();
-    expect(parseGameEvent('game.revive')).toBeNull();
+    expect(parseGameEvent('game.pause')).toBeNull();
+    expect(parseGameEvent({ event: 'game.revive', data: {} })).toBeNull();
+    expect(parseGameEvent({ event: 'game.revive' })).toBeNull();
     expect(parseGameEvent({ event: 'game.init' })).toBeNull();
-    expect(parseGameEvent({ event: 'game.init', data: { gameProtocol: 1, hi: -3, sound: true } })).toBeNull();
-    expect(parseGameEvent({ event: 'game.init', data: { gameProtocol: 1, hi: 1.5, sound: true } })).toBeNull();
-    expect(parseGameEvent({ event: 'game.init', data: { gameProtocol: 0, hi: 1, sound: true } })).toBeNull();
-    expect(parseGameEvent({ event: 'game.init', data: { gameProtocol: 1, hi: 1 } })).toBeNull();
+    expect(parseGameEvent({ event: 'game.init', data: { hi: -3, sound: true } })).toBeNull();
+    expect(parseGameEvent({ event: 'game.init', data: { hi: 1.5, sound: true } })).toBeNull();
+    expect(parseGameEvent({ event: 'game.init', data: { hi: 1 } })).toBeNull();
     expect(parseGameEvent({ event: 'game.sound', data: {} })).toBeNull();
     expect(parseGameEvent({ event: 'game.sound', data: { on: 'false' } })).toBeNull();
     expect(parseGameEvent({ event: 'viewport.changed', data: {} })).toBeNull();

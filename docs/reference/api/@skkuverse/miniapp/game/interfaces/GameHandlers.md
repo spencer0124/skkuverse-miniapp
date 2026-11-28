@@ -34,8 +34,7 @@ press wakes a context the OS suspended. Make it idempotent.
 > **onInit**(`init`): `void`
 
 The host answered `game.ready`. Until it does, `start()` refuses, so no
-run can begin. `init.gameProtocol` is the host's game protocol: a page
-built for a newer one leaves out what the host lacks rather than failing.
+run can begin.
 
 #### Parameters
 
@@ -54,7 +53,7 @@ built for a newer one leaves out what the host lacks rather than failing.
 > `optional` **onNoHost**(): `void`
 
 Called at most once: the host had not appeared after `waitMs`, or it does
-not host games (a browser, or the mini-app shell). Show nothing
+not present this page as a game (a browser, or the app's shell). Show nothing
 interactive. A host that is merely late can still appear: `bootGame` keeps
 looking, sends `game.ready` when it does, and `onInit` follows, so a page
 leaves this state there.
@@ -104,18 +103,6 @@ Start a new run straight away.
 ### onResume()?
 
 > `optional` **onResume**(): `void`
-
-#### Returns
-
-`void`
-
-***
-
-### onRevive()?
-
-> `optional` **onRevive**(): `void`
-
-Continue the crashed run. The host sends it only after a rewarded ad paid out.
 
 #### Returns
 

@@ -25,12 +25,6 @@ audience: public
 
 ***
 
-### Capability
-
-> **Capability** = *typeof* [`CAPABILITIES`](#capabilities)\[`number`\]
-
-***
-
 ### GameManifest
 
 > **GameManifest** = `Extract`\<[`Manifest`](#manifest), \{ `presentation`: `"game"`; \}\>
@@ -49,36 +43,11 @@ audience: public
 
 ***
 
-### Presentation
-
-> **Presentation** = [`Manifest`](#manifest)\[`"presentation"`\]
-
-***
-
 ### ShellManifest
 
 > **ShellManifest** = `Extract`\<[`Manifest`](#manifest), \{ `presentation`: `"shell"`; \}\>
 
 ## Variables
-
-### CAPABILITIES
-
-> `const` **CAPABILITIES**: readonly \[`"haptic"`, `"link"`, `"map"`, `"miniapp"`, `"share"`, `"analytics"`, `"shell"`, `"backend"`, `"ads.rewarded"`\]
-
-What a page may ask the host for. The host grants a capability only when
-the registry's copy of the manifest declares it, so a page cannot grant
-itself one. The game lifecycle is not here: `presentation: "game"` implies
-it.
-
-***
-
-### ID\_PATTERN
-
-> `const` **ID\_PATTERN**: `RegExp`
-
-The shape of a miniapp id. The server registry enforces the same pattern.
-
-***
 
 ### manifestSchema
 
@@ -90,3 +59,27 @@ every problem in one error.
 ## Functions
 
 - [parseManifest](functions/parseManifest.md)
+
+## References
+
+### CAPABILITIES
+
+Re-exports [CAPABILITIES](../protocol/README.md#capabilities)
+
+***
+
+### Capability
+
+Re-exports [Capability](../protocol/README.md#capability)
+
+***
+
+### ID\_PATTERN
+
+Re-exports [ID_PATTERN](../protocol/README.md#id_pattern)
+
+***
+
+### Presentation
+
+Re-exports [Presentation](../protocol/README.md#presentation)

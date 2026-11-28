@@ -20,12 +20,16 @@ import {
   published,
   readJson,
   readText,
+  registryEntries,
   root,
   stringArray,
   stringRecord,
 } from './scripts/sources.mjs';
 
 const MESSAGES = 'packages/miniapp/src/protocol/messages.ts';
+const EVENTS = 'packages/miniapp/src/protocol/events.ts';
+const METHODS = 'packages/miniapp/src/protocol/methods.ts';
+const PARAMS = 'packages/miniapp/src/protocol/params.ts';
 const CONTRACT = 'packages/miniapp/src/testing/contract.ts';
 const CLI_CHECK = 'packages/cli/src/check.ts';
 const CONTRACT_RULES = 'packages/miniapp-contract/src/rules.ts';
@@ -86,17 +90,35 @@ function leadQuote(text) {
   return match === null ? '' : match[1];
 }
 
-/** The rows of a protocol method table, from the list the app grants and the interface that types each method. */
-function methodRows(listName, interfaceName, withKind) {
-  const members = new Map(interfaceMembers(MESSAGES, interfaceName).map((member) => [member.name, member]));
-  const names = stringArray(MESSAGES, listName);
-  if (names.join() !== [...members.keys()].join()) {
-    throw new Error(`${MESSAGES}: ${listName} lists ${names.join(', ')} but ${interfaceName} types ${[...members.keys()].join(', ')}`);
+/**
+ * The method registry as the built `./protocol` entry holds it: the facts a guard function cannot carry across, which
+ * the docs read as data instead of a description of it.
+ */
+function protocolData() {
+  const dist = path.join(root, 'packages/miniapp/dist/protocol/index.js');
+  if (!fs.existsSync(dist)) throw new Error('packages/miniapp/dist/protocol/index.js is missing. Run `pnpm build` first.');
+  const script = `import * as p from ${JSON.stringify(pathToFileURL(dist).href)};
+    const methods = p.METHODS.map(({ name, grant, kind, timeoutMs, maxParamsBytes }) => ({ name, grant, kind, timeoutMs, maxParamsBytes }));
+    process.stdout.write(JSON.stringify({ methods, capabilities: [...p.CAPABILITIES] }));`;
+  return JSON.parse(execFileSync('node', ['--input-type=module', '-e', script], { encoding: 'utf8' }));
+}
+
+function size(bytes) {
+  return bytes % 1024 === 0 ? `${bytes / 1024} KiB` : `${bytes} B`;
+}
+
+function seconds(ms) {
+  if (ms % 1000 !== 0) throw new Error(`${ms} ms is not a whole number of seconds`);
+  return `${ms / 1000} s`;
+}
+
+/** Every page-side function that sends each method, from the SDK and from the game client. */
+function senders() {
+  const found = new Map();
+  for (const spec of [SDK_DIR, GAME_BOOT]) {
+    for (const [method, names] of methodSenders(spec, root, ['notify', 'request'])) found.set(method, [...new Set([...(found.get(method) ?? []), ...names])]);
   }
-  return names.map((name) => {
-    const member = members.get(name);
-    return withKind(name, member);
-  });
+  return found;
 }
 
 /**
@@ -236,24 +258,40 @@ function docsIndex(folder) {
 }
 
 export const transforms = {
-  'method-table': ({ kind }) => {
-    const [list, owner] = kind === 'game' ? ['GAME_NOTIFY_METHODS', 'GameNotifyMethods'] : ['NOTIFY_METHODS', 'MiniappNotifyMethods'];
-    const senders = methodSenders(kind === 'game' ? GAME_BOOT : SDK_DIR);
-    return table(
-      ['Method', 'Params', kind === 'game' ? 'Sent by' : 'SDK', 'Notes'],
-      methodRows(list, owner, (name, member) => {
-        const sent = senders.get(name);
-        const where = kind === 'game' ? GAME_BOOT : SDK_DIR;
-        if (sent === undefined) throw new Error(`${name} is granted but no function in ${where} calls notify('${name}', ...). Add the sender, or drop the grant.`);
-        return [code(name), member.params === 'none' ? 'none' : code(member.params), sent.map(code).join(', '), member.doc];
-      }),
-    );
+  'method-table': ({ grant }) => {
+    if (grant !== 'capability' && grant !== 'game') throw new Error(`method-table takes grant=capability or grant=game, not ${grant}`);
+    const { methods } = protocolData();
+    const entries = registryEntries(METHODS, 'METHODS');
+    const sent = senders();
+    const rows = methods
+      .filter((method) => (method.grant === 'game') === (grant === 'game'))
+      .map((method) => {
+        const entry = entries.get(method.name);
+        const by = sent.get(method.name) ?? [];
+        // A request method has no SDK wrapper until its domain lands, so only a notification must have a sender.
+        if (by.length === 0 && method.kind === 'notify') {
+          throw new Error(`${method.name} is in METHODS but no function in ${SDK_DIR} or ${GAME_BOOT} calls notify('${method.name}', ...). Add the sender, or drop the entry.`);
+        }
+        const kind = method.kind === 'request' ? `request, ${seconds(method.timeoutMs)}` : 'notify';
+        const cells = [code(method.name)];
+        if (grant === 'capability') cells.push(code(method.grant));
+        cells.push(kind, entry.params === 'none' ? 'none' : code(entry.params), size(method.maxParamsBytes), by.map(code).join(', '), entry.doc);
+        return cells;
+      });
+    const header = grant === 'game' ? ['Method', 'Kind', 'Params', 'Max params', 'Sent by', 'Notes'] : ['Method', 'Capability', 'Kind', 'Params', 'Max params', 'SDK', 'Notes'];
+    return table(header, rows);
+  },
+
+  'capability-table': () => {
+    const { methods, capabilities } = protocolData();
+    const unlocks = (grant) => sentenceList(methods.filter((method) => method.grant === grant).map((method) => code(method.name)));
+    return table(['Grant', 'Unlocks'], [...capabilities.map((capability) => [code(capability), unlocks(capability)]), ['the `game` presentation', unlocks('game')]]);
   },
 
   'event-table': () => {
-    const members = new Map(interfaceMembers(MESSAGES, 'GameHostEvents').map((member) => [member.name, member]));
-    const events = stringArray(MESSAGES, 'GAME_EVENTS');
-    if (events.join() !== [...members.keys()].join()) throw new Error(`${MESSAGES}: GAME_EVENTS and GameHostEvents disagree`);
+    const members = new Map(interfaceMembers(EVENTS, 'GameHostEvents').map((member) => [member.name, member]));
+    const events = stringArray(EVENTS, 'GAME_EVENTS');
+    if (events.join() !== [...members.keys()].join()) throw new Error(`${EVENTS}: GAME_EVENTS and GameHostEvents disagree`);
     const handlers = eventHandlers(GAME_BOOT);
     return table(
       ['Event', 'Data', 'Handler', 'Notes'],
@@ -268,11 +306,11 @@ export const transforms = {
   'error-codes': () => sentenceList(literalUnion(MESSAGES, 'ErrorCode').map(code)),
 
   'request-methods': () => {
-    const count = interfaceKeys(MESSAGES, 'RequestMethods').length;
-    return count === 0 ? 'No request method exists yet' : `${capitalize(word(count))} request method${count === 1 ? '' : 's'} exist${count === 1 ? 's' : ''}`;
+    const count = protocolData().methods.filter((method) => method.kind === 'request').length;
+    return count === 0 ? 'No request method exists' : `${capitalize(word(count))} request method${count === 1 ? '' : 's'} exist${count === 1 ? 's' : ''}`;
   },
 
-  'haptic-count': ({ kind }) => word(literalUnion(MESSAGES, kind === 'game' ? 'GameHapticStyle' : 'HapticStyle').length),
+  'haptic-count': () => word(literalUnion(PARAMS, 'HapticStyle').length),
 
   'contract-rules': () => docBullets(CONTRACT, 'ContractRule').map(([name, text]) => `- ${code(name)}: ${text}`).join('\n'),
 
@@ -328,17 +366,17 @@ export const transforms = {
     const { presets, every } = testingData();
     const viewport = (preset) =>
       preset.viewport === undefined ? '-' : `inset top ${preset.viewport.safeArea.top + preset.viewport.contentSafeArea.top} px, bottom ${preset.viewport.safeArea.bottom + preset.viewport.contentSafeArea.bottom} px`;
-    const grants = (preset) => {
-      if (preset.capabilities.length === 0) return 'none';
-      return [...preset.capabilities].sort().join() === every.join() ? 'every method' : sentenceList(preset.capabilities.map(code));
+    const declares = (preset) => {
+      if (preset.capabilities === undefined || preset.capabilities.length === 0) return 'none';
+      return [...preset.capabilities].sort().join() === every.join() ? 'every capability' : sentenceList(preset.capabilities.map(code));
     };
-    const rows = Object.entries(presets).map(([name, preset]) => [code(name), grants(preset), viewport(preset), preset.note]);
-    return table(['Preset', 'Grants', 'Viewport', 'What it is'], rows);
+    const rows = Object.entries(presets).map(([name, preset]) => [code(name), preset.presentation ?? '-', declares(preset), viewport(preset), preset.note]);
+    return table(['Preset', 'Presents as', 'Declares', 'Viewport', 'What it is'], rows);
   },
 
   'failure-modes': () => {
     const { failures } = testingData();
-    const label = { denied: "'denied'", failed: "'failed'", timeout: "'timeout'", slowMs: '{ slowMs: number }' };
+    const label = { code: 'ErrorCode', timeout: "'timeout'", slowMs: '{ slowMs: number }' };
     return table(
       ['Failure mode', 'What the page sees'],
       Object.entries(failures).map(([name, note]) => [code(label[name] ?? name), note]),
