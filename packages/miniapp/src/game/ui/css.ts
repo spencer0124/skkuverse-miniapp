@@ -24,7 +24,7 @@ const TOUCH_TARGET = 48;
  * where `prefers-reduced-motion` is `no-preference`, so a page that asks for none gets none.
  */
 export function gameUiCss(): string {
-  const { screen, card, title, body, subtitle, score, scoreLabel, scoreValue, best, stats, actions, button, primary, secondary } = CLASS;
+  const { screen, card, title, body, subtitle, score, scoreLabel, scoreValue, best, reward, hint, stats, actions, button, primary, secondary } = CLASS;
   return `.${screen} {
   position: fixed;
   inset: 0;
@@ -72,9 +72,15 @@ export function gameUiCss(): string {
 
 .${subtitle},
 .${best},
+.${hint},
 .${scoreLabel} {
   margin: 0;
   color: var(--sv-game-soft-ink, ${SdsColors.grey600});
+}
+
+.${reward} {
+  margin: 0;
+  ${text(SdsTypo.t6)}
 }
 
 .${subtitle} {
@@ -82,6 +88,7 @@ export function gameUiCss(): string {
 }
 
 .${best},
+.${hint},
 .${scoreLabel},
 .${stats} dt {
   ${text(SdsTypo.t7)}
@@ -155,6 +162,11 @@ export function gameUiCss(): string {
   }
 }
 
+.${button}:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .${button}:focus-visible {
   outline: 3px solid ${SdsColors.blue500};
   outline-offset: 2px;
@@ -173,7 +185,7 @@ export function gameUiCss(): string {
     transition: transform 120ms ease-out;
   }
 
-  .${button}:active {
+  .${button}:not(:disabled):active {
     transform: scale(0.98);
   }
 

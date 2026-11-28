@@ -60,6 +60,39 @@ export interface ResultScreenOptions extends ScreenOptions {
   onRestart(): void;
 }
 
+/** The offer to watch a rewarded ad. It states the reward, and has a button to watch and a button to decline. */
+export interface RewardedOfferOptions {
+  title: string;
+  /**
+   * What the player gets for watching, said plainly before they press anything: "Watch a short ad to keep going from
+   * where you stopped." Required and never empty, because an offer that hides its reward breaks the ad policy.
+   */
+  reward: string;
+  /** The watch button, such as "Watch an ad". */
+  watchLabel: string;
+  /** The decline button, such as "No thanks". It is always enabled, and always there. */
+  declineLabel: string;
+  /** Why the watch button is off while no ad is ready, such as "No ad is ready right now." */
+  unavailableLabel: string;
+  /**
+   * Whether an ad is ready, asked each time the screen is shown or refreshed. Pass `() => Ads.isAvailable(placement)`,
+   * and call `refresh()` from `Ads.subscribeAvailability`. While it returns false the watch button is disabled and the
+   * screen says why.
+   */
+  available(): boolean;
+  /**
+   * The player pressed the watch button, which only a press does: the screen never plays an ad itself. Hide the
+   * offer and ask for the ad here. The button stays off after a press until the next `show()` or `refresh()`, so a
+   * double tap asks for one ad.
+   */
+  onWatch(): void;
+  /** The player pressed the decline button. */
+  onDecline(): void;
+  colors?: GameScreenColors;
+  /** Where the screen is added. Defaults to `document.body`. */
+  parent?: HTMLElement;
+}
+
 /** What a start screen shows beside its title. Every value is text the page has already formatted. */
 export interface StartContent {
   /** The best so far, such as "Best 1,240". */
@@ -145,10 +178,19 @@ function focusTarget(start: Element | undefined): HTMLElement | null {
  * differ only in the text around their buttons, so they share it.
  */
 function build<Content>(
-  kind: 'start' | 'pause' | 'result',
+  kind: 'start' | 'pause' | 'result' | 'offer',
   options: ScreenOptions,
-  primary: { label: string; onPress(): void },
+  primary: {
+    label: string;
+    onPress(): void;
+    /** Whether the primary button is on, asked each time the screen is drawn. It is on when left out. */
+    enabled?(): boolean;
+    /** Switch the button off after a press, until the screen is shown or refreshed again. */
+    once?: boolean;
+  },
   render: (body: HTMLElement, content: Content | undefined) => void,
+  /** Called each time the screen is shown or refreshed, for what the body says about the state it reads. */
+  sync?: () => void,
 ): GameScreen<Content> {
   const secondary = options.secondary ?? [];
   if (secondary.length > MAX_SECONDARY_ACTIONS) {
@@ -173,7 +215,15 @@ function build<Content>(
   const body = element('div', CLASS.body);
   body.id = `${id}-body`;
   const actions = element('div', CLASS.actions);
-  const main = actionButton(primary.label, CLASS.primary, primary.onPress);
+  let spent = false;
+  const main = actionButton(primary.label, CLASS.primary, () => {
+    if (spent) return;
+    if (primary.once) {
+      spent = true;
+      main.disabled = true;
+    }
+    primary.onPress();
+  });
   const extras = secondary.map((action) => ({ action, button: actionButton(action.label, CLASS.secondary, action.onPress) }));
   card.append(title, body, actions);
   root.append(card);
@@ -186,7 +236,7 @@ function build<Content>(
     const { target } = event;
     if (target === document.body || target === document.documentElement) event.stopPropagation();
     if (event.key !== 'Tab') return;
-    const shown = [...actions.querySelectorAll('button')];
+    const shown = [...actions.querySelectorAll('button:not(:disabled)')] as HTMLButtonElement[];
     const edge = event.shiftKey ? shown[0] : shown.at(-1);
     if (target instanceof Node && root.contains(target) && target !== edge) return;
     event.preventDefault();
@@ -201,6 +251,19 @@ function build<Content>(
     actions.replaceChildren(...wanted);
     // QUIRK(browsers): taking a focused element out of the page drops focus to the body, even if it goes back in.
     if (active instanceof HTMLElement && active.isConnected && document.activeElement !== active) active.focus({ preventScroll: true });
+  };
+
+  /** The state the screen reads: whether the primary button is on, and what the body says about it. */
+  const drawState = () => {
+    spent = false;
+    main.disabled = !(primary.enabled?.() ?? true);
+    sync?.();
+  };
+
+  /** The first button the player can press: the primary one, or the first below it when that is off. */
+  const focusFirst = () => {
+    const first = [...actions.querySelectorAll('button')].find((button) => !button.disabled);
+    first?.focus({ preventScroll: true });
   };
 
   const hide = () => {
@@ -223,6 +286,7 @@ function build<Content>(
       body.replaceChildren();
       if (options.subtitle) body.append(element('p', CLASS.subtitle, options.subtitle));
       render(body, content);
+      drawState();
       drawActions();
       if (root.hidden) {
         const active = document.activeElement;
@@ -231,13 +295,15 @@ function build<Content>(
         document.addEventListener('keydown', guardKeys, true);
       }
       root.hidden = false;
-      main.focus({ preventScroll: true });
+      focusFirst();
     },
     hide,
     refresh() {
       if (root.hidden) return;
+      drawState();
       drawActions();
-      if (!root.contains(document.activeElement)) main.focus({ preventScroll: true });
+      const active = document.activeElement;
+      if (!root.contains(active) || (active instanceof HTMLButtonElement && active.disabled)) focusFirst();
     },
     destroy() {
       hide();
@@ -276,4 +342,26 @@ export function createResultScreen(options: ResultScreenOptions): GameScreen<Res
       body.append(list);
     }
   });
+}
+
+/**
+ * The offer to watch a rewarded ad: the reward in plain words, a button to watch and a button to decline. The watch
+ * button is off while no ad is ready, and the screen says why. Nothing here plays an ad: only a press on the watch
+ * button calls `onWatch`.
+ */
+export function createRewardedOfferScreen(options: RewardedOfferOptions): GameScreen {
+  if (options.reward.trim() === '') throw new RangeError('a rewarded offer must say what the player gets: reward is empty');
+  let hint: HTMLElement | undefined;
+  return build(
+    'offer',
+    { title: options.title, colors: options.colors, parent: options.parent, secondary: [{ label: options.declineLabel, onPress: options.onDecline }] },
+    { label: options.watchLabel, onPress: options.onWatch, enabled: options.available, once: true },
+    (body) => {
+      hint = element('p', CLASS.hint, options.unavailableLabel);
+      body.append(element('p', CLASS.reward, options.reward), hint);
+    },
+    () => {
+      if (hint) hint.hidden = options.available();
+    },
+  );
 }
