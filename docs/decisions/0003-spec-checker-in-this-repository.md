@@ -3,7 +3,7 @@ title: The Spec Checker and the Game Contract Live Beside the Spec
 type: adr
 status: accepted
 owner: zoyoong124@gmail.com
-last-updated: 2026-11-12
+last-updated: 2026-11-28
 audience: public
 ---
 
@@ -49,6 +49,10 @@ The [miniapp spec](../reference/miniapp-spec.md) was public in this repository, 
 **One package, with the game contract as a subcommand.** Rejected. Every user of `check` would install about 57 MiB of vitest, vite and happy-dom.
 
 **An "Enforced by" column in the spec.** Rejected. It copies a value that `check.ts` owns, which [docs/README.md](../README.md) forbids.
+
+## Amendment 2026-11-28: one contract runner
+
+[ADR 0005](0005-one-kind-with-declared-capabilities.md), D11, supersedes "Two packages, not one" where it splits the runners. `@skkuverse/game-contract` and its happy-dom harness go away, and `@skkuverse/miniapp-contract` holds games to the contract in Chromium. The rest of this record stands. The spec, its checker and its tests live in this repository, the browser runner stays out of the CLI for the install-size reason above, and every package ships built JavaScript.
 
 ## Related
 
