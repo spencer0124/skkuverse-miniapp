@@ -19,6 +19,9 @@ The host's ads, as a test scripts them.
 
 The placements the host has an ad loaded for when the page is ready, and those it has not. It sends each as
 `ads.availability`, held until `app.ready` like any event. Later changes go through `send('ads.availability', …)`.
+For a placement named `true`, the host also sends `available: false` as its ad starts showing, and `true` once
+the ad ended, as the app does when the next one has loaded. After an ad that ended `no_fill` it sends no `true`,
+because none was ready. A placement named `false`, or not named, gets no event from an ad.
 
 ## Methods
 

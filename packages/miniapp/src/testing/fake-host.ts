@@ -100,6 +100,9 @@ export interface FakeAds {
   /**
    * The placements the host has an ad loaded for when the page is ready, and those it has not. It sends each as
    * `ads.availability`, held until `app.ready` like any event. Later changes go through `send('ads.availability', …)`.
+   * For a placement named `true`, the host also sends `available: false` as its ad starts showing, and `true` once
+   * the ad ended, as the app does when the next one has loaded. After an ad that ended `no_fill` it sends no `true`,
+   * because none was ready. A placement named `false`, or not named, gets no event from an ad.
    */
   available?: Readonly<Record<string, boolean>>;
 }
@@ -227,6 +230,9 @@ type Answer = { ok: true; result: unknown } | { ok: false; error: ProtocolError 
 
 /** How an ad ends on a host with nothing scripted: there is no ad to show. */
 const DECLINED: RewardOutcome = { granted: false, reason: 'unavailable' };
+
+/** Whether an ad ended because none was ready, so none is ready for the next ask either. */
+const endedNoFill = (answer: Answer) => answer.ok && (answer.result as { reason?: string }).reason === 'no_fill';
 
 /** The first message's method, for a log line: a cancellation has none. */
 function methodOf(message: PageMessage | null): string {
@@ -392,10 +398,14 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
           adShowing = false;
           return;
         }
+        const placement = params.placement as string;
+        const loaded = showsAd && options.ads?.available?.[placement] === true;
+        if (loaded) deliver('ads.availability', { placement, available: false });
         void perform(method, params).then((outcome) => {
           if (showsAd) adShowing = false;
           // The page stopped waiting for a cancelled request, so it hears nothing, whatever the ad granted.
           if (born === epoch && !cancelled.has(id)) respond({ id, ...outcome });
+          if (loaded && born === epoch && !endedNoFill(outcome)) deliver('ads.availability', { placement, available: true });
         });
       });
     };

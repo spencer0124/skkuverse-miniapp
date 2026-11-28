@@ -590,6 +590,105 @@ describe('Ads availability', () => {
   });
 });
 
+describe('Ads availability, around an ad the host shows', () => {
+  /** An ad that ends when the test says so. */
+  function slowAd() {
+    let end!: (outcome: RewardOutcome) => void;
+    return { showRewarded: () => new Promise<RewardOutcome>((resolve) => (end = resolve)), finish: (outcome: RewardOutcome) => end(outcome) };
+  }
+
+  it('turns a placement off as its ad starts and on once the next one would be ready, as the protocol says', async () => {
+    const ad = slowAd();
+    const host = await inApp({ showRewarded: ad.showRewarded, available: { revive: true, 'double-coins': true } });
+    const seen: boolean[] = [];
+    Ads.subscribeAvailability('revive', (available) => seen.push(available));
+    expect(Ads.isAvailable('revive')).toBe(true);
+
+    const shown = watch(Ads.showRewarded({ placement: 'revive' }));
+    await host.flush();
+
+    expect(Ads.isAvailable('revive')).toBe(false);
+    expect(Ads.isAvailable('double-coins')).toBe(true);
+    expect(seen).toEqual([false]);
+
+    ad.finish(GRANT);
+    await host.flush();
+
+    expect(shown.value).toEqual(GRANT);
+    expect(Ads.isAvailable('revive')).toBe(true);
+    expect(seen).toEqual([false, true]);
+    expect(hostSaid(host)).toEqual(['ads.availability', 'ads.availability', 'ack', 'ads.availability', 'response', 'ads.availability']);
+  });
+
+  it('brings the placement back after a dismissed ad too, and not after no_fill, which left nothing ready', async () => {
+    const outcomes: RewardOutcome[] = [{ granted: false, reason: 'dismissed' }, { granted: false, reason: 'no_fill' }];
+    const host = await inApp({ showRewarded: () => outcomes.shift()!, available: { revive: true } });
+
+    await Ads.showRewarded({ placement: 'revive' });
+    await host.flush();
+    expect(Ads.isAvailable('revive')).toBe(true);
+
+    await Ads.showRewarded({ placement: 'revive' });
+    await host.flush();
+    expect(Ads.isAvailable('revive')).toBe(false);
+  });
+
+  it('says nothing about a placement the script did not declare ready', async () => {
+    const host = await inApp({ showRewarded: () => GRANT, available: { revive: false } });
+
+    await Ads.showRewarded({ placement: 'revive' });
+    await Ads.showRewarded({ placement: 'double-coins' });
+    await host.flush();
+
+    expect(hostSaid(host).filter((event) => event === 'ads.availability')).toHaveLength(1);
+    expect(Ads.isAvailable('revive')).toBe(false);
+    expect(Ads.isAvailable('double-coins')).toBe(false);
+  });
+
+  it('still brings the placement back for an ad the page stopped waiting for, which the host let finish', async () => {
+    const ad = slowAd();
+    const host = await inApp({ showRewarded: ad.showRewarded, available: { revive: true } });
+    const controller = new AbortController();
+    watch(Ads.showRewarded({ placement: 'revive', signal: controller.signal }));
+    await host.flush();
+    controller.abort();
+    await host.flush();
+    expect(Ads.isAvailable('revive')).toBe(false);
+
+    ad.finish(GRANT);
+    await host.flush();
+
+    expect(Ads.isAvailable('revive')).toBe(true);
+  });
+
+  it('sends nothing for an ad that was cancelled before it started', async () => {
+    vi.useFakeTimers();
+    const host = await inApp({ showRewarded: () => GRANT, available: { revive: true } }, { failureModes: { 'ads.showRewarded': { slowMs: 5_000 } } });
+    const controller = new AbortController();
+    watch(Ads.showRewarded({ placement: 'revive', signal: controller.signal }));
+    await vi.advanceTimersByTimeAsync(1_000);
+    controller.abort();
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(Ads.isAvailable('revive')).toBe(true);
+    expect(hostSaid(host)).toEqual(['ads.availability', 'ack']);
+  });
+
+  it('sends nothing once the host is disposed', async () => {
+    const ad = slowAd();
+    const host = await inApp({ showRewarded: ad.showRewarded, available: { revive: true } });
+    watch(Ads.showRewarded({ placement: 'revive' }));
+    await host.flush();
+    host.dispose();
+    const before = hostSaid(host).length;
+
+    ad.finish(GRANT);
+    await host.flush();
+
+    expect(hostSaid(host)).toHaveLength(before);
+  });
+});
+
 describe('parseRewardOutcome', () => {
   it('knows the four declines the page may be told', () => {
     expect([...REWARD_DECLINES]).toEqual(['dismissed', 'no_fill', 'rate_limited', 'unavailable']);
