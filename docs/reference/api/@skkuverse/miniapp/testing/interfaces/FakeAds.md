@@ -27,8 +27,9 @@ The placements the host has an ad loaded for when the page is ready, and those i
 > `optional` **showRewarded**(`params`): [`RewardOutcome`](../../README.md#rewardoutcome) \| `Promise`\<[`RewardOutcome`](../../README.md#rewardoutcome)\>
 
 How an ad ends. Called once for each `ads.showRewarded` the host takes, and not for one the page cancelled before
-the host started. Return `{ granted: true, rewardId }` to grant, or a decline. Without it, every ad is
-`{ granted: false, reason: 'unavailable' }`, a host with no ad to show.
+the host started. Return `{ granted: true, rewardId }` to grant, with a new `rewardId` for each grant, or a
+decline. Without it, every ad is `{ granted: false, reason: 'unavailable' }`, a host with no ad to show. A script
+that throws or rejects is answered `internal`.
 
 #### Parameters
 

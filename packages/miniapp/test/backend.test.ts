@@ -123,6 +123,18 @@ describe('Backend.call', () => {
     await expect(Backend.call('submit')).rejects.toMatchObject({ code: 'internal', message: 'x is not a function' });
   });
 
+  it('rejects internal when an async stub rejects, and backend when it rejects with a CallableError', async () => {
+    await inApp({
+      broken: async () => {
+        throw new TypeError('x is not a function');
+      },
+      denied: () => Promise.reject(new CallableError('permission-denied')),
+    });
+
+    await expect(Backend.call('broken')).rejects.toMatchObject({ code: 'internal', message: 'x is not a function' });
+    await expect(Backend.call('denied')).rejects.toMatchObject({ code: 'backend', data: { code: 'permission-denied' } });
+  });
+
   it.each(['rate_limited', 'busy', 'internal'] as const)('rejects %s when the host fails the call itself, and never runs the callable', async (code) => {
     const submit = vi.fn(() => 'ok');
     await inApp({ submit }, { failureModes: { 'backend.call': code } });

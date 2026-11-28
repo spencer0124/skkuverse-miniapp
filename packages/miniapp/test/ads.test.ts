@@ -139,6 +139,31 @@ describe('Ads.showRewarded', () => {
     expect(parseRewardOutcome({ granted: true, rewardId: 'r'.repeat(512) })).toEqual({ granted: true, rewardId: 'r'.repeat(512) });
   });
 
+  const BROKEN_SCRIPTS: [string, () => RewardOutcome | Promise<RewardOutcome>][] = [
+    [
+      'throws',
+      () => {
+        throw new RangeError('the ad script broke');
+      },
+    ],
+    ['rejects', () => Promise.reject(new RangeError('the ad script broke'))],
+  ];
+
+  it.each(BROKEN_SCRIPTS)('rejects internal, with no grant, when the host\'s ad script %s, instead of leaving the page to its timeout', async (_how, showRewarded) => {
+    const host = await inApp({ showRewarded });
+
+    const error = await Ads.showRewarded({ placement: 'revive' }).then(
+      () => {
+        throw new Error('the call resolved');
+      },
+      (caught: unknown) => caught,
+    );
+
+    expect(error).toBeInstanceOf(MiniappError);
+    expect(error).toMatchObject({ code: 'internal', message: 'the ad script broke' });
+    expect(hostSaid(host)).toEqual(['ack', 'response']);
+  });
+
   it.each(['busy', 'rate_limited', 'internal'] as const)('rejects %s when the host fails the call itself, which is no decline and no grant', async (code) => {
     const showRewarded = vi.fn(() => GRANT);
     await inApp({ showRewarded }, { failureModes: { 'ads.showRewarded': code } });

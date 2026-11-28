@@ -120,7 +120,7 @@ A page may offer a rewarded ad. The page draws the offer and the app runs the ad
 | A3 | review | both | A click earns nothing, and an ad never starts by itself. The offer says what the player gets before they press anything, and an ad starts only from a press on its watch button. The page never asks the player to click the ad, and never rewards a click |
 | A4 | review | both | The offer never blocks leaving. It has a decline button that is always on, and a page that handles `app.back` treats it as a decline while an offer is up |
 | A5 | review | both | A page holds no ad unit id: it names a placement, and the app maps it to the unit it holds. Tests and development builds run against `createFakeHost`, whose ads are scripted, so no test shows a live ad |
-| A6 | review | both | Grant only on `granted: true`. A decline, a rejection and a call still in flight grant nothing, and the page treats nothing but the outcome as proof. It passes the outcome's `rewardId` to its own backend, and a reward that matters, such as a ranked score, is confirmed there |
+| A6 | review | both | Grant only on `granted: true`. A decline, a rejection and a call still in flight grant nothing, and the page treats nothing but the outcome as proof. It passes the outcome's `rewardId` to a backend its manifest declares (`Backend.call`), and a reward that matters, such as a ranked score, is confirmed there |
 
 ## What the platform writes
 

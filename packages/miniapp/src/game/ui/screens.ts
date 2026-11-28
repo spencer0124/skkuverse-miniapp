@@ -83,7 +83,8 @@ export interface RewardedOfferOptions {
   /**
    * The player pressed the watch button, which only a press does: the screen never plays an ad itself. Hide the
    * offer and ask for the ad here. The button stays off after a press until the next `show()` or `refresh()`, so a
-   * double tap asks for one ad.
+   * double tap asks for one ad. The screen ignores what the handler returns, so an async handler catches its own
+   * rejection, which is no grant, and shows the player what comes next.
    */
   onWatch(): void;
   /** The player pressed the decline button. */

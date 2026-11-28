@@ -91,8 +91,9 @@ export class CallableError extends Error {
 export interface FakeAds {
   /**
    * How an ad ends. Called once for each `ads.showRewarded` the host takes, and not for one the page cancelled before
-   * the host started. Return `{ granted: true, rewardId }` to grant, or a decline. Without it, every ad is
-   * `{ granted: false, reason: 'unavailable' }`, a host with no ad to show.
+   * the host started. Return `{ granted: true, rewardId }` to grant, with a new `rewardId` for each grant, or a
+   * decline. Without it, every ad is `{ granted: false, reason: 'unavailable' }`, a host with no ad to show. A script
+   * that throws or rejects is answered `internal`.
    */
   showRewarded?(params: { placement: string }): RewardOutcome | Promise<RewardOutcome>;
   /**
@@ -323,21 +324,27 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
   const refuse = (id: string, code: ErrorCode, message: string) =>
     after(0, () => respond({ id, ok: false, error: { code, message } }));
 
-  /** What the host's handler for `method` gives the page: a callable's result or failure, an ad's outcome, or `null`. */
+  /**
+   * What the host's handler for `method` gives the page: a callable's result or failure, an ad's outcome, or `null`.
+   * A handler that throws or rejects is answered, never left to the page's timeout: `backend` for a stub's
+   * `CallableError`, and `internal` for anything else.
+   */
   const perform = async (method: string, params: Record<string, unknown>): Promise<Answer> => {
-    if (method === 'ads.showRewarded') {
-      const script = options.ads?.showRewarded;
-      return { ok: true, result: script ? await script({ placement: params.placement as string }) : DECLINED };
-    }
-    if (method === 'backend.call' && options.backend !== undefined) {
-      try {
-        return { ok: true, result: await options.backend[params.fn as string]!(params.data) };
-      } catch (error) {
-        if (error instanceof CallableError) return { ok: false, error: { code: 'backend', message: error.message, data: { code: error.code } } };
-        return { ok: false, error: { code: 'internal', message: error instanceof Error ? error.message : String(error) } };
+    try {
+      if (method === 'ads.showRewarded') {
+        const script = options.ads?.showRewarded;
+        return { ok: true, result: script ? await script({ placement: params.placement as string }) : DECLINED };
       }
+      if (method === 'backend.call' && options.backend !== undefined) {
+        return { ok: true, result: await options.backend[params.fn as string]!(params.data) };
+      }
+      return { ok: true, result: null };
+    } catch (error) {
+      if (method === 'backend.call' && error instanceof CallableError) {
+        return { ok: false, error: { code: 'backend', message: error.message, data: { code: error.code } } };
+      }
+      return { ok: false, error: { code: 'internal', message: error instanceof Error ? error.message : String(error) } };
     }
-    return { ok: true, result: null };
   };
 
   const answer = (id: string, method: string, params: Record<string, unknown> | null) => {

@@ -448,9 +448,14 @@ const offer = createRewardedOfferScreen({
   available: () => Ads.isAvailable('revive'),
   onWatch: async () => {
     offer.hide();
-    const outcome = await Ads.showRewarded({ placement: 'revive' });
-    if (outcome.granted) continueRun();
-    else showResult();
+    try {
+      const outcome = await Ads.showRewarded({ placement: 'revive' });
+      if (outcome.granted) continueRun();
+      else showResult();
+    } catch {
+      // A rejection is no grant. The player still needs a screen.
+      showResult();
+    }
   },
   onDecline: () => {
     offer.hide();
@@ -515,6 +520,7 @@ Three options give the host handlers, and each one declares and grants the capab
 ```ts
 import { CallableError, createFakeHost } from '@skkuverse/miniapp/testing';
 
+let grants = 0;
 const host = createFakeHost({
   presentation: 'game',
   capabilities: ['leaderboard'],
@@ -527,7 +533,7 @@ const host = createFakeHost({
   },
   // How each ad ends, and which placements have an ad loaded when the page is ready.
   ads: {
-    showRewarded: ({ placement }) => ({ granted: true, rewardId: `test-${placement}` }),
+    showRewarded: ({ placement }) => ({ granted: true, rewardId: `test-${placement}-${++grants}` }),
     available: { revive: true },
   },
 });
@@ -535,7 +541,7 @@ host.install();
 ```
 
 - `backend` maps each function name to a stub, called with the `data` of the `backend.call`, which may be async. The stub's return value is the result. Throw `CallableError(code)` to fail as a callable that threw does: the page's call rejects with `backend` and `data.code` set to `code`. Any other error is answered `internal`. A name that is not a key is refused with `not_declared`, with no ack, as the app refuses a name the manifest does not list.
-- `ads.showRewarded` returns the outcome of each ad: a grant with a `rewardId`, or a decline. Without it, every ad is `{ granted: false, reason: 'unavailable' }`, even on a host that has no `ads` option. `ads.available` is the availability the host sends when the page is ready, and `send('ads.availability', { placement, available })` changes it later. A test ad id never appears: the page names a placement and the host holds the unit.
+- `ads.showRewarded` returns the outcome of each ad: a grant with a new `rewardId`, since the app never repeats one, or a decline. Without a script, every ad is `{ granted: false, reason: 'unavailable' }`, even on a host that has no `ads` option. A script that throws or rejects is answered `internal`, as a stub that throws anything but `CallableError` is. `ads.available` is the availability the host sends when the page is ready, and `send('ads.availability', { placement, available })` changes it later. A test ad id never appears: the page names a placement and the host holds the unit.
 - `leaderboardOpen` and `closeLeaderboard()` stand for the ranking screen. When the page sends `leaderboard.open`, the host hides the page (`app.visibility { visible: false }`), and `closeLeaderboard()` brings the player back (`{ visible: true }`). A second `leaderboard.open` while the ranking is open does nothing.
 
 The host also enforces the grants it reports. A request for a method whose capability is not `granted` gets an error response whose code is the state, `not_declared` or `unsupported`. A request that names a method the registry does not list, or a notify method, gets `unsupported`, and a request whose params fail the guard gets `invalid_params`. Each of these refusals is a response with no ack, and every other request is acked before it is answered.
