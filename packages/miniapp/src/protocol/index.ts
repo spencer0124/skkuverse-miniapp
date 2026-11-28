@@ -35,6 +35,7 @@ export {
   type RequestMethod,
   type NotifyParams,
   type RequestParams,
+  type RequestResults,
   type PageGrants,
 } from './methods';
 export {
