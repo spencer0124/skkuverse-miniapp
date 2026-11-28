@@ -31,36 +31,56 @@ const gameManifest = z.strictObject({
   shell: z.never({ error: 'is not allowed when presentation is "game"' }).optional(),
 });
 
-const coupled = z.looseObject({ capabilities: z.array(capabilitySchema), backend: backendSchema });
-
 /**
  * The `backend` capability is the host calling the page's Firebase callables
- * for it, so it goes with `backend.kind` `firebase` and with nothing else. The
- * rule reads two fields, so it runs whenever those two are valid, even when
- * another part of the manifest is not, and one parse reports every problem.
+ * for it, so it goes with `backend.kind` `firebase` and with nothing else.
+ */
+function checkCoupling(
+  manifest: { capabilities: readonly unknown[]; backend: { kind: string } },
+  ctx: { addIssue(issue: { code: 'custom'; path: string[]; message: string }): void },
+): void {
+  const { kind } = manifest.backend;
+  const declared = manifest.capabilities.includes('backend');
+  if (kind === 'firebase' && !declared) {
+    ctx.addIssue({ code: 'custom', path: ['capabilities'], message: 'must include "backend" when backend.kind is "firebase"' });
+  }
+  if (kind !== 'firebase' && declared) {
+    ctx.addIssue({ code: 'custom', path: ['capabilities'], message: `"backend" needs backend.kind "firebase", and backend.kind is "${kind}"` });
+  }
+}
+
+/**
+ * The rule reads two fields, so it runs whenever `capabilities` is a list and
+ * `backend.kind` is a kind it knows, even when another part of the manifest
+ * is not valid, and one parse reports every problem.
+ */
+const coupled = z.looseObject({
+  capabilities: z.array(z.unknown()),
+  backend: z.looseObject({ kind: z.literal(backendSchema.options.map((option) => option.shape.kind.value)) }),
+});
+const whenCoupled = ({ value }: { value: unknown }) => coupled.safeParse(value).success;
+
+/** The fields every presentation shares, read on their own when `presentation` cannot pick a branch. */
+const commonFields = z.looseObject(common).superRefine(checkCoupling, { when: whenCoupled });
+
+/**
+ * The manifest as a zod schema. `parseManifest` is the reader that reports
+ * every problem in one error.
  */
 export const manifestSchema = z
   .discriminatedUnion('presentation', [shellManifest, gameManifest])
-  .superRefine(
-    (manifest, ctx) => {
-      const declared = manifest.capabilities.includes('backend');
-      const firebase = manifest.backend.kind === 'firebase';
-      if (firebase && !declared) {
-        ctx.addIssue({ code: 'custom', path: ['capabilities'], message: 'must include "backend" when backend.kind is "firebase"' });
-      }
-      if (declared && !firebase) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['capabilities'],
-          message: `"backend" needs backend.kind "firebase", and backend.kind is "${manifest.backend.kind}"`,
-        });
-      }
-    },
-    { when: ({ value }) => coupled.safeParse(value).success },
-  )
+  .superRefine(checkCoupling, { when: whenCoupled })
   .meta({
     title: 'skkuverse miniapp manifest',
     description: 'What a skkuverse miniapp declares: how it is presented, what the host may grant it, and where its backend lives.',
+    // The coupling rule, in JSON Schema: `backend` is in `capabilities` exactly when `backend.kind` is `firebase`.
+    if: {
+      type: 'object',
+      properties: { backend: { type: 'object', properties: { kind: { const: 'firebase' } }, required: ['kind'] } },
+      required: ['backend'],
+    },
+    then: { type: 'object', properties: { capabilities: { type: 'array', contains: { const: 'backend' } } }, required: ['capabilities'] },
+    else: { type: 'object', properties: { capabilities: { not: { type: 'array', contains: { const: 'backend' } } } } },
   });
 
 export type Manifest = z.infer<typeof manifestSchema>;
@@ -86,11 +106,15 @@ export class ManifestError extends Error {
   }
 }
 
+const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+
+/** `game.overlay.controls[0].key`. A key that is not an identifier is quoted, so `shell.bar` as a root key reads `["shell.bar"]`. */
 function formatPath(path: readonly PropertyKey[]): string {
   let out = '';
   for (const segment of path) {
     if (typeof segment === 'number') out += `[${segment}]`;
-    else out += out === '' ? String(segment) : `.${String(segment)}`;
+    else if (typeof segment === 'symbol' || !IDENTIFIER.test(segment)) out += `[${JSON.stringify(String(segment))}]`;
+    else out += out === '' ? segment : `.${segment}`;
   }
   return out === '' ? '(root)' : out;
 }
@@ -118,5 +142,11 @@ function toIssues(error: z.ZodError): ManifestIssue[] {
 export function parseManifest(json: unknown): Manifest {
   const result = manifestSchema.safeParse(json);
   if (result.success) return result.data;
-  throw new ManifestError(toIssues(result.error));
+  const issues = toIssues(result.error);
+  // With no presentation to pick a branch, the union reads no other field, so read the shared ones here.
+  if (result.error.issues.some((issue) => issue.code === 'invalid_union' && issue.path.join() === 'presentation')) {
+    const rest = commonFields.safeParse(json);
+    if (!rest.success) issues.push(...toIssues(rest.error));
+  }
+  throw new ManifestError(issues);
 }

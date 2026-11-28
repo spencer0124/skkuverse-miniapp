@@ -95,9 +95,10 @@
                   "type": "array",
                   "items": {
                     "type": "string",
-                    "pattern": "^https:\\/\\/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*(?::(?!443$)(?:[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5]))?$"
+                    "pattern": "^https:\\/\\/(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)*[a-z](?:[a-z0-9-]*[a-z0-9])?(?::(?!443$)(?:[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5]))?$"
                   },
-                  "uniqueItems": true
+                  "uniqueItems": true,
+                  "description": "The https origins the page may call: a DNS name and an optional port, no path."
                 }
               },
               "required": [
@@ -262,9 +263,10 @@
                   "type": "array",
                   "items": {
                     "type": "string",
-                    "pattern": "^https:\\/\\/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*(?::(?!443$)(?:[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5]))?$"
+                    "pattern": "^https:\\/\\/(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)*[a-z](?:[a-z0-9-]*[a-z0-9])?(?::(?!443$)(?:[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5]))?$"
                   },
-                  "uniqueItems": true
+                  "uniqueItems": true,
+                  "description": "The https origins the page may call: a DNS name and an optional port, no path."
                 }
               },
               "required": [
@@ -1314,12 +1316,11 @@
               "type": "object",
               "properties": {
                 "byHit": {
-                  "description": "The result line for each `hit` the page reports.",
+                  "description": "The result line for each `hit` the page reports. The page picks the hit, so read this with Object.hasOwn.",
                   "type": "object",
                   "propertyNames": {
                     "type": "string",
-                    "minLength": 1,
-                    "maxLength": 32
+                    "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,31}$"
                   },
                   "additionalProperties": {
                     "type": "object",
@@ -1557,5 +1558,51 @@
     }
   ],
   "title": "skkuverse miniapp manifest",
-  "description": "What a skkuverse miniapp declares: how it is presented, what the host may grant it, and where its backend lives."
+  "description": "What a skkuverse miniapp declares: how it is presented, what the host may grant it, and where its backend lives.",
+  "if": {
+    "type": "object",
+    "properties": {
+      "backend": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "const": "firebase"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      }
+    },
+    "required": [
+      "backend"
+    ]
+  },
+  "then": {
+    "type": "object",
+    "properties": {
+      "capabilities": {
+        "type": "array",
+        "contains": {
+          "const": "backend"
+        }
+      }
+    },
+    "required": [
+      "capabilities"
+    ]
+  },
+  "else": {
+    "type": "object",
+    "properties": {
+      "capabilities": {
+        "not": {
+          "type": "array",
+          "contains": {
+            "const": "backend"
+          }
+        }
+      }
+    }
+  }
 }

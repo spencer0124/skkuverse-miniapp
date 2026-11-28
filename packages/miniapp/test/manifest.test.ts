@@ -171,9 +171,15 @@ describe('backend', () => {
       expect(paths(origins([]))).toEqual(['backend.origins']);
     });
 
-    it('take an https origin with a host, and optionally a port', () => {
-      for (const ok of ['https://a.example', 'https://api.skku.example', 'https://a-b.example:8443', 'https://localhost', 'https://127.0.0.1:3000']) {
+    it('take an https origin with a DNS name, and optionally a port', () => {
+      for (const ok of ['https://a.example', 'https://api.skku.example', 'https://a-b.example:8443', 'https://localhost', 'https://a.b1', 'https://xn--p1ai']) {
         expect(() => parseManifest(origins([ok]))).not.toThrow();
+      }
+    });
+
+    it('refuse an IP address and a host the URL standard would read as one', () => {
+      for (const bad of ['https://127.0.0.1:3000', 'https://999.0.0.1', 'https://test.42', 'https://a.0x1', 'https://1.2.3', 'https://[::1]:8443', 'https://[::1]']) {
+        expect(paths(origins([bad])), bad).toEqual(['backend.origins[0]']);
       }
     });
 
@@ -420,9 +426,20 @@ describe('game block', () => {
       expect(paths(withGame((g) => (g.headline.byHit.wave = { en: 'Wave' })))).toEqual(['game.headline.byHit.wave.ko']);
     });
 
-    it('a hit is at most 32 characters, as game.over allows', () => {
-      expect(() => parseManifest(withGame((g) => (g.headline.byHit = { ['h'.repeat(32)]: { ko: '끝' } })))).not.toThrow();
-      expect(paths(withGame((g) => (g.headline.byHit = { ['h'.repeat(33)]: { ko: '끝' } })))).toHaveLength(1);
+    it('a hit is a letter, then up to 31 letters, digits, hyphens or underscores', () => {
+      for (const hit of ['h'.repeat(32), 'big-wave', 'level_3', 'x1']) {
+        expect(() => parseManifest(withGame((g) => (g.headline.byHit = { [hit]: { ko: '끝' } }))), hit).not.toThrow();
+      }
+      for (const hit of ['h'.repeat(33), '1st', '-a', 'a b', 'a.b', '']) {
+        expect(paths(withGame((g) => (g.headline.byHit = { [hit]: { ko: '끝' } }))), hit).toHaveLength(1);
+      }
+    });
+
+    it('a hit named __proto__ fails, where a plain record would drop it without a word', () => {
+      const byHit = JSON.parse('{"__proto__": {"ko": "끝"}, "wave": {"ko": "끝"}}');
+      expect(Object.hasOwn(byHit, '__proto__')).toBe(true);
+      const manifest = withGame((g) => (g.headline.byHit = byHit));
+      expect(rejected(manifest)).toEqual([{ path: 'game.headline.byHit.__proto__', message: 'is not a known key' }]);
     });
   });
 
@@ -507,6 +524,53 @@ describe('strictness', () => {
   it('accepts $schema, the editor link, and keeps it', () => {
     expect(parseManifest(edit(shellApp(), (m) => (m.$schema = 'https://example.com/x.json'))).$schema).toBe('https://example.com/x.json');
     expect(paths(edit(shellApp(), (m) => (m.$schema = 7)))).toEqual(['$schema']);
+  });
+});
+
+describe('every problem, even beside one that hides it', () => {
+  it('a repeated capability is reported beside an unknown one', () => {
+    expect(rejected(edit(shellApp(), (m) => (m.capabilities = ['share', 'teleport', 'share']))).map((issue) => issue.path)).toEqual([
+      'capabilities[1]',
+      'capabilities[2]',
+    ]);
+  });
+
+  it('the backend rule is checked when the backend has another problem', () => {
+    const manifest = withBackend({ kind: 'firebase', functions: [] }, []);
+    expect(paths(manifest).sort()).toEqual(['backend.functions', 'capabilities']);
+    expect(messageAt(manifest, 'capabilities')).toBe('must include "backend" when backend.kind is "firebase"');
+  });
+
+  it('the backend rule waits when the kind is unknown or the capabilities are no list', () => {
+    expect(paths(withBackend({ kind: 'grpc' }, ['backend']))).toEqual(['backend.kind']);
+    expect(paths(edit(shellApp(), (m) => ((m.capabilities = 'backend'), (m.backend = { kind: 'none' }))))).toEqual(['capabilities']);
+  });
+
+  it('the shared fields are read when the presentation cannot pick a branch', () => {
+    const manifest = edit(shellApp(), (m) => {
+      m.presentation = 'widget';
+      m.id = 'Wave Run';
+      m.capabilities = ['backend'];
+      delete m.backend;
+    });
+    expect(paths(manifest).sort()).toEqual(['backend', 'id', 'presentation']);
+  });
+
+  it('a v2 manifest, the shell alone, reports what v3 adds, each field once', () => {
+    expect(paths({ shell: shellApp().shell }).sort()).toEqual(['backend', 'capabilities', 'id', 'presentation']);
+  });
+
+  it('the shared fields are not reported twice when the presentation is known', () => {
+    expect(paths(edit(shellApp(), (m) => (m.id = 'A')))).toEqual(['id']);
+  });
+
+  it('a key that is not an identifier is quoted in its path, on one line', () => {
+    const odd = edit(shellApp(), (m) => {
+      m['shell.bar'] = 1;
+      m['two\nlines'] = 1;
+    });
+    expect(paths(odd)).toEqual(['["shell.bar"]', '["two\\nlines"]']);
+    expect(() => parseManifest(odd)).toThrow(/^invalid manifest, 2 problems:\n {2}\["shell\.bar"\]: is not a known key\n {2}\["two\\nlines"\]: is not a known key$/);
   });
 });
 

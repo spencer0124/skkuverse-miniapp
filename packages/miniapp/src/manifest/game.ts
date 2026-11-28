@@ -7,8 +7,23 @@ import { color, hexColor, localizedTemplate, localizedText } from './text';
  * most eight rows.
  */
 const STAT_KEY = /^[a-zA-Z][a-zA-Z0-9]{0,23}$/;
-const HIT_MAX_LENGTH = 32;
 const DETAILS_MAX = 8;
+/** A `hit` a headline names: a letter first, so `__proto__` is not one, and at most 32 characters. */
+const HIT_KEY = /^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/;
+
+/**
+ * Zod's record skips an own key named `__proto__` without a word, while the
+ * JSON Schema rejects it by `HIT_KEY`. This reports it, so the two agree.
+ */
+const headlineByHit = z.preprocess(
+  (value, ctx) => {
+    if (typeof value === 'object' && value !== null && Object.hasOwn(value, '__proto__')) {
+      ctx.issues.push({ code: 'custom', input: value, path: ['__proto__'], message: 'is not a known key' });
+    }
+    return value;
+  },
+  z.record(z.string().regex(HIT_KEY, `must match ${HIT_KEY.source}`), localizedText),
+);
 
 /** What the host's overlay says, whichever anchor places it. */
 const overlayText = {
@@ -97,10 +112,9 @@ export const gameSchema = z.strictObject({
   }),
   headline: z
     .strictObject({
-      byHit: z
-        .record(z.string().min(1).max(HIT_MAX_LENGTH), localizedText)
+      byHit: headlineByHit
         .optional()
-        .describe('The result line for each `hit` the page reports.'),
+        .describe('The result line for each `hit` the page reports. The page picks the hit, so read this with Object.hasOwn.'),
       default: localizedText.describe('The result line for any other `hit`.'),
     }),
   details: z.array(detail).max(DETAILS_MAX).optional().describe('The rows the result panel shows beside the score.'),
