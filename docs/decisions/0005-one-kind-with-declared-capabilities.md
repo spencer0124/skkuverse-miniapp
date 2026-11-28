@@ -9,7 +9,7 @@ audience: public
 
 # ADR 0005. One kind of miniapp with declared capabilities
 
-> Games and miniapps become one kind of package. Each declares, in one manifest, how the app presents it, which capabilities the host may grant it and which backend it calls. For anyone changing the protocol, the SDK, the manifest, the CLI or a contract runner.
+> Games and miniapps become one kind of package. Each declares, in one manifest, which bar the app draws over it, which capabilities the host may grant it and which backend it calls. For anyone changing the protocol, the SDK, the manifest, the CLI or a contract runner.
 
 ## Status
 
@@ -33,7 +33,7 @@ With backends and rewards in both kinds, two kinds would mean each capability de
 
 ## Decision
 
-A miniapp is one kind of package. Its manifest names a `presentation`, `shell` or `game`, which says how the app hosts the page. No grant follows the presentation. The host grants each page the capabilities its own manifest declares, and nothing else. The Apps in Toss web SDK 3.x also runs every app on one platform, with a field that says which type of app a page is.
+A miniapp is one kind of package. Its manifest names a `presentation`, `shell` or `game`, which picks the bar the app draws over the page (D14). No grant follows the presentation. The host grants each page the capabilities its own manifest declares, and nothing else. The Apps in Toss web SDK 3.x also runs every app on one platform, with a field that says which type of app a page is.
 
 The decisions are numbered so that later changes can cite them, as "ADR 0005, D6".
 
@@ -124,6 +124,14 @@ Every change that carries out this record lands on `main` unpublished. A maintai
 
 The states in between are not a coherent API, so none of them is published. A `0.4.x` range never resolves to `0.5.0`, so the app keeps working against the release it has. One release also means one migration for each page.
 
+### D14. The page draws every screen, and the host draws only its bar
+
+The page draws every screen. The host draws only its top bar with the close button. Everything else the host does is a function the page calls or an event the page subscribes to, such as ads, haptic, share, backend, the leaderboard, back, visibility and the safe area. For the leaderboard, the host opens its native ranking screen.
+
+`presentation` stays, and it picks the host bar. A `shell` page gets the full bar. A `game` page gets a transparent bar with only the close button. The manifest's `game` block goes away, and `title` and `icon` move to the top level for every presentation. The host's start, pause and result overlays become shared UI components that the page renders. A later change deletes the wire parts that exist only to drive a host overlay: `game.phase`, the reported rect in `game.ready` and `game.layout`, and the parts of `game.over` that only fill the host's result panel. Another change removes the `game` block that `@skkuverse/miniapp/manifest` ships today.
+
+A host-drawn overlay keeps each game's look in the app, so a new look waits for an app release. A page-drawn screen ships with the page. Apps in Toss divides the work the same way. A game there gets a navigation bar with only the more button and the close button, and it draws its own start and result screens. Its `appType` picks that bar, and its `brand` block carries the name and the icon for every type of app. Its leaderboard's sort order and unit are set in its console, not in the app's config. Here, too, the sort order and the unit leave the manifest with the `game` block, and where the leaderboard is configured is decided outside this repository.
+
 ## Consequences
 
 - **ADR 0003 loses its second package.** `@skkuverse/game-contract` goes away, and `@skkuverse/miniapp-contract` judges games too. The rest stands: the spec, its checker and its tests live here, the browser runner stays out of the CLI, and every package ships built JavaScript.
@@ -152,6 +160,9 @@ These rules and parts of the protocol change:
 | `game.revive`, and `revives` and `revivesLeft` in `GameOver` | `Ads.showRewarded()`, and the reward ids redeemed in a run (D1) |
 | `GAME_PROTOCOL` in `game.init` | One protocol version, and no version tables (D6) |
 | `@skkuverse/game-contract` and the rules `checkGameContract` names | One runner, and numbered spec rules (D11) |
+| The host draws a game's start, pause and result overlays | The page draws them with shared UI components, and the host draws only its bar (D14) |
+| `game.phase`, the reported rect, and the result-panel parts of `game.over` | Deleted (D14) |
+| The manifest's `game` block | Removed. `title` and `icon` sit at the top level for every presentation (D14) |
 
 Some of the design stays unproven:
 
@@ -170,6 +181,8 @@ Some of the design stays unproven:
 **Penpal or Comlink as the transport.** Rejected. Both are RPC libraries for `postMessage` between windows, workers or ports. This channel is `ReactNativeWebView.postMessage` one way and `injectJavaScript` the other, so either library needs an adapter here. Both let one side call any function the other side exposes, while the host must check each message against a declared method, its guard and its byte cap (D8). `./protocol` also imports no package, so the app imports it with nothing else.
 
 **Version tables in the page.** Rejected. A page that maps a host version to its features needs the host's release history, and that table drifts from what a host grants. Today `game.init` carries such a version, `GAME_PROTOCOL`. The host knows what it grants, and D6 has it say so.
+
+**Keep host-drawn game overlays.** Rejected. Every new game look would need an app release, and a game should ship without an app release or an OTA update. The host drew no screen that carries a security property. Score trust comes from validation on the server, not from who draws the result panel.
 
 **A tolerant manifest.** Rejected. Today a bad field falls back to its default, so a broken manifest still opens. That was safe while the manifest held presentation only. With capabilities and a backend in it, a dropped field changes what a page may do or where it may call, and nothing says so. `ship` refuses a package that fails `check`, so under a strict parse a broken manifest never deploys.
 
