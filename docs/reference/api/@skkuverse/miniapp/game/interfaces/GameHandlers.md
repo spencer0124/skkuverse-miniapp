@@ -9,38 +9,18 @@ audience: public
 
 # Interface: GameHandlers
 
-What a game page does when the host speaks. Every handler but `onInit` is
-optional, and the host's word is final: a page obeys pause, sound and reset
-rather than deciding them itself.
+What a game page does when the app around it speaks. The page draws every screen, so these are events, not
+orders: the page decides what each one means for its run.
 
 ## Methods
 
-### onAudioUnlock()?
+### onBack()?
 
-> `optional` **onAudioUnlock**(): `void`
+> `optional` **onBack**(): `void`
 
-Called on every press the player really made (`pointerdown`, `keydown`),
-before the game hears it: iOS opens audio only inside a tap, and a later
-press wakes a context the OS suspended. Make it idempotent.
-
-#### Returns
-
-`void`
-
-***
-
-### onInit()
-
-> **onInit**(`init`): `void`
-
-The host answered `game.ready`. Until it does, `start()` refuses, so no
-run can begin.
-
-#### Parameters
-
-##### init
-
-[`GameInit`](../../protocol/interfaces/GameInit.md)
+The player pressed Android's back button. Taking it takes the button from the app, whose default is to ask the
+player to confirm leaving, so the page must offer a way out: `App.close()`. A page that passes no `onBack` keeps
+the default.
 
 #### Returns
 
@@ -48,15 +28,12 @@ run can begin.
 
 ***
 
-### onNoHost()?
+### onPause()
 
-> `optional` **onNoHost**(): `void`
+> **onPause**(): `void`
 
-Called at most once: the host had not appeared after `waitMs`, or it does
-not present this page as a game (a browser, or the app's shell). Show nothing
-interactive. A host that is merely late can still appear: `bootGame` keeps
-looking, sends `game.ready` when it does, and `onInit` follows, so a page
-leaves this state there.
+The page is hidden: the app went to the background, or another screen covers it. Stop the run's clock. Called
+once per hiding, and never while the page is already hidden.
 
 #### Returns
 
@@ -64,35 +41,13 @@ leaves this state there.
 
 ***
 
-### onPause()?
+### onReady()?
 
-> `optional` **onPause**(): `void`
+> `optional` **onReady**(): `void`
 
-Stop the run's clock and its audio until `onResume`.
-
-#### Returns
-
-`void`
-
-***
-
-### onReset()?
-
-> `optional` **onReset**(): `void`
-
-Back to the title, with no run started.
-
-#### Returns
-
-`void`
-
-***
-
-### onRestart()?
-
-> `optional` **onRestart**(): `void`
-
-Start a new run straight away.
+The host is connected and the app's calls work: `App.canClose()` and every domain's `isSupported()` are true from
+here, however late the host came. Called once, after the handshake, and never in a browser. Redraw what waited on
+them, such as a leave button.
 
 #### Returns
 
@@ -104,56 +59,29 @@ Start a new run straight away.
 
 > `optional` **onResume**(): `void`
 
+The page is visible again. Called after every hiding, including one that found the run already paused by the
+player, so the page decides whether to unpause: resume here only a run that the hiding paused, or keep it paused
+until the player taps.
+
 #### Returns
 
 `void`
 
 ***
 
-### onSound()?
+### onSilence()?
 
-> `optional` **onSound**(`on`): `void`
+> `optional` **onSilence**(`silent`): `void`
 
-Sound on or off. The first setting comes in `onInit`.
+`true` the moment the page is hidden and `false` when it is visible again, for the page's audio. Sound stops at
+once in the background, and plays again on return, whether or not the run resumes.
 
 #### Parameters
 
-##### on
+##### silent
 
 `boolean`
 
 #### Returns
 
 `void`
-
-***
-
-### onViewport()?
-
-> `optional` **onViewport**(`viewport`): `void`
-
-The viewport once the host is found, then on every change. The CSS
-variables (`--sv-inset-*`) are already applied by the host; this is for a
-canvas or other layout done in script.
-
-#### Parameters
-
-##### viewport
-
-[`Viewport`](../../protocol/interfaces/Viewport.md)
-
-#### Returns
-
-`void`
-
-***
-
-### rect()?
-
-> `optional` **rect**(): [`GameRect`](../../protocol/interfaces/GameRect.md) \| `null` \| `undefined`
-
-Where the host may anchor its title, sent with `game.ready`.
-
-#### Returns
-
-[`GameRect`](../../protocol/interfaces/GameRect.md) \| `null` \| `undefined`

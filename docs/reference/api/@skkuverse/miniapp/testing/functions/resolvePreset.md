@@ -17,7 +17,7 @@ The preset a name stands for. Throws for a name no preset has, so a typo cannot 
 
 ### name
 
-`"granted"` \| `"nothing-granted"` \| `"no-host"` \| `"late-host"` \| `"slow-init"`
+`"granted"` \| `"nothing-granted"` \| `"no-host"` \| `"late-host"`
 
 ## Returns
 

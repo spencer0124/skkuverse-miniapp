@@ -59,7 +59,7 @@ describe('game-contract on a page that fails outside the contract', () => {
     const { status, out } = play('press-throws');
     expect(out).toContain('TypeError: page bug in a press handler');
     expect(out).toMatch(/press-throws\.ts:\d+:\d+/);
-    expect(out).toContain('✗ runner error, contract not checked: press-throws; press-throws, host after onNoHost');
+    expect(out).toContain('✗ runner error, contract not checked: press-throws');
     expect(out).not.toContain('broke the game contract');
     expect(status).toBe(2);
   });
@@ -67,7 +67,7 @@ describe('game-contract on a page that fails outside the contract', () => {
   it('reads a page error named ContractBroken as a runner error, not as a verdict', () => {
     const { status, out } = play('forged-verdict');
     expect(out).toContain('a page error, not a verdict');
-    expect(out).toContain('✗ runner error, contract not checked: forged-verdict; forged-verdict, host after onNoHost');
+    expect(out).toContain('✗ runner error, contract not checked: forged-verdict');
     expect(out).not.toContain('broke the game contract');
     expect(status).toBe(2);
   });
@@ -88,22 +88,21 @@ describe('game-contract on a page stuck in a loop', () => {
     for (const pid of pids().filter(alive)) process.kill(pid, 'SIGKILL');
   });
 
-  it('stops each session at the time limit, ends its process, and reports a runner error', () => {
+  it('stops the session at the time limit, ends its process, and reports a runner error', () => {
     const { status, out } = play('busy-loop', { GAME_CONTRACT_SESSION_TIMEOUT_MS: '5000', BUSY_LOOP_PID_FILE: pidFile });
-    expect(pids(), 'both sessions reached the loop').toHaveLength(2);
+    expect(pids(), 'the session reached the loop').toHaveLength(1);
     expect(pids().filter(alive), 'processes still running the page').toEqual([]);
     expect(out).toContain('busy-loop did not finish within 5 s');
-    expect(out).toContain('busy-loop, host after onNoHost did not finish within 5 s');
-    expect(out).toContain('✗ runner error, contract not checked: busy-loop; busy-loop, host after onNoHost');
+    expect(out).toContain('✗ runner error, contract not checked: busy-loop');
     expect(status).toBe(2);
   }, 90_000);
 });
 
 describe('game-contract sessions', () => {
-  it('set CONTRACT_HOST and CONTRACT_PLAYER themselves, whatever the caller exported', () => {
-    const { status, out } = play('double-over', { CONTRACT_HOST: 'late', CONTRACT_PLAYER: join(scratch, 'no-such-player.ts') });
-    expect(out).toMatch(/> double-over keeps the game contract\n/);
-    expect(out).toContain('✗ broke the game contract: double-over; double-over, host after onNoHost');
+  it('set CONTRACT_PLAYER themselves, whatever the caller exported', () => {
+    const { status, out } = play('stale-game-over', { CONTRACT_PLAYER: join(scratch, 'no-such-player.ts') });
+    expect(out).toMatch(/> stale-game-over keeps the game contract\n/);
+    expect(out).toContain('✗ broke the game contract: stale-game-over');
     expect(out).not.toContain('runner error');
     expect(status).toBe(1);
   });
@@ -120,23 +119,23 @@ describe('game-contract on built games', () => {
     for (const [id, script] of Object.entries(pages)) {
       mkdirSync(join(root, 'games', id, 'dist', 'assets'), { recursive: true });
       writeFileSync(join(root, 'games', id, 'dist', 'index.html'), `<!doctype html><html lang="ko"><head>${script}</head><body><canvas id="game"></canvas></body></html>`);
-      // A page that never sends game.ready: played, it breaks the contract on host-found.
+      // A page that never sends app.ready: played, it breaks the contract on host-found.
       writeFileSync(join(root, 'games', id, 'dist', 'assets', 'index-a1b2c3d4.js'), 'export {};\n');
     }
     const result = run(root);
     const out = `${result.stdout}${result.stderr}`.replace(/\x1b\[[0-9;]*m/g, '');
     expect(out).not.toContain('loads no module script');
-    expect(out).toContain('host-found: no game.ready');
-    expect(out).toContain('✗ broke the game contract: relative; relative, host after onNoHost; src-first; src-first, host after onNoHost');
+    expect(out).toContain('host-found: no app.ready');
+    expect(out).toContain('✗ broke the game contract: relative; src-first');
     expect(result.status).toBe(1);
   });
 });
 
 describe('game-contract on a page that breaks the contract', () => {
   it('names the rule and exits 1', () => {
-    const { status, out } = play('double-over');
-    expect(out).toContain('one-over-per-run');
-    expect(out).toContain('✗ broke the game contract: double-over; double-over, host after onNoHost');
+    const { status, out } = play('stale-game-over');
+    expect(out).toContain('every-message-parses');
+    expect(out).toContain('✗ broke the game contract: stale-game-over');
     expect(out).not.toContain('runner error');
     expect(status).toBe(1);
   });

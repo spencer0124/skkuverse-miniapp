@@ -1,7 +1,7 @@
 /**
  * What a page may ask the host for. The host grants a capability only when the
  * registry's copy of the manifest declares it, so a page cannot grant itself
- * one. The game lifecycle is not here: `presentation: "game"` implies it.
+ * one. `presentation` is not here: it grants nothing.
  */
 export const CAPABILITIES = [
   'haptic',
@@ -17,7 +17,7 @@ export const CAPABILITIES = [
 
 export type Capability = (typeof CAPABILITIES)[number];
 
-/** How the host hosts a page: in the app's shell, or on the game screen. */
+/** Which bar the host draws over a page: the shell's full bar, or a game's transparent bar with only the close button. */
 export type Presentation = 'shell' | 'game';
 
 /**

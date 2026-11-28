@@ -1,7 +1,7 @@
 import type { HostGlobal } from './protocol/host';
 
 /** How often `watchHost` looks for the host while it is not there yet. */
-export const HOST_POLL_MS = 50;
+const HOST_POLL_MS = 50;
 /**
  * How long `watchHost` looks every `HOST_POLL_MS` before it says the host did not come.
  * WHY: Android can run the host's first bootstrap on a document it then replaces, and the app injects it again once
@@ -9,7 +9,7 @@ export const HOST_POLL_MS = 50;
  */
 export const HOST_WAIT_MS = 10_000;
 /** How often `watchHost` keeps looking for the host after `HOST_WAIT_MS`. */
-export const HOST_SLOW_POLL_MS = 1_000;
+const HOST_SLOW_POLL_MS = 1_000;
 
 export interface HostWatchOptions {
   /** Defaults to `HOST_POLL_MS`. */

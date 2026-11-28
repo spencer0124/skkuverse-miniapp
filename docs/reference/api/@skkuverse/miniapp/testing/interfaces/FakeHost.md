@@ -9,9 +9,9 @@ audience: public
 
 # Interface: FakeHost
 
-For tests, never for a page: a fake game host built on the app's real
-bootstrap, the protocol contract every game keeps, and the pinned bound
-points of the ranked games.
+For tests, never for a page: a fake host built on the app's real bootstrap,
+the protocol contract every game keeps, and the pinned bound points of the
+ranked games.
 
 ## Properties
 
@@ -71,7 +71,7 @@ A CSS variable as the bootstrap set it on `<html>`, such as `--sv-inset-top`.
 
 > **dispose**(): `void`
 
-Cancel a delayed install, a delayed `game.init` and any answer still on its way.
+Cancel a delayed install and any answer still on its way.
 
 #### Returns
 
@@ -83,27 +83,11 @@ Cancel a delayed install, a delayed `game.init` and any answer still on its way.
 
 > **flush**(): `Promise`\<`void`\>
 
-Let pending deliveries (the automatic `game.init`) run.
+Let pending deliveries (the answer to a request) run.
 
 #### Returns
 
 `Promise`\<`void`\>
-
-***
-
-### init()
-
-> **init**(`init?`): `void`
-
-#### Parameters
-
-##### init?
-
-`Partial`\<[`GameInit`](../../protocol/interfaces/GameInit.md)\>
-
-#### Returns
-
-`void`
 
 ***
 
@@ -154,51 +138,11 @@ Called for each page message as it arrives. Returns the unsubscribe function.
 
 ***
 
-### pause()
-
-> **pause**(): `void`
-
-#### Returns
-
-`void`
-
-***
-
-### reset()
-
-> **reset**(): `void`
-
-#### Returns
-
-`void`
-
-***
-
 ### resetHandlers()
 
 > **resetHandlers**(): `void`
 
 Drop every `use()` override. What `failureModes` named at creation stays.
-
-#### Returns
-
-`void`
-
-***
-
-### restart()
-
-> **restart**(): `void`
-
-#### Returns
-
-`void`
-
-***
-
-### resume()
-
-> **resume**(): `void`
 
 #### Returns
 
@@ -217,7 +161,7 @@ sends `app.ready`, which is when the app delivers what it held.
 
 ##### E
 
-`E` *extends* keyof [`HostEvents`](../../protocol/interfaces/HostEvents.md)
+`E` *extends* keyof [`PageHostEvents`](../../protocol/interfaces/PageHostEvents.md)
 
 #### Parameters
 
@@ -227,7 +171,7 @@ sends `app.ready`, which is when the app delivers what it held.
 
 ##### data
 
-[`HostEvents`](../../protocol/interfaces/HostEvents.md)\[`E`\]
+[`PageHostEvents`](../../protocol/interfaces/PageHostEvents.md)\[`E`\]
 
 #### Returns
 
@@ -246,22 +190,6 @@ Change the viewport, as the app does on a rotation or a shell change.
 ##### viewport
 
 [`Viewport`](../../protocol/interfaces/Viewport.md)
-
-#### Returns
-
-`void`
-
-***
-
-### sound()
-
-> **sound**(`on`): `void`
-
-#### Parameters
-
-##### on
-
-`boolean`
 
 #### Returns
 

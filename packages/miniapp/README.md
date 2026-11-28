@@ -49,27 +49,28 @@ App.ready().then(
 - `@skkuverse/miniapp/react` holds `MiniappRoot`, which blocks plain browsers unless `browser="allow"`, and the hooks.
 - `@skkuverse/miniapp/react/ui` holds `MapButton`, which needs `@skkuverse/ui`.
 - `@skkuverse/miniapp/game` holds `bootGame`, which a game page boots through, and the page guard.
-- `@skkuverse/miniapp/testing` holds a fake game host and the game contract, for tests.
+- `@skkuverse/miniapp/game/ui` holds the start, pause and result screens a game page draws in plain DOM, and `@skkuverse/miniapp/game/ui/style.css` their stylesheet.
+- `@skkuverse/miniapp/testing` holds a fake host and the protocol contract, for tests.
 - `@skkuverse/miniapp/fixtures/bounds.json` holds the pinned score bounds of the ranked games.
 
 ```ts
 import { bootGame } from '@skkuverse/miniapp/game';
+import { createPauseScreen, createStartScreen } from '@skkuverse/miniapp/game/ui';
+import '@skkuverse/miniapp/game/ui/style.css';
 
-const stage = document.querySelector('canvas')!;
-let ticks = 0;
 let clock: number | undefined;
-
-const run = () => { clock = window.setInterval(() => { ticks += 1; }, 1000 / 60); };
+const run = () => { clock = window.setInterval(() => {}, 1000 / 60); };
 const stop = () => window.clearInterval(clock);
 
-const game = bootGame({
-  onInit: ({ hi, sound }) => console.log(`title: best ${hi}, sound ${sound ? 'on' : 'off'}`),
-  onPause: stop,
-  onResume: run,
+const pause = createPauseScreen({ title: 'Paused', resumeLabel: 'Resume', onResume: () => { pause.hide(); run(); } });
+const start = createStartScreen({ title: 'Wave run', startLabel: 'Start', onStart: () => { start.hide(); run(); } });
+
+// The page draws every screen, so the app tells it only what happened around it.
+bootGame({
+  onPause: () => { stop(); pause.show(); },
+  onSilence: (silent) => console.log(silent ? 'sound off' : 'sound on'),
 });
-stage.addEventListener('pointerdown', () => {
-  if (game.start()) run(); // refused until game.init arrives
-});
+start.show();
 ```
 
 Declare the shell the app draws around the page in `public/skkuverse.json`.

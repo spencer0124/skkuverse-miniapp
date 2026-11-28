@@ -4,11 +4,10 @@
  * to the protocol contract. `USAGE` says how to run it.
  *
  * A game is played from its build: the module `dist/index.html` loads. A game
- * whose runs need playing to end ships `contract.player.ts` beside its page,
- * which plays them (`ContractPlayer` in `src/harness.ts`). Each page is played
- * twice, each time in a vitest process of its own (see `src/harness.ts` for why
- * not a browser): once with the host there almost at once, and once with a
- * host that appears only after `bootGame` called `onNoHost` (`LATE_HOST_MS`).
+ * that a press on its first screen does not play ships `contract.player.ts`
+ * beside its page, which plays it (`ContractPlayer` in `src/harness.ts`). Each
+ * page is played once, in a vitest process of its own (see `src/harness.ts` for
+ * why not a browser).
  * Exits 1 when a page breaks the contract, naming the rule it broke, and 2 when
  * a session ended without a verdict (`Outcome` in `src/outcome.ts`). A usage
  * error, found before any session starts, also exits 1.
@@ -25,7 +24,7 @@ const USAGE = `usage: game-contract [<id>...]
   <id>...            play every built game under games/, or the ones named
   --entry <module>   play one page by its entry module, source or built
   --html <file>      the page's index.html, which --entry needs
-  --player <module>  the module that plays the page's runs
+  --player <module>  the module that plays the page
   --name <name>      the name the report gives the page
 
 Run it from the folder that holds deploy.config.json, after the games are built.
@@ -89,12 +88,6 @@ function listGames(): string[] {
     .sort();
 }
 
-/** The two hosts a page is played against; `page.contract.ts` reads `CONTRACT_HOST`. */
-const SESSIONS = [
-  { label: '', host: undefined },
-  { label: ', host after onNoHost', host: 'late' },
-] as const;
-
 /**
  * How long one session may run before it is killed: the page contract's
  * two-minute test timeout and a minute for vitest to start and stop. A page
@@ -112,11 +105,11 @@ function sessionTimeoutMs(): number {
   return ms;
 }
 
-/** The caller's environment without the session's own keys, which `play` sets per page and session. */
-const { CONTRACT_ENTRY: _entry, CONTRACT_HTML: _html, CONTRACT_NAME: _name, CONTRACT_PLAYER: _player, CONTRACT_HOST: _host, ...inheritedEnv } = process.env;
+/** The caller's environment without the session's own keys, which `play` sets per page. */
+const { CONTRACT_ENTRY: _entry, CONTRACT_HTML: _html, CONTRACT_NAME: _name, CONTRACT_PLAYER: _player, ...inheritedEnv } = process.env;
 
-function play(page: Page, session: (typeof SESSIONS)[number], timeout: number): Outcome {
-  const name = `${page.name}${session.label}`;
+function play(page: Page, timeout: number): Outcome {
+  const name = page.name;
   console.log(`\n▶ ${name}`);
   const result = spawnSync(
     process.execPath,
@@ -132,7 +125,6 @@ function play(page: Page, session: (typeof SESSIONS)[number], timeout: number): 
         CONTRACT_HTML: page.html,
         CONTRACT_NAME: page.name,
         ...(page.player ? { CONTRACT_PLAYER: page.player } : {}),
-        ...(session.host ? { CONTRACT_HOST: session.host } : {}),
       },
     },
   );
@@ -182,9 +174,7 @@ function main(argv: string[]): number {
     pages = ids.map(gamePage);
   }
   const timeout = sessionTimeoutMs();
-  const played = pages.flatMap((page) =>
-    SESSIONS.map((session) => ({ name: `${page.name}${session.label}`, outcome: play(page, session, timeout) })),
-  );
+  const played = pages.map((page) => ({ name: page.name, outcome: play(page, timeout) }));
   const named = (outcome: Outcome) => played.filter((p) => p.outcome === outcome).map((p) => p.name);
   const broken = named('broken');
   const errors = named('error');

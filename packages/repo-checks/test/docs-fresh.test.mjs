@@ -85,10 +85,11 @@ describe('the generated docs', () => {
     assert.equal(enginesPhrase('^20.19.2 || >=22.13.0'), 'Node 20.19.2 or later in the 20 line, or Node 22.13 or later');
   });
 
-  it('name the SDK function that sends each method and the handler that receives each event', () => {
+  it('name the SDK function that sends each method', () => {
     assert.deepEqual(methodSenders('packages/miniapp/src/sdk/').get('haptic.impact'), ['Haptic.impact()']);
-    assert.deepEqual(methodSenders('packages/miniapp/src/game/boot.ts').get('game.ready'), ['bootGame()']);
-    assert.match(read('docs/reference/protocol.md'), /\| `game\.init` \| .* \| `onInit` \|/);
+    assert.deepEqual(methodSenders('packages/miniapp/src/sdk/').get('app.ready'), ['App.ready()']);
+    // A game sends no method of its own, so the game helper has none to name.
+    assert.deepEqual([...methodSenders('packages/miniapp/src/game/boot.ts').keys()], []);
   });
 
   it('fail when a part is named that no transform writes', () => {

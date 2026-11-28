@@ -53,17 +53,6 @@ export function literalUnion(file, name) {
   return literals;
 }
 
-/** The strings of `export const NAME = [...]`. */
-export function stringArray(file, name) {
-  const { node } = find(file, name, [ts.SyntaxKind.VariableDeclaration]);
-  const init = node.initializer;
-  if (init === undefined || !ts.isArrayLiteralExpression(init)) throw new Error(`${file}: ${name} is not an array literal.`);
-  return init.elements.map((element) => {
-    if (!ts.isStringLiteralLike(element)) throw new Error(`${file}: ${name} holds an element that is not a string literal.`);
-    return element.text;
-  });
-}
-
 /** The keys and string values of `export const NAME = { KEY: 'value', ... } as const`. */
 export function stringRecord(file, name) {
   const { node } = find(file, name, [ts.SyntaxKind.VariableDeclaration]);
@@ -120,17 +109,6 @@ function describeParams(type, checker, node) {
     return `${prop.name}${optional}`;
   });
   return `{ ${parts.join(', ')} }`;
-}
-
-/** Each member of an interface of `name: params` entries: its name, params text and doc summary. */
-export function interfaceMembers(file, name) {
-  const { node, checker } = find(file, name, [ts.SyntaxKind.InterfaceDeclaration]);
-  return node.members.map((member) => ({
-    name: member.name.text ?? member.name.getText().replace(/^['"]|['"]$/g, ''),
-    params: describeParams(checker.getTypeAtLocation(member.type), checker, member),
-    type: member.type.getText(),
-    doc: firstSentence(summary(member)),
-  }));
 }
 
 /** The property names of an interface, in order. */
@@ -349,27 +327,5 @@ export function methodSenders(spec, base = root, callees = ['notify']) {
     };
     visit(source);
   }
-  return found;
-}
-
-/** The handler each host event reaches: a `case '<event>':` or an `if (... === '<event>')` that calls `handlers.<name>`. */
-export function eventHandlers(file) {
-  const found = new Map();
-  const calls = (node) => {
-    const names = [];
-    const visit = (child) => {
-      if (ts.isPropertyAccessExpression(child) && ts.isIdentifier(child.expression) && child.expression.text === 'handlers' && child.name.text.startsWith('on')) names.push(child.name.text);
-      ts.forEachChild(child, visit);
-    };
-    visit(node);
-    return names;
-  };
-  const add = (event, node) => found.set(event, [...new Set([...(found.get(event) ?? []), ...calls(node)])]);
-  const visit = (node) => {
-    if (ts.isCaseClause(node) && ts.isStringLiteralLike(node.expression)) add(node.expression.text, node);
-    if (ts.isIfStatement(node) && ts.isBinaryExpression(node.expression) && node.expression.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken && ts.isStringLiteralLike(node.expression.right)) add(node.expression.right.text, node.thenStatement);
-    ts.forEachChild(node, visit);
-  };
-  visit(parsed(file));
   return found;
 }

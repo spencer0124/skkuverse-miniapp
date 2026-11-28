@@ -93,6 +93,8 @@ export interface Channel {
   readyListeners: Set<() => void>;
   /** Whether the host was last told that the page handles the back button. */
   intercepting: boolean;
+  /** Ends the search for the host, which is the one thing that looks for it. Set while a search may be running. */
+  stopSearch: (() => void) | undefined;
   pending: Map<string, Pending>;
   listeners: Map<string, Set<(data: unknown) => void>>;
   listening: boolean;
@@ -106,10 +108,27 @@ export function channel(): Channel {
   const key = typeof window === 'undefined' ? NO_WINDOW : window;
   let found = channels.get(key);
   if (!found) {
-    found = { ready: undefined, readied: false, readyListeners: new Set(), intercepting: false, pending: new Map(), listeners: new Map(), listening: false, counter: 0 };
+    found = {
+      ready: undefined,
+      readied: false,
+      readyListeners: new Set(),
+      intercepting: false,
+      stopSearch: undefined,
+      pending: new Map(),
+      listeners: new Map(),
+      listening: false,
+      counter: 0,
+    };
     channels.set(key, found);
   }
   return found;
+}
+
+/** Report an error nobody can catch: it is thrown on a microtask of its own, where the page's error handling sees it. */
+export function surface(error: unknown): void {
+  queueMicrotask(() => {
+    throw error;
+  });
 }
 
 /** Call every callback, so one that throws does not stop the rest. Its error still surfaces, on a microtask of its own. */
@@ -118,9 +137,7 @@ function callEach<A>(callbacks: Iterable<(arg: A) => void>, arg: A): void {
     try {
       callback(arg);
     } catch (error) {
-      queueMicrotask(() => {
-        throw error;
-      });
+      surface(error);
     }
   }
 }

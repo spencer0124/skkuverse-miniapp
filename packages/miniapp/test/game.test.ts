@@ -1,70 +1,57 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootGame, HOST_SLOW_POLL_MS, HOST_WAIT_MS, type GameClient, type GameHandlers } from '../src/game';
-import {
-  hostBootstrapScript,
-  parseMessage,
-  resolveCapabilities,
-  type Capability,
-  type Presentation,
-  type Viewport,
-} from '../src/protocol';
-
-const VIEWPORT: Viewport = {
-  safeArea: { top: 47, bottom: 34, left: 0, right: 0 },
-  contentSafeArea: { top: 0, bottom: 0, left: 0, right: 0 },
-  chrome: 'opaque',
-};
+import { App } from '../src';
+import { bootGame, installPageGuard, type GameHandlers } from '../src/game';
+import { createFakeHost, IPHONE_VIEWPORT, type FakeHost, type FakeHostOptions } from '../src/testing';
+import { onReadyChange } from '../src/transport';
+import { HOST_WAIT_MS } from '../src/watch-host';
 
 type Page = EventTarget & Record<string, unknown>;
 let win: Page;
-let sent: string[];
-let css: Map<string, string>;
-let clients: GameClient[];
+let hosts: FakeHost[];
+let stops: (() => void)[];
 
-/** A fresh page with no host yet: a window, and a document for the bootstrap's CSS variables. */
+/** A fresh page with no host yet: a window to hold the page's listeners and the host's global. */
 beforeEach(() => {
   vi.useFakeTimers();
   win = new EventTarget() as Page;
-  sent = [];
-  css = new Map();
-  clients = [];
+  hosts = [];
+  stops = [];
   vi.stubGlobal('window', win);
-  vi.stubGlobal('document', {
-    documentElement: { style: { setProperty: (k: string, v: string) => css.set(k, v) }, setAttribute: () => {} },
-  });
 });
 
 afterEach(() => {
-  for (const client of clients) client.dispose();
+  for (const stop of stops) stop();
+  for (const host of hosts) host.dispose();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
-/** The host arrives: its message channel, then its real bootstrap script. */
-function hostArrives(presentation: Presentation = 'game', declared: readonly Capability[] = ['haptic']) {
-  win.ReactNativeWebView = { postMessage: (s: string) => sent.push(s) };
-  const capabilities = resolveCapabilities(declared, declared);
-  new Function(hostBootstrapScript({ presentation, capabilities, viewport: VIEWPORT }))();
+function app(options: FakeHostOptions = {}): FakeHost {
+  const host = createFakeHost({ capabilities: ['haptic'], viewport: IPHONE_VIEWPORT, ...options });
+  hosts.push(host);
+  return host;
 }
-
-function send(event: string, data: unknown = {}) {
-  (win.skkuverse as { receive(json: string): void }).receive(JSON.stringify({ event, data }));
-}
-
-/** Let the handshake's microtask run: `bootGame` sends `game.ready` after `App.ready()` resolves. */
-const settle = () => vi.advanceTimersByTimeAsync(0);
-
-const methods = () =>
-  sent.map((s) => {
-    const message = parseMessage(s);
-    return message !== null && 'method' in message ? message.method : `unparsed:${s}`;
-  });
 
 function boot(handlers: Partial<GameHandlers> = {}) {
-  const all = { onInit: vi.fn(), ...handlers };
-  const client = bootGame(all);
-  clients.push(client);
-  return { client, handlers: all };
+  const all = { onPause: vi.fn(), ...handlers };
+  stops.push(bootGame(all));
+  return all;
+}
+
+/** Let the page's `app.ready` go out: `bootGame` sends it once the entry module has run to its end. */
+const settle = () => vi.advanceTimersByTimeAsync(0);
+
+/** Make `queueMicrotask` run at once, and collect what a task threw, as the page's error handling would see it. */
+function surfaced() {
+  const errors: unknown[] = [];
+  const spy = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation((task) => {
+    try {
+      task();
+    } catch (error) {
+      errors.push(error);
+    }
+  });
+  return { errors, restore: () => spy.mockRestore() };
 }
 
 /** A trusted event, as the browser would deliver one. A test cannot make one otherwise. */
@@ -75,163 +62,178 @@ function trusted(type: string) {
 }
 
 describe('the handshake', () => {
-  it('says app.ready, then game.ready, when the host is already there', async () => {
-    hostArrives();
-    const onViewport = vi.fn();
-    boot({ onViewport, rect: () => ({ x: 0, y: 100, width: 390, height: 60 }) });
-    await settle();
-    expect(sent.map((s) => parseMessage(s))).toEqual([
-      { method: 'app.ready', params: {} },
-      { method: 'game.ready', params: { rect: { x: 0, y: 100, width: 390, height: 60 } } },
-    ]);
-    expect(onViewport).toHaveBeenCalledWith(VIEWPORT);
-    // The bootstrap fitted the insets; the page reads them as CSS variables.
-    expect(css.get('--sv-inset-top')).toBe('47px');
-  });
-
-  it('waits for a host global that arrives late, as on a replaced Android document', async () => {
-    const { handlers } = boot();
-    await vi.advanceTimersByTimeAsync(2_000);
-    expect(sent).toEqual([]);
-    hostArrives();
-    await vi.advanceTimersByTimeAsync(60);
-    expect(methods()).toEqual(['app.ready', 'game.ready']);
-    await vi.advanceTimersByTimeAsync(HOST_WAIT_MS);
-    expect(methods()).toEqual(['app.ready', 'game.ready']);
-    expect(handlers.onInit).not.toHaveBeenCalled();
-  });
-
-  it('says so once after the bounded wait, then still connects to a host that arrives at 15 s', async () => {
-    const onNoHost = vi.fn();
-    const onViewport = vi.fn();
-    const { client, handlers } = boot({ onNoHost, onViewport });
-    await vi.advanceTimersByTimeAsync(HOST_WAIT_MS - 100);
-    expect(onNoHost).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(200);
-    expect(onNoHost).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(15_000 - HOST_WAIT_MS - 100);
-    expect(sent).toEqual([]);
-
-    hostArrives();
-    await vi.advanceTimersByTimeAsync(HOST_SLOW_POLL_MS);
-    expect(methods()).toEqual(['app.ready', 'game.ready']);
-    expect(onViewport).toHaveBeenCalledWith(VIEWPORT);
-    send('game.init', { hi: 7, sound: true });
-    expect(handlers.onInit).toHaveBeenCalledWith({ hi: 7, sound: true });
-    expect(client.start()).toBe(true);
-
-    // Found: no more looking, and onNoHost never again.
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(methods()).toEqual(['app.ready', 'game.ready', 'game.start']);
-    expect(onNoHost).toHaveBeenCalledTimes(1);
-  });
-
-  it('keeps looking slowly, not every poll, after the bounded wait', () => {
-    const onNoHost = vi.fn();
-    boot({ onNoHost });
-    vi.advanceTimersByTime(HOST_WAIT_MS + 100);
-    const lookups = vi.fn();
-    Object.defineProperty(win, 'skkuverse', { get: lookups, configurable: true });
-    vi.advanceTimersByTime(HOST_SLOW_POLL_MS * 5);
-    expect(lookups).toHaveBeenCalledTimes(5);
-    expect(onNoHost).toHaveBeenCalledTimes(1);
-  });
-
-  it('checks again on load and pageshow, between slow polls', async () => {
+  it('sends app.ready once, and speaks no game.* message', async () => {
+    const host = app();
+    host.install();
     boot();
-    await vi.advanceTimersByTimeAsync(HOST_WAIT_MS + 100);
-    hostArrives();
-    win.dispatchEvent(new Event('load'));
+    expect(host.methods()).toEqual([]);
     await settle();
-    expect(methods()).toEqual(['app.ready', 'game.ready']);
-    win.dispatchEvent(new Event('pageshow'));
-    await vi.advanceTimersByTimeAsync(HOST_SLOW_POLL_MS * 3);
-    expect(methods()).toEqual(['app.ready', 'game.ready']);
+    expect(host.methods()).toEqual(['app.ready']);
+    await vi.advanceTimersByTimeAsync(HOST_WAIT_MS * 2);
+    expect(host.methods()).toEqual(['app.ready']);
+    expect(App.info().inApp).toBe(true);
   });
 
-  it('treats a host that presents the page as a shell page as none', () => {
-    hostArrives('shell', ['haptic']);
-    const onNoHost = vi.fn();
-    boot({ onNoHost });
-    expect(onNoHost).toHaveBeenCalledTimes(1);
-    vi.advanceTimersByTime(HOST_WAIT_MS * 2);
-    win.dispatchEvent(new Event('load'));
-    expect(onNoHost).toHaveBeenCalledTimes(1);
-    expect(sent).toEqual([]);
-  });
-});
-
-describe('before game.init', () => {
-  it('refuses to start a run and ignores host events', async () => {
-    hostArrives();
-    const onPause = vi.fn();
-    const onRestart = vi.fn();
-    const { client, handlers } = boot({ onPause, onRestart });
-    await settle();
-    expect(client.init).toBeNull();
-    expect(client.start()).toBe(false);
-    send('game.pause');
-    send('game.restart');
-    expect(onPause).not.toHaveBeenCalled();
-    expect(onRestart).not.toHaveBeenCalled();
-    expect(methods()).toEqual(['app.ready', 'game.ready']);
-
-    send('game.init', { hi: 42, sound: false });
-    expect(handlers.onInit).toHaveBeenCalledWith({ hi: 42, sound: false });
-    expect(client.init).toEqual({ hi: 42, sound: false });
-    expect(client.start()).toBe(true);
-    expect(methods()).toEqual(['app.ready', 'game.ready', 'game.start']);
+  it('waits for a host that arrives late, as on a replaced Android document', async () => {
+    const host = app({ hostDelayMs: 4_000 });
+    host.install();
+    boot();
+    await vi.advanceTimersByTimeAsync(3_900);
+    expect(host.methods()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(host.methods()).toEqual(['app.ready']);
   });
 
-  it('ignores a malformed game.init', () => {
-    hostArrives();
-    const { client, handlers } = boot();
-    send('game.init', { hi: -1, sound: true });
-    expect(handlers.onInit).not.toHaveBeenCalled();
-    expect(client.start()).toBe(false);
-  });
-});
-
-describe('host events', () => {
-  function initialized(handlers: Partial<GameHandlers>) {
-    hostArrives();
-    const booted = boot(handlers);
-    send('game.init', { hi: 0, sound: true });
-    return booted;
-  }
-
-  it('obeys pause, resume, sound, reset and restart', () => {
+  it('connects a host injected after ready() gave up: app.ready, pause on hidden, the sound stops, resume on shown', async () => {
+    const host = app({ hostDelayMs: 15_000 });
+    host.install();
     const calls: string[] = [];
-    initialized({
+    boot({
       onPause: () => calls.push('pause'),
       onResume: () => calls.push('resume'),
-      onSound: (on) => calls.push(`sound:${on}`),
-      onReset: () => calls.push('reset'),
-      onRestart: () => calls.push('restart'),
+      onSilence: (silent) => calls.push(`silent:${silent}`),
     });
-    send('game.pause');
-    send('game.resume');
-    send('game.sound', { on: false });
-    send('game.sound', { on: 'no' });
-    send('game.reset');
-    send('game.restart');
-    send('game.revive');
-    send('game.explode');
-    expect(calls).toEqual(['pause', 'resume', 'sound:false', 'reset', 'restart']);
+    await vi.advanceTimersByTimeAsync(HOST_WAIT_MS + 1_000);
+    expect(host.methods()).toEqual([]);
+    expect(App.info().inApp).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(host.methods()).toEqual(['app.ready']);
+    expect(App.info().inApp).toBe(true);
+    host.visibility(false);
+    expect(calls).toEqual(['silent:true', 'pause']);
+    host.visibility(true);
+    expect(calls).toEqual(['silent:true', 'pause', 'silent:false', 'resume']);
   });
 
-  it('passes viewport changes on', () => {
-    const onViewport = vi.fn();
-    initialized({ onViewport });
-    const next = { ...VIEWPORT, safeArea: { ...VIEWPORT.safeArea, top: 0 } };
-    send('viewport.changed', next);
-    expect(onViewport).toHaveBeenLastCalledWith(next);
-    expect(css.get('--sv-inset-top')).toBe('0px');
+  it('takes Android’s back button from a host injected that late, as it does from one that came in time', async () => {
+    const host = app({ hostDelayMs: 15_000 });
+    host.install();
+    const onBack = vi.fn();
+    boot({ onBack });
+    await vi.advanceTimersByTimeAsync(HOST_WAIT_MS + 6_000);
+    expect(host.methods()).toEqual(['app.interceptBack', 'app.ready']);
+    expect(host.back()).toBe(true);
+    expect(onBack).toHaveBeenCalledOnce();
   });
 
-  it('installs no visibility handler: pausing is the host’s call', () => {
+  it('delivers what the host held after the entry module has run, so a handler may name what the module declares below', async () => {
+    const host = app();
+    host.install();
+    // The page was hidden while it loaded, so the host holds the event until app.ready.
+    host.visibility(false);
+    const calls: string[] = [];
+    bootGame({ onPause: () => calls.push(`pause ${later}`) });
+    const later = 'declared below bootGame';
+    await settle();
+    expect(calls).toEqual([`pause ${later}`]);
+  });
+
+  it('leaves a page playing on its own when no host appears, and says nothing', async () => {
+    const handlers = boot({ onResume: vi.fn(), onBack: vi.fn(), onSilence: vi.fn() });
+    await vi.advanceTimersByTimeAsync(HOST_WAIT_MS * 2);
+    expect(App.info().inApp).toBe(false);
+    for (const handler of Object.values(handlers)) expect(handler).not.toHaveBeenCalled();
+  });
+});
+
+describe('ready', () => {
+  it('tells the page once the host is connected and the app’s calls work, however late it comes', async () => {
+    const host = app({ hostDelayMs: 15_000 });
+    host.install();
+    const callable: boolean[] = [];
+    boot({ onReady: () => callable.push(App.canClose()) });
+    await vi.advanceTimersByTimeAsync(HOST_WAIT_MS + 1_000);
+    expect(callable).toEqual([]);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(callable).toEqual([true]);
+    host.visibility(false);
+    host.visibility(true);
+    expect(callable).toEqual([true]);
+  });
+
+  it('tells a host that is there at once, and says nothing in a browser or after the page stopped', async () => {
+    const host = app();
+    host.install();
+    const handlers = boot({ onReady: vi.fn() });
+    expect(handlers.onReady).not.toHaveBeenCalled();
+    await settle();
+    expect(handlers.onReady).toHaveBeenCalledOnce();
+
+    const stopped = vi.fn();
+    const late = app({ hostDelayMs: 2_000 });
+    late.install();
+    bootGame({ onPause: vi.fn(), onReady: stopped })();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(stopped).not.toHaveBeenCalled();
+  });
+
+  it('surfaces what onReady throws and still hears the app', async () => {
+    const host = app();
+    host.install();
+    const boom = new Error('onReady threw');
+    const seen = surfaced();
+    const handlers = boot({
+      onReady: () => {
+        throw boom;
+      },
+    });
+    await settle();
+    host.visibility(false);
+    seen.restore();
+    expect(seen.errors).toEqual([boom]);
+    expect(handlers.onPause).toHaveBeenCalledOnce();
+  });
+});
+
+describe('visibility', () => {
+  it('silences the audio and pauses when the page is hidden, then un-silences and resumes when it is shown', async () => {
+    const host = app();
+    host.install();
+    const calls: string[] = [];
+    boot({
+      onPause: () => calls.push('pause'),
+      onResume: () => calls.push('resume'),
+      onSilence: (silent) => calls.push(`silent:${silent}`),
+    });
+    await settle();
+    host.visibility(false);
+    expect(calls).toEqual(['silent:true', 'pause']);
+    host.visibility(true);
+    expect(calls).toEqual(['silent:true', 'pause', 'silent:false', 'resume']);
+  });
+
+  it('acts once per change: a repeat of what it was told, or the visible page it starts as, is nothing', async () => {
+    const host = app();
+    host.install();
+    const handlers = boot({ onResume: vi.fn(), onSilence: vi.fn() });
+    await settle();
+    host.visibility(true);
+    expect(handlers.onResume).not.toHaveBeenCalled();
+    host.visibility(false);
+    host.visibility(false);
+    expect(handlers.onPause).toHaveBeenCalledTimes(1);
+    host.visibility(true);
+    host.visibility(true);
+    expect(handlers.onResume).toHaveBeenCalledTimes(1);
+    expect(handlers.onSilence).toHaveBeenCalledTimes(2);
+  });
+
+  it('needs no onResume or onSilence: a page that resumes on a tap simply leaves them out', async () => {
+    const host = app();
+    host.install();
+    const handlers = boot();
+    await settle();
+    expect(() => {
+      host.visibility(false);
+      host.visibility(true);
+    }).not.toThrow();
+    expect(handlers.onPause).toHaveBeenCalledTimes(1);
+  });
+
+  it('installs no DOM visibility, focus or pagehide handler: the app says when the page is hidden', () => {
     const add = vi.spyOn(win, 'addEventListener');
-    initialized({ onPause: vi.fn() });
+    boot();
     const types = add.mock.calls.map(([type]) => type);
     expect(types).not.toContain('visibilitychange');
     expect(types).not.toContain('blur');
@@ -239,63 +241,42 @@ describe('host events', () => {
   });
 });
 
-describe('reporting', () => {
-  it('sends messages the host parses', async () => {
-    hostArrives();
-    const { client } = boot();
+describe('back', () => {
+  it('hears Android’s back button once the page passes onBack, and takes it from the host', async () => {
+    const host = app();
+    host.install();
+    const onBack = vi.fn();
+    boot({ onBack });
     await settle();
-    send('game.init', { hi: 0, sound: true });
-    client.start();
-    client.phase('running');
-    client.haptic('success');
-    client.layout({ x: 10, y: 20, width: 300, height: 400 });
-    client.over({ score: 850, ticks: 3600, hit: 'bus', revives: 1, revivesLeft: 1, validator: 'wave-run@1', telemetry: { pauses: 0 } });
-    expect(sent.map((s) => parseMessage(s))).toEqual([
-      { method: 'app.ready', params: {} },
-      { method: 'game.ready', params: {} },
-      { method: 'game.start', params: {} },
-      { method: 'game.phase', params: { phase: 'running' } },
-      { method: 'haptic.impact', params: { style: 'success' } },
-      { method: 'game.layout', params: { rect: { x: 10, y: 20, width: 300, height: 400 } } },
-      {
-        method: 'game.over',
-        params: { score: 850, ticks: 3600, hit: 'bus', revives: 1, revivesLeft: 1, validator: 'wave-run@1', telemetry: { pauses: 0 } },
-      },
-    ]);
+    expect(host.methods()).toEqual(['app.interceptBack', 'app.ready']);
+    expect(host.back()).toBe(true);
+    expect(onBack).toHaveBeenCalledTimes(1);
   });
 
-  it('is a no-op with no host', () => {
-    const { client } = boot();
-    client.phase('ready');
-    client.over({ score: 1, ticks: 1, hit: null, revives: 0, revivesLeft: 0 });
-    expect(sent).toEqual([]);
+  it('leaves the button to the host while the page passes no onBack', async () => {
+    const host = app();
+    host.install();
+    boot();
+    await settle();
+    expect(host.methods()).toEqual(['app.ready']);
+    expect(host.back()).toBe(false);
   });
 
-  it('is a no-op while the host is injected but the handshake is not done: the window before the next search tick', async () => {
-    const { client } = boot();
-    await vi.advanceTimersByTimeAsync(1_020);
-    hostArrives();
-    const rect = { x: 10, y: 20, width: 300, height: 400 };
-
-    expect(() => {
-      client.layout(rect);
-      client.haptic('light');
-      client.phase('ready');
-      client.over({ score: 1, ticks: 1, hit: null, revives: 0, revivesLeft: 0 });
-    }).not.toThrow();
-    expect(sent).toEqual([]);
-
-    await vi.advanceTimersByTimeAsync(60);
-    expect(methods()).toEqual(['app.ready', 'game.ready']);
-    client.layout(rect);
-    client.haptic('light');
-    expect(methods()).toEqual(['app.ready', 'game.ready', 'game.layout', 'haptic.impact']);
+  it('gives the button back when it stops', async () => {
+    const host = app();
+    host.install();
+    const onBack = vi.fn();
+    const stop = bootGame({ onPause: vi.fn(), onBack });
+    await settle();
+    stop();
+    expect(host.methods()).toEqual(['app.interceptBack', 'app.ready', 'app.interceptBack']);
+    expect(host.back()).toBe(false);
+    expect(onBack).not.toHaveBeenCalled();
   });
 });
 
-describe('the page guard and audio', () => {
-  it('installs the guard before the game listens', () => {
-    hostArrives();
+describe('the page guard', () => {
+  it('is installed before the game listens', () => {
     boot();
     let taps = 0;
     win.addEventListener('pointerdown', () => taps++);
@@ -305,38 +286,188 @@ describe('the page guard and audio', () => {
     expect(taps).toBe(1);
   });
 
-  it('opens audio on every press the player made, and never on a synthetic one', () => {
-    hostArrives();
-    const onAudioUnlock = vi.fn();
-    boot({ onAudioUnlock });
-    win.dispatchEvent(new Event('pointerdown'));
+  it('is installed by installPageGuard alone, once', () => {
+    installPageGuard();
+    installPageGuard();
+    let keys = 0;
+    win.addEventListener('keydown', () => keys++);
     win.dispatchEvent(new Event('keydown'));
-    expect(onAudioUnlock).not.toHaveBeenCalled();
-    win.dispatchEvent(trusted('pointerdown'));
     win.dispatchEvent(trusted('keydown'));
-    expect(onAudioUnlock).toHaveBeenCalledTimes(2);
+    expect(keys).toBe(1);
   });
 });
 
-describe('dispose', () => {
-  it('stops the slow search too', () => {
-    const { client } = boot();
-    vi.advanceTimersByTime(HOST_WAIT_MS + 100);
-    client.dispose();
-    hostArrives();
-    vi.advanceTimersByTime(HOST_SLOW_POLL_MS * 2);
-    win.dispatchEvent(new Event('load'));
-    expect(sent).toEqual([]);
+describe('stopping', () => {
+  it('stops before app.ready goes out, and sends none', async () => {
+    const host = app();
+    host.install();
+    const stop = bootGame({ onPause: vi.fn() });
+    stop();
+    await settle();
+    expect(host.methods()).toEqual([]);
   });
 
-  it('stops looking for the host and listening to it', () => {
+  it('stops listening to the host', async () => {
+    const host = app();
+    host.install();
     const onPause = vi.fn();
-    const { client } = boot({ onPause });
-    client.dispose();
-    hostArrives();
-    vi.advanceTimersByTime(1_000);
-    expect(sent).toEqual([]);
-    send('game.init', { hi: 0, sound: true });
-    expect(client.init).toBeNull();
+    const stop = bootGame({ onPause });
+    await settle();
+    stop();
+    host.visibility(false);
+    expect(onPause).not.toHaveBeenCalled();
+  });
+});
+
+describe('stopping while the host has not come', () => {
+  it('ends the search that goes on after ready() gave up, so a host that comes later hears nothing', async () => {
+    const host = app({ hostDelayMs: 15_000 });
+    host.install();
+    const stop = bootGame({ onPause: vi.fn() });
+    await vi.advanceTimersByTimeAsync(HOST_WAIT_MS + 1_000);
+    // The slow search, and the fake host's own timer for the injection.
+    expect(vi.getTimerCount()).toBe(2);
+    stop();
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(host.methods()).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('ends the search that ready() waits on, and leaves no promise hanging', async () => {
+    const stop = bootGame({ onPause: vi.fn() });
+    await settle();
+    expect(vi.getTimerCount()).toBe(1);
+    stop();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(App.info().inApp).toBe(false);
+  });
+
+  it('ends a search whose wait was zero, which gave up before bootGame could hold it', async () => {
+    const host = app({ hostDelayMs: 5_000 });
+    host.install();
+    const stop = bootGame({ onPause: vi.fn() }, { waitMs: 0 });
+    await settle();
+    expect(vi.getTimerCount()).toBe(2);
+    stop();
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(host.methods()).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('leaves the search to a page that follows readiness: the host that comes is still connected and announced', async () => {
+    const host = app({ hostDelayMs: 15_000 });
+    host.install();
+    const told = vi.fn();
+    onReadyChange(told);
+    const stop = bootGame({ onPause: vi.fn() });
+    await vi.advanceTimersByTimeAsync(HOST_WAIT_MS + 1_000);
+    stop();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(host.methods()).toEqual(['app.ready']);
+    expect(told).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a handler that throws', () => {
+  it('does not stop the next handler of the same event, and its error surfaces on a microtask', async () => {
+    const host = app();
+    host.install();
+    const calls: string[] = [];
+    const boom = new Error('onSilence threw');
+    boot({
+      onSilence: () => {
+        throw boom;
+      },
+      onPause: () => calls.push('pause'),
+      onResume: () => calls.push('resume'),
+    });
+    await settle();
+    const seen = surfaced();
+    host.visibility(false);
+    host.visibility(true);
+    seen.restore();
+    expect(calls).toEqual(['pause', 'resume']);
+    expect(seen.errors).toEqual([boom, boom]);
+  });
+
+  it('does not stop the app from hearing the next event: onResume throwing leaves onBack working', async () => {
+    const host = app();
+    host.install();
+    const onBack = vi.fn();
+    boot({
+      onResume: () => {
+        throw new Error('onResume threw');
+      },
+      onBack,
+    });
+    await settle();
+    const seen = surfaced();
+    host.visibility(false);
+    host.visibility(true);
+    expect(host.back()).toBe(true);
+    seen.restore();
+    expect(seen.errors).toHaveLength(1);
+    expect(onBack).toHaveBeenCalledOnce();
+  });
+
+  it('surfaces onBack’s error and leaves the back button taken', async () => {
+    const host = app();
+    host.install();
+    const boom = new Error('onBack threw');
+    boot({
+      onBack: () => {
+        throw boom;
+      },
+    });
+    await settle();
+    const seen = surfaced();
+    expect(host.back()).toBe(true);
+    expect(host.back()).toBe(true);
+    seen.restore();
+    expect(seen.errors).toEqual([boom, boom]);
+  });
+});
+
+describe('handlers', () => {
+  it('are called as methods of the object the page passed, so a handler may use this', async () => {
+    const host = app();
+    host.install();
+    const page = {
+      pauses: 0,
+      onPause() {
+        this.pauses += 1;
+      },
+    };
+    stops.push(bootGame(page));
+    await settle();
+    host.visibility(false);
+    expect(page.pauses).toBe(1);
+  });
+});
+
+describe('a handshake that breaks', () => {
+  it('surfaces the failure on a microtask instead of leaving an unhandled rejection', async () => {
+    const host = app();
+    host.install();
+    win.ReactNativeWebView = {
+      postMessage() {
+        throw new Error('the web view is gone');
+      },
+    };
+    const seen = surfaced();
+    boot();
+    await settle();
+    seen.restore();
+    expect(seen.errors).toEqual([expect.objectContaining({ name: 'MiniappError', code: 'internal' })]);
+  });
+
+  it('says nothing for a page in a browser, which only finds no host', async () => {
+    const seen = surfaced();
+    boot();
+    await vi.advanceTimersByTimeAsync(HOST_WAIT_MS * 2);
+    seen.restore();
+    expect(seen.errors).toEqual([]);
   });
 });

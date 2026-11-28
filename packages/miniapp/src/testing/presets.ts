@@ -1,4 +1,4 @@
-import { CAPABILITIES, type Capability, type ErrorCode, type GameInit, type Presentation, type Viewport } from '../protocol';
+import { CAPABILITIES, type Capability, type ErrorCode, type Presentation, type Viewport } from '../protocol';
 
 /**
  * A partial host state: what `createFakeHost` takes from a named preset. A field
@@ -7,22 +7,18 @@ import { CAPABILITIES, type Capability, type ErrorCode, type GameInit, type Pres
  * `createFakeHost` throws a `RangeError` for any other value.
  */
 export interface HostPreset {
-  /** How the host presents the page. A `game` host also serves the game methods. */
+  /** Which bar the host draws over the page. It grants nothing. */
   presentation?: Presentation;
   /** What the page's manifest declares. The host grants each one it supports. */
   capabilities?: readonly Capability[];
   /** Declared capabilities this host cannot serve, which a page meets as `unsupported`. */
   unsupported?: readonly Capability[];
   viewport?: Viewport;
-  /** What the host answers `game.ready` with, or `false` to leave `init()` to the test. */
-  init?: Partial<GameInit> | false;
   /**
    * Milliseconds before `install()` takes effect: the page boots first and the
    * host appears later. `Infinity` is a host that never appears.
    */
   hostDelayMs?: number;
-  /** Milliseconds the host waits before it answers `game.ready` with `game.init`. `Infinity` is never. */
-  initDelayMs?: number;
 }
 
 /**
@@ -55,9 +51,8 @@ export const IPHONE_VIEWPORT: Viewport = {
   chrome: 'glass',
 };
 
-/** Longer than `bootGame`'s `HOST_WAIT_MS` (10 s), so a game page gives up on the host before it appears. */
+/** Longer than `HOST_WAIT_MS` (10 s), so `App.ready()` gives up on the host before it appears. */
 const LATE_HOST_MS = 15_000;
-const SLOW_INIT_MS = 2_000;
 
 /** A preset and the sentence the docs give it. */
 export interface HostPresetEntry extends HostPreset {
@@ -66,7 +61,7 @@ export interface HostPresetEntry extends HostPreset {
 
 /**
  * The fixed presets. A preset presents the page as a game unless it says
- * otherwise, and the host serves the game methods to a game alone. Pass
+ * otherwise, which changes only the bar the host draws. Pass
  * `presentation: 'shell'` beside a preset to test a page the app's shell hosts.
  */
 export const HOST_PRESETS = {
@@ -88,18 +83,11 @@ export const HOST_PRESETS = {
     hostDelayMs: Infinity,
   },
   'late-host': {
-    note: `The host appears ${LATE_HOST_MS} ms after \`install()\`, later than a game page waits before it calls \`onNoHost\`.`,
+    note: `The host appears ${LATE_HOST_MS} ms after \`install()\`, later than \`App.ready()\` waits before it rejects with \`unsupported\`.`,
     presentation: 'game',
     capabilities: CAPABILITIES,
     viewport: IPHONE_VIEWPORT,
     hostDelayMs: LATE_HOST_MS,
-  },
-  'slow-init': {
-    note: `The host answers \`game.ready\` with \`game.init\` ${SLOW_INIT_MS} ms late.`,
-    presentation: 'game',
-    capabilities: CAPABILITIES,
-    viewport: IPHONE_VIEWPORT,
-    initDelayMs: SLOW_INIT_MS,
   },
 } as const satisfies Record<string, HostPresetEntry>;
 

@@ -12,10 +12,6 @@ audience: public
 Events the host sends every page. The page draws every screen, so the host
 tells it what the player did to the app around it, and the page decides.
 
-## Extended by
-
-- [`HostEvents`](HostEvents.md)
-
 ## Properties
 
 ### app.back

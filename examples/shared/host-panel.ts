@@ -23,17 +23,6 @@ export interface MethodNote {
 }
 
 export const METHOD_NOTES: Record<string, MethodNote> = {
-  'game.ready': { label: 'The page asks the app to start the game.' },
-  'game.init': { label: 'The app answers with its settings. No run starts before this.' },
-  'game.start': { label: 'A run began.' },
-  'game.phase': { label: 'The run moved to another phase.' },
-  'game.haptic': { label: 'The page asks for a tap of feedback.' },
-  'game.over': { label: 'The run ended. The app draws what comes next.', effect: 'sheet' },
-  'game.pause': { label: 'The app pauses the page.' },
-  'game.resume': { label: 'The app resumes the page.' },
-  'game.restart': { label: 'The app starts a new run.' },
-  'game.reset': { label: 'The app sends the page back to its title.' },
-  'game.sound': { label: 'The app changes the sound setting.' },
   'haptic.impact': { label: 'The page asks for a tap of feedback.', effect: 'shake' },
   'link.open': { label: 'The page asks the app to open a link.', effect: 'sheet' },
   'map.openPlace': { label: 'The page asks the app to open the map.', effect: 'map' },
@@ -253,7 +242,7 @@ export function mountHostPanel(options: PanelOptions): PanelHandle {
     }
   };
 
-  // The fake host announces its own events, such as the automatic game.init, to no one, so the log is polled.
+  // The fake host announces its own events, such as the ones it held until app.ready, to no one, so the log is polled.
   const interval = setInterval(poll, POLL_MS);
   poll();
 

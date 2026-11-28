@@ -11,9 +11,13 @@ pnpm ship __ID__ --preview
 
 ## How it reaches the app
 
-The page boots through `bootGame` from `@skkuverse/miniapp/game` and talks to
-the app only through it (spec G2). It has no backend (G3) and ships no headers
-of its own: `ship` writes the game headers (G4).
+The page boots through `bootGame` from `@skkuverse/miniapp/game` (spec G2), which
+tells it when it is hidden and when the player pressed back. The page draws every
+screen: the start, pause and result screens come from
+`@skkuverse/miniapp/game/ui`, and the app draws only its bar. The pause and result
+screens draw Leave only while the app can close the page (`App.canClose()`), and
+`onReady` redraws them when a slow app connects. It has no backend (G3)
+and ships no headers of its own: `ship` writes the game headers (G4).
 
 ## Deployment
 

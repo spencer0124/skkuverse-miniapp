@@ -23,6 +23,7 @@ const MODULES = {
   'miniapp/src': '@skkuverse/miniapp',
   'miniapp/src/protocol': '@skkuverse/miniapp/protocol',
   'miniapp/src/game': '@skkuverse/miniapp/game',
+  'miniapp/src/game/ui': '@skkuverse/miniapp/game/ui',
   'miniapp/src/manifest': '@skkuverse/miniapp/manifest',
   'miniapp/src/react': '@skkuverse/miniapp/react',
   'miniapp/src/react/ui': '@skkuverse/miniapp/react/ui',
