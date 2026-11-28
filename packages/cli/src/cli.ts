@@ -10,7 +10,7 @@
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { checkApp } from './check.ts';
-import { findRoot, namedRoot } from './config.ts';
+import { findRoot, namedRoot, PROJECT_PREFIX } from './config.ts';
 import { parseBackend, parsePresentation, scaffold } from './new.ts';
 import { report, reportJson } from './report.ts';
 import { checkRepo, type PackageReport } from './repo.ts';
@@ -73,9 +73,8 @@ function main(argv: string[]): number {
       if (id === undefined || positionals.length > 1) throw new Error('usage: new <id> --presentation game|shell [--backend firebase]');
       const presentation = parsePresentation(values.presentation);
       const dir = scaffold(root(), id, { presentation, backend: parseBackend(values.backend) });
-      const prefix = presentation === 'shell' ? 'miniapp-' : 'game-';
       console.log(`created ${dir}`);
-      console.log(`next: add "${id}" to deploy.config.json "apps" (project ${prefix}${id}), pnpm install, then ask the platform maintainers to register it`);
+      console.log(`next: add "${id}" to deploy.config.json "apps" (project ${PROJECT_PREFIX[presentation]}${id}), pnpm install, then ask the platform maintainers to register it`);
       return 0;
     }
     default:
