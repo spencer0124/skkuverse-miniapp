@@ -22,7 +22,7 @@ export function judgeN1(visits: readonly Visit[]): Finding[] {
       findings.push({
         rule: 'N1',
         level: 'error',
-        message: `${trigger} ${via === 'popup' ? 'opened a popup on' : 'navigated to'} ${url} with no link.open for it. Inside the app, leave the page through openUrl() or handleLinkClick()`,
+        message: `${trigger} ${via === 'popup' ? 'opened a popup on' : 'navigated to'} ${url} with no link.open for it. Inside the app, leave the page through Link.open() or Link.handleClick()`,
       });
     }
     if (visit.unclicked > 0) {

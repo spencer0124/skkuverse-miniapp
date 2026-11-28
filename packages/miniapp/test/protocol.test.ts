@@ -25,10 +25,27 @@ describe('parseMessage', () => {
     });
     expect(msg({ method: 'analytics.track', params: { event: 'spin' } })).not.toBeNull();
     expect(msg({ method: 'app.ready' })).toEqual({ method: 'app.ready', params: {} });
+    expect(msg({ method: 'app.close' })).toEqual({ method: 'app.close', params: {} });
+    expect(msg({ method: 'app.interceptBack', params: { enabled: true } })).toEqual({ method: 'app.interceptBack', params: { enabled: true } });
     expect(msg({ method: 'shell.set', params: { statusBar: 'light' } })).toEqual({
       method: 'shell.set',
       params: { statusBar: 'light' },
     });
+  });
+
+  it('passes the fields a method takes whole through as parsed JSON, which may carry an own __proto__ key', () => {
+    const track = parseMessage('{"method":"analytics.track","params":{"event":"spin","params":{"__proto__":{"polluted":true},"n":1}}}');
+    const trackParams = (track as unknown as { params: { params: object } }).params.params;
+    expect(Object.hasOwn(trackParams, '__proto__')).toBe(true);
+    expect('polluted' in trackParams).toBe(false);
+
+    const call = parseMessage('{"id":"r1","method":"backend.call","params":{"fn":"echo","data":{"__proto__":{"polluted":true}}}}');
+    const data = (call as unknown as { params: { data: object } }).params.data;
+    expect(Object.hasOwn(data, '__proto__')).toBe(true);
+    // Why the contract says a host must not merge them: the merge sets the target's prototype to what the page sent.
+    const merged = Object.assign({}, data) as { polluted?: boolean };
+    expect(merged.polluted).toBe(true);
+    expect(Object.hasOwn(merged, 'polluted')).toBe(false);
   });
 
   it('keeps only validated params', () => {
@@ -52,11 +69,16 @@ describe('parseMessage', () => {
     expect(parseMessage('x'.repeat(5000))).toBeNull();
   });
 
-  it('returns requests whatever their method, so the app can answer unsupported', () => {
+  it('returns requests whatever their method, so the app can answer unsupported or invalid_params', () => {
     expect(msg({ id: 'r1-abc', method: 'ads.showRewarded', params: {} })).toEqual({
       id: 'r1-abc',
       method: 'ads.showRewarded',
-      params: {},
+      params: null,
+    });
+    expect(msg({ id: 'r1-abc', method: 'ads.showRewarded', params: { placement: 'revive' } })).toEqual({
+      id: 'r1-abc',
+      method: 'ads.showRewarded',
+      params: { placement: 'revive' },
     });
     expect(msg({ id: 'bad id!', method: 'x' })).toBeNull();
   });

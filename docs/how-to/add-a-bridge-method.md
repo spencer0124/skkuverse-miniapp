@@ -13,7 +13,7 @@ audience: internal
 
 ## Overview
 
-A method is one entry in the `METHODS` registry, one SDK wrapper, and one handler in the app. The envelope does not change. Names are `<namespace>.<verb>`, for example `ads.showRewarded`.
+A method is one entry in the `METHODS` registry, one call on an SDK domain, and one handler in the app. The envelope does not change. Names are `<namespace>.<verb>`, for example `ads.showRewarded`.
 
 - **Notification**: the page sends and forgets. Use it when the page never needs to know what happened.
 - **Request**: the app answers exactly once. Use it when the page needs a result, a refusal or a failure.
@@ -26,21 +26,22 @@ A method is one entry in the `METHODS` registry, one SDK wrapper, and one handle
 ## Steps
 
 1. **Declare it.** Add one entry to `METHODS` in `packages/miniapp/src/protocol/methods.ts`, and its guard to `guards` in `params.ts`.
-   - `grant` is the capability a manifest declares to unlock it, or `game` for a method of the game lifecycle. A new capability is a name in `CAPABILITIES` in `capability.ts`, and every capability must unlock at least one method.
+   - `grant` is the capability a manifest declares to unlock it, `game` for a method of the game lifecycle, or `every-page` for a method the host serves to any page it hosts, such as `app.close`. A new capability is a name in `CAPABILITIES` in `capability.ts`, and every capability must unlock at least one method.
    - `kind: 'notify'` for a notification, which carries no timeout. `kind: 'request'` for a request, which needs `timeoutMs`: seconds for data, minutes for anything the user watches or types.
    - `maxParamsBytes` is the limit on `JSON.stringify(params)` in UTF-8 bytes. The guard returns the params rebuilt from their declared fields, or null.
    - Put a comment above the entry. Its first sentence is the Notes column of the table in the protocol reference.
-2. **Wrap it.** Add a typed function in `packages/miniapp/src/sdk/` and export it from `src/index.ts`.
-   - Check `isGranted(method)` first, and give a browser fallback or a clear `unsupported` path.
-   - Requests go through `request(method, params, { timeoutMs })`, and the method's own timeout applies when you pass none.
-3. **Test it.** Add the method's valid and invalid params to `CASES` in `test/methods.test.ts`, which then tests its guard and its limit, and a transport case in `test/sdk.test.ts`. Run `pnpm build && pnpm typecheck && pnpm test && pnpm lint`.
+2. **Wrap it.** Add a member to a domain in `packages/miniapp/src/sdk/`, such as `Haptic.impact`, or a new domain file with an `isSupported()`, and export the domain from `src/index.ts`.
+   - Send with `notify(method, params)` or `request(method, params, { timeoutMs })` from `transport.ts`, and nothing else. They hold the call to what the host serves before any message leaves the page: `not_ready` before `App.ready()` resolves, `not_declared` or `unsupported` for a capability the host does not grant, and `invalid_params` for params over the limit or refused by the guard. A domain adds no check of its own and no browser fallback.
+   - `isSupported()` reads whether a call would pass the gate now, which is once `App.ready()` has resolved and the host grants it, with `isCallable(method)`. Hooks follow it through `onReadyChange`.
+   - A request's own timeout applies when you pass none.
+3. **Test it.** Add the method's valid and invalid params to `CASES` in `test/methods.test.ts`, which then tests its guard and its limit, and a case through the fake host in `test/domains.test.ts`. Run `pnpm build && pnpm typecheck && pnpm test && pnpm lint`.
 4. **Document it.** Run `pnpm docs:gen`. The tables in [protocol](../reference/protocol.md) come from `METHODS`, and a notification with no SDK sender fails the run.
 5. **Release the SDK.** Add a `minor` changeset and follow [release-packages](release-packages.md).
 6. **Implement it in the app.** In skkuverse-app, handle the method in `apps/mobile/src/features/mini-app/dispatch.ts`.
    - Grant it with `grantState(entry, page)` from the registry, so a page that does not declare its capability is refused with that state.
    - Answer every request exactly once, including errors.
    - Bump `@skkuverse/miniapp` there so `parseMessage` knows the new method.
-7. **Ship the app before relying on it.** A page must check `hasCapability(capability)` before offering the feature. An older app reports the capability `unsupported`, and a page built for it still runs, reduced.
+7. **Ship the app before relying on it.** A page must check the domain's `isSupported()` before offering the feature. An older app reports the capability `unsupported`, and a page built for it still runs, reduced.
 
 ## Troubleshooting
 
@@ -49,8 +50,9 @@ A method is one entry in the `METHODS` registry, one SDK wrapper, and one handle
 | A request always rejects with `not_declared` | The page's manifest does not declare the method's capability | Declare it in the manifest the registry holds |
 | A request always rejects with `unsupported` | The page declares the capability and the app cannot serve it | Ship the app that handles the method |
 | A request always rejects with `timeout` | The app never answers it | Every branch of the handler must reply, errors included |
-| A notification is silently dropped | Its params fail the guard in `METHODS`, or are over the method's limit, or the app's `parseMessage` is from an older SDK | Check the params; bump the SDK in the app |
-| A request rejects with `invalid_params` | Its params fail the method's guard | Check the params against the table in the protocol reference |
+| A call throws `invalid_params` before it is sent | Its params fail the guard in `METHODS`, are over the method's limit, or cannot be serialized | Check the params against the table in the protocol reference |
+| A notification is silently dropped | The app's `parseMessage` is from an older SDK | Bump the SDK in the app |
+| A request rejects with `invalid_params` from the app | A page that did not use the SDK sent params the guard refuses | Check the params against the table in the protocol reference |
 
 ## Related
 

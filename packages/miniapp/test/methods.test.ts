@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   callableName,
   CAPABILITIES,
+  capabilityState,
   findMethod,
   grantState,
   METHODS,
@@ -35,6 +36,8 @@ const CASES: Record<Method, { valid: Record<string, unknown>; invalid: Record<st
   },
   'analytics.track': { valid: { event: 'spin', params: { n: 1 } }, invalid: [{}, { event: '' }, { event: 'spin', params: [] }] },
   'app.ready': { valid: {}, invalid: [] },
+  'app.close': { valid: {}, invalid: [] },
+  'app.interceptBack': { valid: { enabled: true }, invalid: [{}, { enabled: 'yes' }, { enabled: 1 }] },
   'shell.set': { valid: { statusBar: 'light' }, invalid: [{}, { bar: 'top' }, { statusBar: 'green' }] },
   'backend.call': {
     valid: { fn: 'submit', data: { score: 120 } },
@@ -79,12 +82,28 @@ describe('the method registry', () => {
     }
   });
 
-  it('unlocks every method with a capability or the game presentation, and every capability unlocks one', () => {
+  it('unlocks every method with a capability, the game presentation or every page, and every capability unlocks one', () => {
     const grants = new Set<string>(METHODS.map((entry) => entry.grant));
     for (const capability of CAPABILITIES) expect(grants.has(capability), capability).toBe(true);
     for (const entry of METHODS) {
-      expect(entry.grant === 'game' || (CAPABILITIES as readonly string[]).includes(entry.grant), entry.name).toBe(true);
+      const known = entry.grant === 'game' || entry.grant === 'every-page' || (CAPABILITIES as readonly string[]).includes(entry.grant);
+      expect(known, entry.name).toBe(true);
     }
+  });
+
+  it('serves the app namespace to every page, so no manifest has to declare what a page needs to start, close or take the back button', () => {
+    const app = METHODS.filter((entry) => entry.name.startsWith('app.'));
+    expect(app.map((entry) => entry.name)).toEqual(['app.ready', 'app.close', 'app.interceptBack']);
+    for (const entry of app) {
+      expect(entry.grant, entry.name).toBe('every-page');
+      expect(entry.kind, entry.name).toBe('notify');
+    }
+  });
+
+  it('closes the every-page set at three methods: a page cannot detect one, so adding a fourth is a decision to take elsewhere', () => {
+    // WHY: a host's map has no key for `every-page`, so a page could not tell a host that lacks a new one from a host that has it. A method that every page may use later takes a capability key instead.
+    const everyPage = METHODS.filter((entry) => entry.grant === 'every-page').map((entry) => entry.name);
+    expect([...everyPage].sort()).toEqual(['app.close', 'app.interceptBack', 'app.ready']);
   });
 
   it('keeps the game lifecycle behind the game presentation, not behind a capability', () => {
@@ -113,16 +132,16 @@ describe.each(METHODS.map((entry) => [entry.name] as const))('%s', (name) => {
     const parsed = parseMessage(message(name, { ...valid, stray: 1 }));
     expect(parsed).not.toBeNull();
     if (entry.kind === 'notify') expect(parsed).toEqual({ method: name, params: entry.guard(valid) });
-    else expect(parsed).toMatchObject({ id: 'r1-abc', method: name });
+    else expect(parsed).toEqual({ id: 'r1-abc', method: name, params: entry.guard(valid) });
     expect(entry.guard(valid)).not.toBeNull();
   });
 
   it.each(invalid.map((params) => [JSON.stringify(params), params] as const))('refuses %s', (_label, params) => {
     expect(entry.guard(params)).toBeNull();
     const parsed = parseMessage(message(name, params));
-    // A notification has no answer, so a bad one is dropped. A request is kept, so the app can answer invalid_params.
+    // A notification has no answer, so a bad one is dropped. A request is kept with no params, so the app can answer invalid_params.
     if (entry.kind === 'notify') expect(parsed).toBeNull();
-    else expect(parsed).toMatchObject({ id: 'r1-abc', method: name });
+    else expect(parsed).toEqual({ id: 'r1-abc', method: name, params: null });
   });
 
   it('accepts params of exactly its cap and drops one byte more', () => {
@@ -153,11 +172,11 @@ describe('parseMessage', () => {
     expect(parseMessage(wire({ method: 'haptic.impact', params: { style: 'light' }, junk: '가'.repeat(6_000) }))).toBeNull();
   });
 
-  it('keeps a request for a method it does not know, at the small cap', () => {
+  it('keeps a request for a method it does not know, with no params, at the small cap', () => {
     expect(parseMessage(wire({ id: 'r1', method: 'demo.echo', params: { n: 1 } }))).toEqual({
       id: 'r1',
       method: 'demo.echo',
-      params: { n: 1 },
+      params: null,
     });
     const atCap = padded({}, 2048)!;
     expect(parseMessage(wire({ id: 'r1', method: 'demo.echo', params: atCap }))).not.toBeNull();
@@ -181,6 +200,49 @@ describe('parseMessage', () => {
       expect(parseMessage(wire({ method: 'haptic.impact', params: { style } }))).toEqual({ method: 'haptic.impact', params: { style } });
     }
     expect(parseMessage(wire({ method: 'game.haptic', params: { style: 'light' } }))).toBeNull();
+  });
+});
+
+describe('parseMessage, a request', () => {
+  it('hands the app the params its guard rebuilt and never the page\'s own object', () => {
+    const sent = { fn: 'submit', data: { score: 3 }, stray: 'x' };
+    const parsed = parseMessage(wire({ id: 'r1', method: 'backend.call', params: sent }));
+    expect(parsed).toEqual({ id: 'r1', method: 'backend.call', params: { fn: 'submit', data: { score: 3 } } });
+    expect(parsed && 'params' in parsed && parsed.params).not.toHaveProperty('stray');
+  });
+
+  it('is dropped when its params outweigh the method\'s limit, though it carries an id: the SDK answers invalid_params before it is sent', () => {
+    const over = { fn: 'submit', data: 'x'.repeat(findMethod('backend.call')!.maxParamsBytes) };
+    expect(parseMessage(wire({ id: 'r1', method: 'backend.call', params: over }))).toBeNull();
+    expect(parseMessage(wire({ id: 'r1', method: 'ads.showRewarded', params: { placement: 'x'.repeat(2048) } }))).toBeNull();
+  });
+});
+
+describe('parseMessage, a payload JSON.stringify cannot take', () => {
+  it('survives the deepest object the size limit lets through', () => {
+    // 3,000 levels is 15 KB: under the message limit, and far deeper than any page nests.
+    const deep = JSON.parse(`{"a":`.repeat(3_000) + '1' + '}'.repeat(3_000));
+    expect(() => parseMessage(wire({ method: 'analytics.track', params: { event: 'x', params: deep } }))).not.toThrow();
+  });
+
+  it('returns null where the engine\'s stack gives out inside JSON.stringify, as Hermes\'s does on a deep payload', () => {
+    const real = JSON.stringify;
+    const spy = vi.spyOn(JSON, 'stringify').mockImplementation((value, ...rest) => {
+      if (value !== null && typeof value === 'object' && 'event' in value && (value as { event: unknown }).event === 'deep') {
+        throw new RangeError('Maximum call stack size exceeded');
+      }
+      return real(value, ...(rest as [never, never]));
+    });
+    try {
+      const raw = wire({ method: 'analytics.track', params: { event: 'deep' } });
+      expect(parseMessage(raw)).toBeNull();
+      expect(parseMessage(wire({ id: 'r1', method: 'backend.call', params: { fn: 'deep', event: 'deep' } }))).toBeNull();
+      // The same message parses once the engine copes.
+      spy.mockRestore();
+      expect(parseMessage(raw)).toEqual({ method: 'analytics.track', params: { event: 'deep' } });
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 
@@ -218,10 +280,72 @@ describe('grantState', () => {
     expect(grantState(haptic, page('shell', ['haptic'], []))).toBe('unsupported');
   });
 
+  it('reads a capability its map leaves out as unsupported, as a host older than the SDK would', () => {
+    const older: PageGrants = { presentation: 'shell', capabilities: { haptic: 'granted' } };
+    expect(grantState(findMethod('haptic.impact')!, older)).toBe('granted');
+    expect(grantState(findMethod('share.open')!, older)).toBe('unsupported');
+    expect(grantState(findMethod('backend.call')!, older)).toBe('unsupported');
+    expect(grantState(findMethod('ads.showRewarded')!, { presentation: 'shell', capabilities: {} })).toBe('unsupported');
+  });
+
+  it('reads a state it does not know as unsupported', () => {
+    const odd = { presentation: 'shell', capabilities: { haptic: 'maybe', link: 7, share: null, map: 'GRANTED' } } as unknown as PageGrants;
+    for (const method of ['haptic.impact', 'link.open', 'share.open', 'map.openPlace'] as const) {
+      expect(grantState(findMethod(method)!, odd), method).toBe('unsupported');
+    }
+  });
+
+  it('serves an every-page and a game method to a page whose map is empty', () => {
+    const empty: PageGrants = { presentation: 'game', capabilities: {} };
+    expect(grantState(findMethod('app.ready')!, empty)).toBe('granted');
+    expect(grantState(findMethod('game.ready')!, empty)).toBe('granted');
+    expect(grantState(findMethod('game.ready')!, { presentation: 'shell', capabilities: {} })).toBe('not_declared');
+  });
+
+  it('grants an every-page method to any page, declaring nothing', () => {
+    for (const name of ['app.ready', 'app.close', 'app.interceptBack'] as const) {
+      expect(grantState(findMethod(name)!, page('shell', [], [])), name).toBe('granted');
+      expect(grantState(findMethod(name)!, page('game', [], [])), name).toBe('granted');
+    }
+  });
+
   it('grants a game method to a game and to nothing else', () => {
     const ready = findMethod('game.ready')!;
     expect(grantState(ready, page('game', [], []))).toBe('granted');
     expect(grantState(ready, page('shell', [...CAPABILITIES], [...CAPABILITIES]))).toBe('not_declared');
+  });
+});
+
+describe('capabilityState', () => {
+  it('returns the state a map names, and unsupported for a key it leaves out or a value that is no state', () => {
+    expect(capabilityState({ haptic: 'granted', link: 'not_declared', share: 'unsupported' }, 'haptic')).toBe('granted');
+    expect(capabilityState({ haptic: 'granted', link: 'not_declared', share: 'unsupported' }, 'link')).toBe('not_declared');
+    expect(capabilityState({ haptic: 'granted', link: 'not_declared', share: 'unsupported' }, 'share')).toBe('unsupported');
+    expect(capabilityState({ haptic: 'granted' }, 'map')).toBe('unsupported');
+    expect(capabilityState({}, 'ads.rewarded')).toBe('unsupported');
+    for (const bad of ['maybe', '', 'Granted', 0, 1, true, null, undefined, {}, []]) {
+      expect(capabilityState({ haptic: bad }, 'haptic'), String(bad)).toBe('unsupported');
+    }
+  });
+});
+
+describe('capabilityState, with a map that inherits', () => {
+  it('reads a key the map inherits as unsupported: only an own key is a grant', () => {
+    const inherited = Object.create({ haptic: 'granted', link: 'granted' }) as Record<string, unknown>;
+    inherited.link = 'not_declared';
+    expect(capabilityState(inherited, 'haptic')).toBe('unsupported');
+    expect(capabilityState(inherited, 'link')).toBe('not_declared');
+    expect(grantState(findMethod('haptic.impact')!, { presentation: 'shell', capabilities: inherited })).toBe('unsupported');
+  });
+
+  it('is not granted a capability by a polluted Object.prototype', () => {
+    Object.defineProperty(Object.prototype, 'share', { value: 'granted', configurable: true, enumerable: false });
+    try {
+      expect(capabilityState({}, 'share')).toBe('unsupported');
+      expect(capabilityState({ haptic: 'granted' }, 'share')).toBe('unsupported');
+    } finally {
+      delete (Object.prototype as Record<string, unknown>).share;
+    }
   });
 });
 

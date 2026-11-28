@@ -13,6 +13,6 @@ test('a page that gives up on onNoHost breaks run-starts when the host comes lat
   const result = await runContract({ html, load: () => import('./fixtures/dead-on-no-host') }, { hostDelayMs: LATE_HOST_MS });
   expect(result.violations).toEqual([]);
   expect(result.problems.map((p) => p.rule)).toEqual(['run-starts']);
-  expect(result.host.methods()).toEqual(['game.ready']);
+  expect(result.host.methods()).toEqual(['app.ready', 'game.ready']);
   expect(() => assertContract(result)).toThrow(/run-starts: run 1 \(a press on the title\) sent no game\.start/);
 });

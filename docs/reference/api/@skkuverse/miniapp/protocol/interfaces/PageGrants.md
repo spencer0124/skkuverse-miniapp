@@ -15,7 +15,7 @@ What a host knows about the page it hosts.
 
 ### capabilities
 
-> `readonly` **capabilities**: `Readonly`\<`Record`\<[`Capability`](../README.md#capability), [`CapabilityState`](../README.md#capabilitystate)\>\>
+> `readonly` **capabilities**: [`CapabilityMap`](../README.md#capabilitymap)
 
 ***
 

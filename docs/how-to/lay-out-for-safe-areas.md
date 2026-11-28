@@ -56,7 +56,7 @@ Do not use `env(safe-area-inset-*)` directly. It reads zero on recent Android We
 4. **Choose the top from the shell.** With `header: opaque` in `public/skkuverse.json` the page starts below the header and `--sv-inset-top` is 0. With `header: overlay` the page starts at the top of the screen:
    - On `glass`, paint something worth seeing up there, because the header blurs it.
    - On `opaque`, the header's buttons float on your page, so keep that band plain.
-5. **Follow changes in JavaScript layouts.** Canvas games and other JS layouts read `getViewport()` or `useViewport()` and follow `viewport.changed`. CSS variables update on their own.
+5. **Follow changes in JavaScript layouts.** Canvas games and other JS layouts read `Viewport.get()` or `useViewport()` and follow `viewport.changed` through `Viewport.subscribe()`. CSS variables update on their own.
 6. **Check it.** Pass `mockViewport` to `MiniappRoot` in development to see a phone-shaped inset on the desktop:
 
    ```tsx

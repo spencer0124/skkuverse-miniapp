@@ -212,38 +212,67 @@ function topLevelFunctions(source, checker) {
   return found;
 }
 
-/** The top-level functions each top-level function calls, resolved by symbol so a local of the same name is not mistaken for one. */
-function callGraph(tops, checker) {
-  const bySymbol = new Map([...tops].map(([node, top]) => [top.symbol, node]));
-  const edges = new Map();
-  for (const node of tops.keys()) {
-    const callees = new Set();
-    const visit = (child) => {
-      if (ts.isCallExpression(child) && ts.isIdentifier(child.expression)) {
-        const target = bySymbol.get(checker.getSymbolAtLocation(child.expression));
-        if (target !== undefined) callees.add(target);
-      }
-      ts.forEachChild(child, visit);
-    };
-    visit(node);
-    edges.set(node, callees);
-  }
-  return edges;
+/** The top-level functions `node` calls directly, resolved by symbol so a local of the same name is not mistaken for one. */
+function calledTops(node, bySymbol, checker) {
+  const callees = new Set();
+  const visit = (child) => {
+    if (ts.isCallExpression(child) && ts.isIdentifier(child.expression)) {
+      const target = bySymbol.get(checker.getSymbolAtLocation(child.expression));
+      if (target !== undefined) callees.add(target);
+    }
+    ts.forEachChild(child, visit);
+  };
+  visit(node);
+  return callees;
 }
 
-/** Where a call sits: an object method of a typed object, or the top-level function around it. `undefined` when docs-gen has no name for it. */
+/** The top-level functions each top-level function calls. */
+function callGraph(tops, checker) {
+  const bySymbol = new Map([...tops].map(([node, top]) => [top.symbol, node]));
+  return new Map([...tops.keys()].map((node) => [node, calledTops(node, bySymbol, checker)]));
+}
+
+const isObjectMember = (node) =>
+  (ts.isMethodDeclaration(node) && ts.isObjectLiteralExpression(node.parent)) ||
+  (ts.isPropertyAssignment(node) && ts.isObjectLiteralExpression(node.parent) && isFunctionValue(node.initializer));
+
+/**
+ * What names the object an object-literal method belongs to: the type it is checked against, or the constant it
+ * initializes (`export const Haptic = { impact() {} }`). `undefined` for an object docs-gen has no name for.
+ */
+function ownerName(literal, checker) {
+  const type = checker.getContextualType(literal);
+  const typed = type?.aliasSymbol?.name ?? type?.getSymbol()?.name;
+  if (typed !== undefined) return typed.startsWith('__') ? undefined : typed;
+  let up = literal.parent;
+  while (up !== undefined && (ts.isAsExpression(up) || ts.isSatisfiesExpression(up) || ts.isParenthesizedExpression(up))) up = up.parent;
+  return up !== undefined && ts.isVariableDeclaration(up) && ts.isIdentifier(up.name) ? up.name.text : undefined;
+}
+
+/** Where a call sits: an object method of a named object, or the top-level function around it. `undefined` when docs-gen has no name for it. */
 function enclosingFunction(node, tops, checker) {
   for (let up = node.parent; up !== undefined; up = up.parent) {
-    const isMethod = ts.isMethodDeclaration(up) && ts.isObjectLiteralExpression(up.parent);
-    const isProperty = ts.isPropertyAssignment(up) && ts.isObjectLiteralExpression(up.parent) && isFunctionValue(up.initializer);
-    if (isMethod || isProperty) {
-      const type = checker.getContextualType(up.parent);
-      const owner = type?.aliasSymbol?.name ?? type?.getSymbol()?.name;
-      return owner === undefined || owner.startsWith('__') ? undefined : { member: `${owner}.${memberName(up)}()` };
+    if (isObjectMember(up)) {
+      const owner = ownerName(up.parent, checker);
+      return owner === undefined ? undefined : { member: `${owner}.${memberName(up)}()` };
     }
     if (tops.has(up)) return { top: up };
   }
   return undefined;
+}
+
+/** Every method of a named object literal in the file, as `Owner.method()`. */
+function objectMembers(source, checker) {
+  const found = [];
+  const visit = (node) => {
+    if (isObjectMember(node)) {
+      const owner = ownerName(node.parent, checker);
+      if (owner !== undefined) found.push({ name: `${owner}.${memberName(node)}()`, node });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
 }
 
 /**
@@ -276,8 +305,9 @@ export function registryEntries(file, name) {
 /**
  * The page-side functions that send each wire method: every `<callee>('<method>', ...)` call in the files, `notify` by
  * default, named by the exported function it sits in, by the exported functions that reach it through private helpers,
- * or `Type.method()` for an object method. A call in a place docs-gen cannot name is an error. `spec` is a file, or a
- * folder ending in a slash for every `.ts` file in it.
+ * or `Owner.method()` for a method of an object, which is named by its type or by the constant it initializes, and
+ * which a private helper's call is credited to as well. A call in a place docs-gen cannot name is an error. `spec` is a
+ * file, or a folder ending in a slash for every `.ts` file in it.
  */
 export function methodSenders(spec, base = root, callees = ['notify']) {
   const found = new Map();
@@ -285,6 +315,8 @@ export function methodSenders(spec, base = root, callees = ['notify']) {
     const { source, checker } = program(file, base);
     const tops = topLevelFunctions(source, checker);
     const edges = callGraph(tops, checker);
+    const bySymbol = new Map([...tops].map(([node, top]) => [top.symbol, node]));
+    const members = objectMembers(source, checker);
     const reaches = (from, target) => {
       const seen = new Set();
       const walk = (node) => {
@@ -302,6 +334,10 @@ export function methodSenders(spec, base = root, callees = ['notify']) {
         if (where?.member !== undefined) names.push(where.member);
         if (where?.top !== undefined) {
           for (const [candidate, top] of tops) if (top.exported && reaches(candidate, where.top)) names.push(`${top.name}()`);
+          for (const { name, node: member } of members) {
+            const helpers = [...calledTops(member, bySymbol, checker)].filter((helper) => !tops.get(helper).exported);
+            if (helpers.some((helper) => reaches(helper, where.top))) names.push(name);
+          }
         }
         const method = node.arguments[0].text;
         if (names.length === 0) {

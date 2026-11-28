@@ -8,9 +8,9 @@ import {
   ZERO_VIEWPORT,
   type Capability,
   type ErrorCode,
-  type GameHostEvent,
-  type GameHostEvents,
   type GameInit,
+  type HostEvent,
+  type HostEvents,
   type PageGrants,
   type PageMessage,
   type Response,
@@ -36,7 +36,11 @@ export type ContractEntry =
  * A capability is `granted` when the page declares it and the host supports it,
  * `unsupported` when it declares it and `unsupported` names it, and
  * `not_declared` otherwise. A request for a method the host does not grant is
- * answered with that state as its error code.
+ * answered with that state as its error code, and a notification for one is
+ * dropped: it is logged, and nothing follows from it.
+ *
+ * Like the app, the host holds every event until the page sends `app.ready`
+ * and delivers them then, in order, so an early `app.back` is not lost.
  */
 export interface FakeHostOptions extends HostPreset {
   /** A named host state: `granted`, `nothing-granted`, `no-host`, `late-host` or `slow-init`. */
@@ -70,8 +74,15 @@ export interface FakeHost {
   cssVar(name: string): string | undefined;
   /** Called for each page message as it arrives. Returns the unsubscribe function. */
   onMessage(callback: (message: PageMessage | null, raw: string) => void): () => void;
-  /** Deliver a game event, as `hostDeliverScript` would. */
-  send<E extends GameHostEvent>(event: E, data: GameHostEvents[E]): void;
+  /**
+   * Deliver an event, as `hostDeliverScript` would, or hold it until the page
+   * sends `app.ready`, which is when the app delivers what it held.
+   */
+  send<E extends HostEvent>(event: E, data: HostEvents[E]): void;
+  /** The player pressed Android's back button. True when the page intercepts it, so it hears `app.back`; false when the host did its default. */
+  back(): boolean;
+  /** The page was hidden or shown again. */
+  visibility(visible: boolean): void;
   init(init?: Partial<GameInit>): void;
   pause(): void;
   resume(): void;
@@ -136,7 +147,7 @@ function checkModes(modes: FailureModes): void {
 /** The capability a request method needs, which a failure mode on it grants. */
 function capabilityOf(method: string): Capability | undefined {
   const entry = findMethod(method);
-  return entry === undefined || entry.grant === 'game' ? undefined : entry.grant;
+  return entry === undefined || entry.grant === 'game' || entry.grant === 'every-page' ? undefined : entry.grant;
 }
 
 /** The first message's method, for a log line: a cancellation has none. */
@@ -175,6 +186,10 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
   const css = new Map<string, string>();
   const timers = new Set<ReturnType<typeof setTimeout>>();
   let page: PageGrants = { presentation, capabilities: resolveCapabilities([], []) };
+  /** Events the page may not hear yet: it has not sent `app.ready`. */
+  const held: { event: string; data: unknown }[] = [];
+  let pageReady = false;
+  let intercepting = false;
   let installed = false;
   let installScheduled = false;
   let epoch = 0;
@@ -210,7 +225,17 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
     win.skkuverse.receive(JSON.stringify(wire));
   };
 
-  const deliver = (event: string, data: unknown) => send(event, data, { event, data });
+  const deliver = (event: string, data: unknown) => {
+    if (!installed) throw new Error(`${event} sent before the fake host was installed`);
+    if (pageReady) send(event, data, { event, data });
+    else held.push({ event, data });
+  };
+
+  /** The page said `app.ready`: the host delivers what it held, in order. */
+  const release = () => {
+    pageReady = true;
+    for (const { event, data } of held.splice(0)) send(event, data, { event, data });
+  };
 
   const respond = (response: Response) => send('response', response, response);
 
@@ -230,12 +255,12 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
   const refuse = (id: string, code: ErrorCode, message: string) =>
     after(0, () => respond({ id, ok: false, error: { code, message } }));
 
-  const answer = (id: string, method: string, params: Record<string, unknown>) => {
+  const answer = (id: string, method: string, params: Record<string, unknown> | null) => {
     const entry = findMethod(method);
     if (entry?.kind !== 'request') return refuse(id, 'unsupported', `${method} is not a request method`);
     const state = grantState(entry, page);
     if (state !== 'granted') return refuse(id, state, `${method} is ${state} for this page`);
-    if (entry.guard(params) === null) return refuse(id, 'invalid_params', `${method} got params its guard rejects`);
+    if (params === null) return refuse(id, 'invalid_params', `${method} got params its guard rejects`);
     const mode = take(method);
     if (mode === 'timeout') return;
     if (typeof mode === 'string') return refuse(id, mode, `${method} was answered ${mode} by the fake host`);
@@ -247,7 +272,11 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
     log.push({ from: 'page', raw, message });
     for (const listener of listeners) listener(message, raw);
     if (message === null || 'cancel' in message) return;
-    if (message.id !== undefined) answer(message.id, message.method, message.params);
+    if (message.id !== undefined) return answer(message.id, message.method, message.params);
+    // A notification the page may not send is dropped: the host acts on nothing but a granted one.
+    if (grantState(findMethod(message.method)!, page) !== 'granted') return;
+    if (message.method === 'app.ready') release();
+    if (message.method === 'app.interceptBack') intercepting = message.params.enabled;
     if (autoInit && message.method === 'game.ready') after(initDelayMs, () => init(autoInit));
   };
 
@@ -304,6 +333,12 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
       deliver(event, data);
     },
     init,
+    back() {
+      if (!intercepting) return false;
+      deliver('app.back', {});
+      return true;
+    },
+    visibility: (visible) => deliver('app.visibility', { visible }),
     pause: () => deliver('game.pause', {}),
     resume: () => deliver('game.resume', {}),
     sound: (on) => deliver('game.sound', { on }),
@@ -335,6 +370,7 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
       epoch += 1;
       for (const timer of timers) clearTimeout(timer);
       timers.clear();
+      held.length = 0;
       installScheduled = false;
     },
     async flush() {

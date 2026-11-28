@@ -86,6 +86,11 @@ function parseRect(value: unknown): GameRect | null {
   return { x, y, width, height };
 }
 
+/** A plain key that does not shadow what every object inherits: `toString`, `valueOf` and the rest. */
+function isStatKey(key: string): boolean {
+  return STAT_KEY.test(key) && !(key in Object.prototype);
+}
+
 /** A small map of finite numbers under plain keys, rebuilt; anything else is null. */
 function parseStats(value: unknown, maxKeys: number): GameStats | null {
   if (!isRecord(value)) return null;
@@ -93,7 +98,7 @@ function parseStats(value: unknown, maxKeys: number): GameStats | null {
   if (entries.length === 0 || entries.length > maxKeys) return null;
   const out: Record<string, number> = {};
   for (const [key, n] of entries) {
-    if (!STAT_KEY.test(key) || !isFiniteNumber(n)) return null;
+    if (!isStatKey(key) || !isFiniteNumber(n)) return null;
     out[key] = n;
   }
   return out;
@@ -163,6 +168,11 @@ export const guards = {
   },
 
   appReady: (): Record<string, never> => ({}),
+
+  appClose: (): Record<string, never> => ({}),
+
+  appInterceptBack: (p: Record<string, unknown>): { enabled: boolean } | null =>
+    typeof p.enabled === 'boolean' ? { enabled: p.enabled } : null,
 
   shellSet: (p: Record<string, unknown>): ShellPatch | null => parseShellPatch(p),
 

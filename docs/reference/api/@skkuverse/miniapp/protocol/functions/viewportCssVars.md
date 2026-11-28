@@ -19,7 +19,7 @@ top, bottom, left and right. `data-sv-chrome` carries `chrome`.
 
 ### viewport
 
-[`Viewport`](../../interfaces/Viewport.md)
+[`Viewport`](../interfaces/Viewport.md)
 
 ## Returns
 

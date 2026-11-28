@@ -9,10 +9,10 @@ audience: public
 
 # Function: useViewport()
 
-> **useViewport**(): [`Viewport`](../../interfaces/Viewport.md)
+> **useViewport**(): [`Viewport`](../../protocol/interfaces/Viewport.md)
 
 The current viewport, re-rendering when the app reports a change.
 
 ## Returns
 
-[`Viewport`](../../interfaces/Viewport.md)
+[`Viewport`](../../protocol/interfaces/Viewport.md)

@@ -45,7 +45,7 @@ Three things used to be copied into every miniapp: the design system, the bridge
 | `@skkuverse/tokens` | Colours, type, spacing and radius, hash-checked copies of the app's token files | `packages/tokens` |
 | `@skkuverse/ui` | The web port of the SKKU Design System | `packages/ui` |
 | `@skkuverse/miniapp/protocol` | The wire contract: messages, parser, shell manifest, viewport, and the scripts the app injects | `packages/miniapp/src/protocol` |
-| `@skkuverse/miniapp` | The page-side SDK: every function safe to call anywhere | `packages/miniapp/src/sdk`, `transport.ts` |
+| `@skkuverse/miniapp` | The page-side SDK: domains such as `Haptic` and `Link`, each with an `isSupported()` | `packages/miniapp/src/sdk`, `transport.ts` |
 | `@skkuverse/miniapp/game` | `bootGame` and the page guard, what a game page boots through | `packages/miniapp/src/game` |
 | `@skkuverse/miniapp/manifest` | The manifest schema: a page's presentation, the capabilities the host may grant it, and its backend, parsed strictly. The only entry that imports `zod` | `packages/miniapp/src/manifest` |
 | `@skkuverse/miniapp/testing` | The fake game host, the game contract and the bound fixtures, for tests | `packages/miniapp/src/testing` |

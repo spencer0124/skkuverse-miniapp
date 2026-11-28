@@ -9,7 +9,7 @@ audience: public
 
 # Interface: GameClient
 
-What a page reports through. Every call is a no-op outside a game host.
+What a page reports through. Every call is a no-op outside a game host, and before its `App.ready()` has resolved.
 
 ## Properties
 
