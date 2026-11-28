@@ -49,7 +49,8 @@ Three things used to be copied into every miniapp: the design system, the bridge
 | `@skkuverse/miniapp/game` | `bootGame` and the page guard, what a game page boots through | `packages/miniapp/src/game` |
 | `@skkuverse/miniapp/game/ui` | The start, pause, result and rewarded-offer screens a game page draws, in plain DOM, with their stylesheet | `packages/miniapp/src/game/ui` |
 | `@skkuverse/miniapp/manifest` | The manifest schema: a page's presentation, the capabilities the host may grant it, and its backend, parsed strictly. The only entry that imports `zod` | `packages/miniapp/src/manifest` |
-| `@skkuverse/miniapp/testing` | The fake host, the protocol contract and the bound fixtures, for tests | `packages/miniapp/src/testing` |
+| `@skkuverse/miniapp/testing` | The fake host, built from one manifest and speaking the app's JSON wire, the protocol contract and the bound fixtures, for tests | `packages/miniapp/src/testing` |
+| `@skkuverse/miniapp/testing/firebase` | The fake host's `backend.call` handler for a Firebase Functions emulator. It uses `fetch` and imports no package | `packages/miniapp/src/testing/firebase.ts` |
 | `@skkuverse/miniapp/react` | `MiniappRoot` and hooks | `packages/miniapp/src/react` |
 | `@skkuverse/miniapp/react/ui` | SDS-styled components such as `MapButton` | `packages/miniapp/src/react/ui` |
 | `@skkuverse/miniapp-cli` | `check`, `new` and `ship`: the checker of the miniapp spec, the scaffold templates and the deploy | `packages/cli` |

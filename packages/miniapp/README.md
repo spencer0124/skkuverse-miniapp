@@ -50,7 +50,7 @@ App.ready().then(
 - `@skkuverse/miniapp/react/ui` holds `MapButton`, which needs `@skkuverse/ui`.
 - `@skkuverse/miniapp/game` holds `bootGame`, which a game page boots through, and the page guard.
 - `@skkuverse/miniapp/game/ui` holds the start, pause and result screens a game page draws in plain DOM, and `@skkuverse/miniapp/game/ui/style.css` their stylesheet.
-- `@skkuverse/miniapp/testing` holds a fake host and the protocol contract, for tests.
+- `@skkuverse/miniapp/testing` holds a fake host and the protocol contract, for tests. `@skkuverse/miniapp/testing/firebase` is its optional backend handler for a Firebase Functions emulator.
 - `@skkuverse/miniapp/fixtures/bounds.json` holds the pinned score bounds of the ranked games.
 
 ```ts

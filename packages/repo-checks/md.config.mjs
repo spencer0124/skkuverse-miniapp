@@ -116,16 +116,14 @@ function senders() {
 }
 
 /**
- * The fake host's presets and failure-mode notes, read from the built `./testing` entry. The tables are data in the
- * code, so a doc reads the values the host runs on instead of a description of them. `Infinity` is not JSON, so it
- * crosses as the string `"Infinity"`.
+ * The fake host's failure notes, read from the built `./testing` entry. The table is data in the code, so a doc reads
+ * the notes the host ships with instead of a description of them.
  */
-function testingData() {
+function failureNotes() {
   const dist = path.join(root, 'packages/miniapp/dist/testing/index.js');
   if (!fs.existsSync(dist)) throw new Error('packages/miniapp/dist/testing/index.js is missing. Run `pnpm build` first.');
   const script = `import * as t from ${JSON.stringify(pathToFileURL(dist).href)};
-    const data = { presets: t.HOST_PRESETS, failures: t.FAILURE_MODE_NOTES, every: [...t.HOST_PRESETS.granted.capabilities].sort() };
-    process.stdout.write(JSON.stringify(data, (key, value) => (value === Infinity ? 'Infinity' : value)));`;
+    process.stdout.write(JSON.stringify(t.FAILURE_NOTES));`;
   return JSON.parse(execFileSync('node', ['--input-type=module', '-e', script], { encoding: 'utf8' }));
 }
 
@@ -341,23 +339,11 @@ export const transforms = {
 
   'docs-index': ({ folder }) => docsIndex(folder),
 
-  'host-presets': () => {
-    const { presets, every } = testingData();
-    const viewport = (preset) =>
-      preset.viewport === undefined ? '-' : `inset top ${preset.viewport.safeArea.top + preset.viewport.contentSafeArea.top} px, bottom ${preset.viewport.safeArea.bottom + preset.viewport.contentSafeArea.bottom} px`;
-    const declares = (preset) => {
-      if (preset.capabilities === undefined || preset.capabilities.length === 0) return 'none';
-      return [...preset.capabilities].sort().join() === every.join() ? 'every capability' : sentenceList(preset.capabilities.map(code));
-    };
-    const rows = Object.entries(presets).map(([name, preset]) => [code(name), preset.presentation ?? '-', declares(preset), viewport(preset), preset.note]);
-    return table(['Preset', 'Presents as', 'Declares', 'Viewport', 'What it is'], rows);
-  },
-
   'failure-modes': () => {
-    const { failures } = testingData();
+    const failures = failureNotes();
     const label = { code: 'ErrorCode', timeout: "'timeout'", dropped: "'dropped'", slowMs: '{ slowMs: number }', lateMs: '{ lateMs: number }' };
     return table(
-      ['Failure mode', 'What the page sees'],
+      ['Failure', 'What the page sees'],
       Object.entries(failures).map(([name, note]) => [code(label[name] ?? name), note]),
     );
   },

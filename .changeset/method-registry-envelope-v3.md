@@ -9,5 +9,3 @@ The envelope gains `cancel { id }` and the error codes `unsupported`, `not_decla
 `game.haptic` merges into `haptic.impact`, which takes the seven styles and needs the `haptic` capability, so `GameHapticStyle` is gone. `game.revive` and its `onRevive` handler are gone, and so is `GAME_PROTOCOL`. `app.ready` and `shell.set` need the `shell` capability.
 
 `./protocol` exports `callableName(id, fn)`, `mini_<id with "-" as "_">_<fn>`, with `ID_PATTERN` and `FUNCTION_NAME_PATTERN`, and `CAPABILITIES` and `Capability` move there from `./manifest`, which still exports them. `./manifest` refuses a function whose callable name passes the 63 characters Cloud Functions allows.
-
-`createFakeHost` takes `presentation`, `capabilities` (what the manifest declares) and `unsupported`, in place of a list of method names. It answers a request for a method whose capability is not `granted` with that state as the error code, and `invalid_params` or `unsupported` for params its guard refuses or a method it does not list. A failure mode is an error code, `'timeout'` or `{ slowMs }`, and names a request method.

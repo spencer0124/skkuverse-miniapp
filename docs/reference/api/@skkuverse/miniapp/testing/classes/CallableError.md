@@ -9,9 +9,9 @@ audience: public
 
 # Class: CallableError
 
-Thrown by a `CallableStub` to fail the call. The page's `Backend.call` rejects with a `MiniappError` whose `code` is
-`backend` and whose `data.code` is `code`, as the app reports a callable's own error code, such as Firebase's
-`permission-denied`. Any other error a stub throws is answered `internal`.
+Thrown by a `backend.call` handler to fail the call. The page's `Backend.call` rejects with a `MiniappError` whose
+`code` is `backend` and whose `data.code` is `code`, as the app reports a callable's own error code, such as
+Firebase's `permission-denied`.
 
 ## Extends
 

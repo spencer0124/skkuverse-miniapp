@@ -187,6 +187,14 @@ The params each request carries, keyed by method.
 
 ***
 
+### RequestResults
+
+> **RequestResults** = `{ [M in RequestMethod]: ResultOf[M] }`
+
+The `result` of each request's successful response, keyed by method.
+
+***
+
 ### Response
 
 > **Response** = \{ `id`: `string`; `ok`: `true`; `result`: `unknown`; \} \| \{ `error`: [`ProtocolError`](interfaces/ProtocolError.md); `id`: `string`; `ok`: `false`; \}

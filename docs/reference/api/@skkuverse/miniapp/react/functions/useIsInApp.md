@@ -11,6 +11,8 @@ audience: public
 
 > **useIsInApp**(): `boolean`
 
+Whether the page runs in the app: false until the host is there, and true after, with no remount.
+
 ## Returns
 
 `boolean`

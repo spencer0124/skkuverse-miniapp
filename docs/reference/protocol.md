@@ -496,7 +496,8 @@ The screens take their sizes, radius, text and default colors from `@skkuverse/t
 
 `@skkuverse/miniapp/testing` is for tests, never for a page:
 
-- `createFakeHost()` stands in for the host. It runs the real `hostBootstrapScript`, records what the page posts, holds every event until the page sends `app.ready`, and sends events (`visibility()`, `back()`, `setViewport()` and `send()`). It takes handlers for the methods that return something, described below. A message the page may not send is logged and acted on by nothing, as the app drops it: a page that still posts a `game.*` message gets no answer, and a request for one is answered `unsupported`. It needs a `window`, from a browser, jsdom or a test's own stub. It runs the bootstrap with `new Function`, so it cannot run under the production game headers.
+- `createFakeHost()` stands in for the host. It is built from one manifest, the handlers for the requests it answers, and the failures it plays. It speaks the app's wire: the page posts a JSON string to `window.ReactNativeWebView.postMessage`, and every ack, answer and event reaches the page as the JSON `window.skkuverse.receive` takes, the string `hostDeliverScript` delivers. It defines `window.skkuverse` and the CSS variables by a call, where the app injects `hostBootstrapScript` as a string, so the host runs under `default-src 'self'` with no `unsafe-eval`, and a test holds what it defines to what the script defines. It records what the page posts, holds every event until the page sends `app.ready`, and sends events (`visibility()`, `back()`, `setViewport()` and `send()`). A message the page may not send is logged and acted on by nothing, as the app drops it: a page that still posts a `game.*` message gets no answer, and a request for one is answered `unsupported`. It needs a `window`, from a browser, jsdom or a test's own stub.
+- `@skkuverse/miniapp/testing/firebase` is a second, optional entry with `firebaseEmulatorBackend()`, a `backend.call` handler that calls the callables on a running Firebase Functions emulator. It imports no package.
 - `checkGameContract(host.log)` and `assertGameContract(host.log)` hold a page to the contract and name each rule it broke, listed below.
 - `BOUND_FIXTURES` are the pinned bound points of the ranked games, which the games' bound tests and tests outside this repository both assert. They are also published as plain JSON, `@skkuverse/miniapp/fixtures/bounds.json`, for a CommonJS consumer: `require` it, or `import` it `with { type: 'json' }` from an ES module.
 
@@ -508,82 +509,84 @@ The contract's rules, by the name `checkGameContract` reports:
 
 <!-- docs-gen:end contract-rules -->
 
-### Hosts and failures to test against
+### What a fake host is built from
 
-`createFakeHost` takes a `preset`, a named host state, and `failureModes`, a table of what the host does to the request methods it names. `presentation` says how the host presents the page, `capabilities` is what the page's manifest declares, and `unsupported` names declared capabilities the host cannot serve. A page is tested against the hosts and failures it will meet without the real app:
-
-```ts
-import { createFakeHost } from '@skkuverse/miniapp/testing';
-
-const host = createFakeHost({ preset: 'granted', failureModes: { 'backend.call': 'busy' } });
-host.install();
-
-host.use({ 'backend.call': 'rate_limited' }, { once: true });
-host.resetHandlers();
-host.dispose();
-```
-
-The presets and the failure modes are two tables. A field passed beside `preset` wins over the preset's, so `createFakeHost({ preset: 'granted', capabilities: [] })` keeps the iPhone viewport and declares nothing. A preset presents the page as a game unless it says otherwise, so a page the app's shell hosts passes `presentation: 'shell'` beside it.
-
-<!-- docs-gen:begin host-presets -->
-
-| Preset | Presents as | Declares | Viewport | What it is |
-| --- | --- | --- | --- | --- |
-| `granted` | game | every capability | inset top 91 px, bottom 34 px | Presents the page as a game and declares every capability, on the iPhone viewport. |
-| `nothing-granted` | shell | none | inset top 91 px, bottom 34 px | The host is there and the page declares no capability, so every SDK call takes its fallback. |
-| `no-host` | - | none | - | No host ever appears: `install()` does nothing, as in a plain browser. |
-| `late-host` | game | every capability | inset top 91 px, bottom 34 px | The host appears 15000 ms after `install()`, later than `App.ready()` waits before it rejects with `unsupported`. |
-
-<!-- docs-gen:end host-presets -->
-
-A failure mode changes only the method it names, and only a request method can be named. A named method joins the host's grants: its capability is declared and supported, because the SDK rejects a request for a method the host does not grant before it posts anything, and without that every failure mode would measure the grant check. A request with no mode is acked and then answered by its handler: `null` for `backend.call` when the host has no `backend` option, and `{ granted: false, reason: 'unavailable' }` for `ads.showRewarded` when it has no script.
-
-Three options give the host handlers, and each one declares and grants the capability it serves:
+`createFakeHost` takes one options object. A page is tested against the hosts and failures it will meet without the real app:
 
 ```ts
-import { CallableError, createFakeHost } from '@skkuverse/miniapp/testing';
+import { CallableError, createFakeHost, IPHONE_VIEWPORT } from '@skkuverse/miniapp/testing';
 
 let grants = 0;
 const host = createFakeHost({
-  presentation: 'game',
-  capabilities: ['leaderboard'],
-  // The manifest's backend.functions, each with the stub that stands in for its callable.
-  backend: {
-    submit: (data) => {
+  // What the registry holds for the page: a manifest `parseManifest` returned fits, and so does this much of one.
+  manifest: {
+    id: 'wave-run',
+    presentation: 'game',
+    capabilities: ['backend', 'ads.rewarded', 'leaderboard'],
+    backend: { kind: 'firebase', functions: ['submit'] },
+  },
+  // How the host answers each request method, typed by the method's params and result.
+  handlers: {
+    'backend.call': ({ fn, data }) => {
       if (typeof data !== 'object' || data === null) throw new CallableError('invalid-argument');
-      return { accepted: true };
+      return { fn, accepted: true };
     },
+    'ads.showRewarded': ({ placement }) => ({ granted: true, rewardId: `test-${placement}-${++grants}` }),
   },
-  // How each ad ends, and which placements have an ad loaded when the page is ready.
-  ads: {
-    showRewarded: ({ placement }) => ({ granted: true, rewardId: `test-${placement}-${++grants}` }),
-    available: { revive: true },
-  },
+  // What the host does to a request method instead of answering it.
+  failures: { 'backend.call': 'busy' },
+  adsAvailable: { revive: true },
+  viewport: IPHONE_VIEWPORT,
 });
 host.install();
+
+host.fail({ 'backend.call': 'rate_limited' }, { once: true });
+host.resetFailures();
+host.dispose();
 ```
 
-- `backend` maps each function name to a stub, called with the `data` of the `backend.call`, which may be async. The stub's return value is the result. Throw `CallableError(code)` to fail as a callable that threw does: the page's call rejects with `backend` and `data.code` set to `code`. Any other error is answered `internal`. A name that is not a key is refused with `not_declared`, with no ack, as the app refuses a name the manifest does not list.
-- `ads.showRewarded` returns the outcome of each ad: a grant with a new `rewardId`, since the app never repeats one, or a decline. Without a script, every ad is `{ granted: false, reason: 'unavailable' }`, even on a host that has no `ads` option. A script that throws or rejects is answered `internal`, as a stub that throws anything but `CallableError` is. `ads.available` is the availability the host sends when the page is ready, and `send('ads.availability', { placement, available })` changes it later. For a placement named `true`, the host also sends `available: false` as its ad starts showing and `true` once the ad ended, as the app does when the next one has loaded, so a page sees its offer turn off and on. It sends no `true` after an ad that ended `no_fill`, because none was ready. The host refuses a concurrent `ads.showRewarded` with `busy` and no ack, and never grants for two ads at once, and `rate_limited` named as an error for `ads.showRewarded` throws, because pacing is a scripted decline. `grants` lists each grant the host issued, recorded before the host answered, so a test can check that the `rewardId` a page hands its backend is one the host issued. A grant stays in the list when the page cancelled after the ad started. A test ad id never appears: the page names a placement and the host holds the unit.
+- `manifest` has the fields of a v3 manifest the host reads: `id`, `presentation`, `capabilities` and `backend`, each with a default: an id of its own, a game, no capability and no backend. The host derives the injected capability map from it: a capability is `granted` when the manifest declares it and the host supports it, `unsupported` when it declares it and `unsupported` names it, and `not_declared` otherwise, so `not_declared` wins when both apply. `createFakeHost` throws for a manifest the parser would refuse: `backend` goes with `backend.kind` `firebase` and with nothing else. For `firebase`, a `backend.call` may name only a function in `backend.functions`, and the host refuses any other name with `not_declared` and no ack, as the app does. Handlers and failures never grant a capability: a page that did not declare `backend` meets `not_declared` whatever `handlers['backend.call']` does.
+- `handlers` is keyed by request method names from `METHODS`, and a name that is not one throws. A handler gets the request's params as the method's guard rebuilt them, and a second argument, `{ id }`, the manifest's. It returns the response's `result`, and may be async. A request with no handler is acked and then answered `null` for `backend.call`, and `{ granted: false, reason: 'unavailable' }` for `ads.showRewarded`.
+- `failures` is keyed the same way, and its values are the rows of the table below. It changes only the method it names.
+- `unsupported` names declared capabilities the host cannot serve, which a page meets as `unsupported`.
+- `viewport` defaults to all zeros. `IPHONE_VIEWPORT` is the app's shell on an iPhone, with its status bar, header and home indicator.
+- `hostDelayMs` is how long after `install()` the host appears. A page that booted first meets the host late, as Android's WebView can after a slow load: `App.ready()` gives up with `unsupported` after its wait (`HOST_WAIT_MS`), goes on looking, and finishes its handshake when the host comes, and `MiniappRoot` lifts its browser gate with no reload. `Infinity` is a host that never appears, as in a plain browser. A delay is `Infinity` or 0 to 2147483647 ms, and `createFakeHost` throws a `RangeError` naming the field for any other value, since `setTimeout` would fire at once.
+
+Three features have host-side rules, and the fake host plays them:
+
+- `backend.call`: throw `CallableError(code)` from the handler to fail as a callable that threw does. The page's call rejects with `backend` and `data.code` set to `code`. Any other error is answered `internal`, as an ad script that throws is.
+- `ads.showRewarded` returns the outcome of each ad: a grant with a new `rewardId`, since the app never repeats one, or a decline. A script that throws or rejects is answered `internal`. `adsAvailable` is the availability the host sends when the page is ready, for a page that declares `ads.rewarded`, and `send('ads.availability', { placement, available })` changes it later. For a placement named `true`, the host also sends `available: false` as its ad starts showing and `true` once the ad ended, as the app does when the next one has loaded, so a page sees its offer turn off and on. It sends no `true` after an ad that ended `no_fill`, because none was ready. The host refuses a concurrent `ads.showRewarded` with `busy` and no ack, and never grants for two ads at once, and `rate_limited` named as an error for `ads.showRewarded` throws, because pacing is a scripted decline. `grants` lists each grant the host issued, recorded before the host answered, so a test can check that the `rewardId` a page hands its backend is one the host issued. A grant stays in the list when the page cancelled after the ad started. A test ad id never appears: the page names a placement and the host holds the unit.
 - `leaderboardOpen` and `closeLeaderboard()` stand for the ranking screen. When the page sends `leaderboard.open`, the host hides the page (`app.visibility { visible: false }`), and `closeLeaderboard()` brings the player back (`{ visible: true }`). A second `leaderboard.open` while the ranking is open does nothing.
+
+To run a page against a real backend, pass the emulator handler. It POSTs `{ "data": … }` to `http://<host>:<port>/<projectId>/<region>/<callableName(id, fn)>`, the callable protocol of [Firebase](https://firebase.google.com/docs/functions/callable-reference), and resolves the response's `result`. An `error` response becomes a `CallableError` whose code is the status as Firebase's client names it (`PERMISSION_DENIED` is `permission-denied`), and an emulator that is not running is `unavailable`. It uses `fetch`, not the `firebase` package:
+
+```ts
+import { createFakeHost } from '@skkuverse/miniapp/testing';
+import { firebaseEmulatorBackend } from '@skkuverse/miniapp/testing/firebase';
+
+createFakeHost({
+  manifest: { id: 'demo', presentation: 'game', capabilities: ['backend'], backend: { kind: 'firebase', functions: ['echo'] } },
+  handlers: { 'backend.call': firebaseEmulatorBackend({ projectId: 'demo-skkuverse', region: 'us-central1' }) },
+}).install();
+```
 
 The host also enforces the grants it reports. A request for a method whose capability is not `granted` gets an error response whose code is the state, `not_declared` or `unsupported`. A request that names a method the registry does not list, or a notify method, gets `unsupported`, and a request whose params fail the guard gets `invalid_params`. Each of these refusals is a response with no ack, and every other request is acked before it is answered.
 
 <!-- docs-gen:begin failure-modes -->
 
-| Failure mode | What the page sees |
+| Failure | What the page sees |
 | --- | --- |
-| `ErrorCode` | The request rejects at once with a `MiniappError` whose `code` is the mode. The host acks it first, except for a refusal (`unsupported`, `not_declared`, `invalid_params`, `busy` and `rate_limited`). `timeout` is the exception, below. `ads.showRewarded` paces ads with a `rate_limited` decline and never the error code, so naming it there throws. |
+| `ErrorCode` | The request rejects at once with a `MiniappError` whose `code` is the failure. The host acks it first, except for a refusal (`unsupported`, `not_declared`, `invalid_params`, `busy` and `rate_limited`). `timeout` is the exception, below. `ads.showRewarded` paces ads with a `rate_limited` decline and never the error code, so naming it there throws. |
 | `'timeout'` | The host acks the request and never answers, so it rejects with `timeout` after its own `timeoutMs`, the method's by default, counted from the ack. `ads.showRewarded` has no timeout, so its page waits until its `signal` aborts. |
 | `'dropped'` | The host never takes the request: no ack and no answer. It rejects with `internal` after `ACK_TIMEOUT_MS`, whatever its own `timeoutMs`. |
-| `{ slowMs: number }` | The host acks the request, then answers after the given milliseconds with the request's handler result, which is `null` for `backend.call` with no `backend` option and a decline for `ads.showRewarded` with no script. An ad starts showing after the delay, so a cancel before then drops it. |
+| `{ slowMs: number }` | The host acks the request, then answers after the given milliseconds with the request's handler result. An ad starts showing after the delay, so a cancel before then drops it. |
 | `{ lateMs: number }` | The host takes the request after the given milliseconds: no ack until then. If the page gave up first and cancelled, the host drops the request and does nothing for it. |
 
 <!-- docs-gen:end failure-modes -->
 
 A `cancel` the page sends is logged and remembered, and the host answers nothing for that request: not a response it was about to send, such as the outcome of an ad. `{ lateMs }` shows the case the ack window is for, a request the host reaches late. If the page cancelled before then, the host drops the request and nothing it would have done happens, so a test can check that no ad is shown after the page gave up.
 
-`use(overrides, { once })` layers modes over `failureModes`. The newest override of a method wins, a `once` override answers the next request to its method only, and `resetHandlers()` drops every override. `use()` on a host that is already installed throws for a method the host does not grant, because the bootstrap froze the capability map: name the method in `failureModes`, or call `use()` before `install()`. The host logs each ack as the event `ack` and each answer as the event `response`.
+`fail(failures, { once })` layers failures over the ones passed at creation. The newest override of a method wins, a `once` override answers the next request to its method only, and `resetFailures()` drops every override. Every message the host sends is logged with the JSON that crossed, so a test can assert the envelope itself: the host logs each ack as the event `ack` and each answer as the event `response`.
 
 ## Outside the app
 
