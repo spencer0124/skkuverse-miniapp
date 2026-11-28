@@ -9,15 +9,15 @@ audience: public
 
 # Function: hasCapability()
 
-> **hasCapability**(`method`): `boolean`
+> **hasCapability**(`capability`): `boolean`
 
-Whether the app grants `method` to this page.
+Whether the app grants this page `capability`.
 
 ## Parameters
 
-### method
+### capability
 
-[`Method`](../README.md#method)
+`"haptic"` \| `"link"` \| `"map"` \| `"miniapp"` \| `"share"` \| `"analytics"` \| `"shell"` \| `"backend"` \| `"ads.rewarded"`
 
 ## Returns
 

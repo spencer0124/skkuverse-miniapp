@@ -46,18 +46,6 @@ How long `bootGame` looks every `HOST_POLL_MS` before it calls `onNoHost`.
 
 ## References
 
-### GAME\_PROTOCOL
-
-Re-exports [GAME_PROTOCOL](../protocol/README.md#game_protocol)
-
-***
-
-### GameHapticStyle
-
-Re-exports [GameHapticStyle](../protocol/README.md#gamehapticstyle)
-
-***
-
 ### GameInit
 
 Re-exports [GameInit](../protocol/interfaces/GameInit.md)
@@ -85,6 +73,12 @@ Re-exports [GameRect](../protocol/interfaces/GameRect.md)
 ### GameStats
 
 Re-exports [GameStats](../protocol/README.md#gamestats)
+
+***
+
+### HapticStyle
+
+Re-exports [HapticStyle](../README.md#hapticstyle)
 
 ***
 

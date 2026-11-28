@@ -19,9 +19,9 @@ A preset and the sentence the docs give it.
 
 ### capabilities?
 
-> `optional` **capabilities?**: readonly `string`[]
+> `optional` **capabilities?**: readonly (`"haptic"` \| `"link"` \| `"map"` \| `"miniapp"` \| `"share"` \| `"analytics"` \| `"shell"` \| `"backend"` \| `"ads.rewarded"`)[]
 
-Methods the host grants.
+What the page's manifest declares. The host grants each one it supports.
 
 #### Inherited from
 
@@ -69,6 +69,30 @@ Milliseconds the host waits before it answers `game.ready` with `game.init`. `In
 ### note
 
 > **note**: `string`
+
+***
+
+### presentation?
+
+> `optional` **presentation?**: [`Presentation`](../../protocol/README.md#presentation)
+
+How the host presents the page. A `game` host also serves the game methods.
+
+#### Inherited from
+
+[`HostPreset`](HostPreset.md).[`presentation`](HostPreset.md#presentation)
+
+***
+
+### unsupported?
+
+> `optional` **unsupported?**: readonly (`"haptic"` \| `"link"` \| `"map"` \| `"miniapp"` \| `"share"` \| `"analytics"` \| `"shell"` \| `"backend"` \| `"ads.rewarded"`)[]
+
+Declared capabilities this host cannot serve, which a page meets as `unsupported`.
+
+#### Inherited from
+
+[`HostPreset`](HostPreset.md).[`unsupported`](HostPreset.md#unsupported)
 
 ***
 

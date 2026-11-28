@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootGame, type GameClient } from '../src/game';
-import { NOTIFY_METHODS, type GameOver, type Viewport } from '../src/protocol';
+import { type GameOver, type Viewport } from '../src/protocol';
 import {
   assertGameContract,
   BOUND_FIXTURES,
@@ -47,12 +47,12 @@ const post = (message: unknown) =>
 
 describe('createFakeHost', () => {
   it('runs the real bootstrap: the host object, the grants and the CSS variables', () => {
-    const host = createFakeHost({ viewport: VIEWPORT });
+    const host = createFakeHost({ viewport: VIEWPORT, capabilities: ['haptic', 'share'], unsupported: ['share'] });
     host.install();
-    const sk = win.skkuverse as { protocol: number; capabilities: string[] };
-    expect(sk.protocol).toBe(1);
-    expect(sk.capabilities).toContain('game.over');
-    expect(sk.capabilities).not.toContain('link.open');
+    const sk = win.skkuverse as { protocol: number; presentation: string; capabilities: Record<string, string> };
+    expect(sk.protocol).toBe(3);
+    expect(sk.presentation).toBe('game');
+    expect(sk.capabilities).toMatchObject({ haptic: 'granted', share: 'unsupported', link: 'not_declared' });
     expect(() => {
       win.skkuverse = {};
     }).toThrow(TypeError);
@@ -65,7 +65,7 @@ describe('createFakeHost', () => {
     const onInit = vi.fn();
     const client = boot({ onInit });
     await host.flush();
-    expect(onInit).toHaveBeenCalledWith({ gameProtocol: 1, hi: 300, sound: false });
+    expect(onInit).toHaveBeenCalledWith({ hi: 300, sound: false });
     client.start();
     client.phase('running');
     client.over(RESULT);
@@ -111,18 +111,18 @@ describe('createFakeHost', () => {
 describe('the contract', () => {
   const rules = (log: readonly ContractEntry[]) => checkGameContract(log).map((v) => v.rule);
 
-  it('allows one more game.over after each revive', async () => {
-    const host = createFakeHost();
+  it('allows a run after a restart, and a haptic tap', async () => {
+    const host = createFakeHost({ capabilities: ['haptic'] });
     host.install();
     const client = boot();
     await host.flush();
     client.start();
-    client.over({ ...RESULT, revivesLeft: 1 });
-    host.revive();
-    client.over({ ...RESULT, revives: 1, revivesLeft: 0 });
+    client.haptic('light');
+    client.over(RESULT);
     host.restart();
     client.start();
     client.over(RESULT);
+    expect(host.methods()).toEqual(['game.ready', 'game.start', 'haptic.impact', 'game.over', 'game.start', 'game.over']);
     expect(rules(host.log)).toEqual([]);
   });
 
@@ -174,18 +174,71 @@ describe('the contract', () => {
     post({ score: 1 });
     post({ method: 'link.open', params: { url: 'https://example.com' } });
     post({ method: 'game.over', params: { score: -1 } });
-    expect(rules(host.log)).toEqual(['every-message-parses', 'every-message-parses', 'every-message-parses']);
+    post({ id: 'r1', method: 'backend.call', params: { fn: 'submit' } });
+    expect(rules(host.log)).toEqual(['every-message-parses', 'every-message-parses', 'every-message-parses', 'every-message-parses']);
   });
 });
 
-describe('a game page under the mini-app grants', () => {
+describe('a game page the host presents as a shell page', () => {
   it('hears nothing back, and sends nothing', () => {
-    const host = createFakeHost({ capabilities: NOTIFY_METHODS });
+    const host = createFakeHost({ presentation: 'shell', capabilities: ['haptic'] });
     host.install();
     const onNoHost = vi.fn();
     boot({ onNoHost });
     expect(onNoHost).toHaveBeenCalledTimes(1);
     expect(host.methods()).toEqual([]);
+  });
+});
+
+describe('the fake host answering a request', () => {
+  /** What the page posts and the host answers, read back from the host's log. */
+  const answerTo = async (host: ReturnType<typeof createFakeHost>, message: Record<string, unknown>) => {
+    host.install();
+    post(message);
+    await host.flush();
+    const entry = [...host.log].reverse().find((e) => e.from === 'host' && e.event === 'response');
+    return entry?.from === 'host' ? (entry.data as { ok: boolean; result?: unknown; error?: { code: string } }) : undefined;
+  };
+  const backendCall = { id: 'r1', method: 'backend.call', params: { fn: 'submit' } };
+
+  it('answers not_declared for a capability the page does not declare', async () => {
+    const response = await answerTo(createFakeHost({ capabilities: ['haptic'] }), backendCall);
+    expect(response).toMatchObject({ id: 'r1', ok: false, error: { code: 'not_declared' } });
+  });
+
+  it('answers unsupported for a capability the page declares and the host lacks', async () => {
+    const response = await answerTo(createFakeHost({ capabilities: ['backend'], unsupported: ['backend'] }), backendCall);
+    expect(response).toMatchObject({ ok: false, error: { code: 'unsupported' } });
+  });
+
+  it('answers not_declared when the capability is both undeclared and unsupported', async () => {
+    const response = await answerTo(createFakeHost({ capabilities: [], unsupported: ['backend'] }), backendCall);
+    expect(response).toMatchObject({ ok: false, error: { code: 'not_declared' } });
+  });
+
+  it('answers a granted request with its result', async () => {
+    const response = await answerTo(createFakeHost({ capabilities: ['backend'] }), backendCall);
+    expect(response).toMatchObject({ id: 'r1', ok: true, result: null });
+  });
+
+  it('answers invalid_params for params the guard refuses, and unsupported for a method it does not know', async () => {
+    const bad = await answerTo(createFakeHost({ capabilities: ['backend'] }), { id: 'r1', method: 'backend.call', params: { fn: 'Not Valid' } });
+    expect(bad).toMatchObject({ ok: false, error: { code: 'invalid_params' } });
+    const unknown = await answerTo(createFakeHost({ capabilities: ['backend'] }), { id: 'r2', method: 'demo.echo', params: {} });
+    expect(unknown).toMatchObject({ id: 'r2', ok: false, error: { code: 'unsupported' } });
+    const notify = await answerTo(createFakeHost({ capabilities: ['haptic'] }), { id: 'r3', method: 'haptic.impact', params: { style: 'light' } });
+    expect(notify).toMatchObject({ id: 'r3', ok: false, error: { code: 'unsupported' } });
+  });
+
+  it('logs a cancel and answers nothing', async () => {
+    const host = createFakeHost({ capabilities: ['backend'], failureModes: { 'backend.call': 'timeout' } });
+    host.install();
+    post(backendCall);
+    post({ cancel: { id: 'r1' } });
+    await host.flush();
+    expect(host.methods()).toEqual(['backend.call', 'cancel']);
+    expect(host.messages.at(-1)).toEqual({ cancel: { id: 'r1' } });
+    expect(host.log.some((e) => e.from === 'host')).toBe(false);
   });
 });
 

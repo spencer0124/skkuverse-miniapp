@@ -116,7 +116,7 @@ the page boots: after is the late host the page must wait for. With a
 
 > **methods**(): `string`[]
 
-The method of each page message, `'?'` for one that does not parse.
+The method of each page message, `'cancel'` for a cancellation and `'?'` for one that does not parse.
 
 #### Returns
 
@@ -194,16 +194,6 @@ Drop every `use()` override. What `failureModes` named at creation stays.
 
 ***
 
-### revive()
-
-> **revive**(): `void`
-
-#### Returns
-
-`void`
-
-***
-
 ### send()
 
 > **send**\<`E`\>(`event`, `data`): `void`
@@ -273,8 +263,8 @@ Change the viewport, as the app does on a rotation or a shell change.
 Change what the host does to request methods, on top of `failureModes`. The
 newest override of a method wins. With `once`, an override answers the next
 request to its method only. A method the host does not grant yet joins the
-capabilities if the host is not installed, and throws if it is, because the
-bootstrap froze the list.
+grants if the host is not installed, and throws if it is, because the
+bootstrap froze them.
 
 #### Parameters
 

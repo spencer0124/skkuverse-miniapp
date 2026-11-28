@@ -39,23 +39,22 @@ to a request is logged as the event `response`, with the response as its data.
 
 The protocol contract every game page keeps, by name:
 
-- `every-message-parses`: each message parses as a `game.*` notification.
+- `every-message-parses`: each message parses as a `game.*` notification or `haptic.impact`.
 - `first-message-ready`: the first message is `game.ready`.
 - `no-start-before-init`: no `game.start` before the host sent `game.init`.
 - `start-before-over`: every `game.over` belongs to a run that `game.start` began.
-- `one-over-per-run`: at most one `game.over` per run, and one more after each `game.revive`.
+- `one-over-per-run`: at most one `game.over` per run.
 
 ***
 
 ### FailureMode
 
-> **FailureMode** = `"denied"` \| `"timeout"` \| `"failed"` \| \{ `slowMs`: `number`; \}
+> **FailureMode** = [`ErrorCode`](../protocol/README.md#errorcode) \| \{ `slowMs`: `number`; \}
 
 What a host does to one request method, keyed by method name. It changes only
 the method it names.
 
-- `'denied'`: answers at once with a `denied` error.
-- `'failed'`: answers at once with a `failed` error.
+- An `ErrorCode`: answers at once with that error.
 - `'timeout'`: never answers, so the page's own timeout fires.
 - `{ slowMs }`: answers `null` after that many milliseconds, or never for `Infinity`.
 
@@ -87,13 +86,9 @@ What a page sees for each failure mode, one line each.
 
 #### Type Declaration
 
-##### denied
+##### code
 
-> `readonly` **denied**: `` "The request rejects at once with a `MiniappError` whose `code` is `denied`." `` = `` 'The request rejects at once with a `MiniappError` whose `code` is `denied`.' ``
-
-##### failed
-
-> `readonly` **failed**: `` "The request rejects at once with a `MiniappError` whose `code` is `failed`." `` = `` 'The request rejects at once with a `MiniappError` whose `code` is `failed`.' ``
+> `readonly` **code**: `` "The request rejects at once with a `MiniappError` whose `code` is the mode. `timeout` is the exception, below." `` = `` 'The request rejects at once with a `MiniappError` whose `code` is the mode. `timeout` is the exception, below.' ``
 
 ##### slowMs
 
@@ -101,7 +96,7 @@ What a page sees for each failure mode, one line each.
 
 ##### timeout
 
-> `readonly` **timeout**: `` "The host never answers, so the request rejects with `timeout` after its own `timeoutMs`, 10 s by default." `` = `` 'The host never answers, so the request rejects with `timeout` after its own `timeoutMs`, 10 s by default.' ``
+> `readonly` **timeout**: `` "The host never answers, so the request rejects with `timeout` after its own `timeoutMs`, the method's by default." `` = `` "The host never answers, so the request rejects with `timeout` after its own `timeoutMs`, the method's by default." ``
 
 ***
 
@@ -109,10 +104,9 @@ What a page sees for each failure mode, one line each.
 
 > `const` **HOST\_PRESETS**: `object`
 
-The fixed presets. The app grants one method list per origin, a miniapp's
-`NOTIFY_METHODS` or a game's `GAME_NOTIFY_METHODS`. These grant both, so one
-preset serves either kind of page. Pass `capabilities` beside a preset to
-assert an exact list.
+The fixed presets. A preset presents the page as a game unless it says
+otherwise, and the host serves the game methods to a game alone. Pass
+`presentation: 'shell'` beside a preset to test a page the app's shell hosts.
 
 #### Type Declaration
 
@@ -122,11 +116,15 @@ assert an exact list.
 
 ###### granted.capabilities
 
-> `readonly` **capabilities**: readonly `string`[] = `EVERY_METHOD`
+> `readonly` **capabilities**: readonly \[`"haptic"`, `"link"`, `"map"`, `"miniapp"`, `"share"`, `"analytics"`, `"shell"`, `"backend"`, `"ads.rewarded"`\] = `CAPABILITIES`
 
 ###### granted.note
 
-> `readonly` **note**: `"Grants every method of both lists, on the iPhone viewport."` = `'Grants every method of both lists, on the iPhone viewport.'`
+> `readonly` **note**: `"Presents the page as a game and declares every capability, on the iPhone viewport."` = `'Presents the page as a game and declares every capability, on the iPhone viewport.'`
+
+###### granted.presentation
+
+> `readonly` **presentation**: `"game"` = `'game'`
 
 ###### granted.viewport
 
@@ -138,7 +136,7 @@ assert an exact list.
 
 ###### late-host.capabilities
 
-> `readonly` **capabilities**: readonly `string`[] = `EVERY_METHOD`
+> `readonly` **capabilities**: readonly \[`"haptic"`, `"link"`, `"map"`, `"miniapp"`, `"share"`, `"analytics"`, `"shell"`, `"backend"`, `"ads.rewarded"`\] = `CAPABILITIES`
 
 ###### late-host.hostDelayMs
 
@@ -147,6 +145,10 @@ assert an exact list.
 ###### late-host.note
 
 > `readonly` **note**: `` "The host appears 15000 ms after `install()`, later than a game page waits before it calls `onNoHost`." ``
+
+###### late-host.presentation
+
+> `readonly` **presentation**: `"game"` = `'game'`
 
 ###### late-host.viewport
 
@@ -178,7 +180,11 @@ assert an exact list.
 
 ###### nothing-granted.note
 
-> `readonly` **note**: `"The host is there and grants no method, so every SDK call takes its fallback."` = `'The host is there and grants no method, so every SDK call takes its fallback.'`
+> `readonly` **note**: `"The host is there and the page declares no capability, so every SDK call takes its fallback."` = `'The host is there and the page declares no capability, so every SDK call takes its fallback.'`
+
+###### nothing-granted.presentation
+
+> `readonly` **presentation**: `"shell"` = `'shell'`
 
 ###### nothing-granted.viewport
 
@@ -190,7 +196,7 @@ assert an exact list.
 
 ###### slow-init.capabilities
 
-> `readonly` **capabilities**: readonly `string`[] = `EVERY_METHOD`
+> `readonly` **capabilities**: readonly \[`"haptic"`, `"link"`, `"map"`, `"miniapp"`, `"share"`, `"analytics"`, `"shell"`, `"backend"`, `"ads.rewarded"`\] = `CAPABILITIES`
 
 ###### slow-init.initDelayMs
 
@@ -199,6 +205,10 @@ assert an exact list.
 ###### slow-init.note
 
 > `readonly` **note**: `` "The host answers `game.ready` with `game.init` 2000 ms late." ``
+
+###### slow-init.presentation
+
+> `readonly` **presentation**: `"game"` = `'game'`
 
 ###### slow-init.viewport
 

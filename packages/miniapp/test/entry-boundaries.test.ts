@@ -38,6 +38,24 @@ function externalImports(entry: string): Set<string> {
   return external;
 }
 
+const TYPE_ONLY = /(?:import|export)\s+type\s[^'"]*?from\s+['"][^'"]+['"]/g;
+
+/** Every source file reachable from `entry`, following the imports a bundler keeps: a type-only import is erased. */
+function reachableFiles(entry: string): Set<string> {
+  const seen = new Set<string>();
+  const visit = (file: string) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    const code = readFileSync(file, 'utf8').replace(TYPE_ONLY, '');
+    for (const match of code.matchAll(IMPORT)) {
+      const spec = (match[1] ?? match[2])!;
+      if (spec.startsWith('.')) visit(resolveLocal(file, spec));
+    }
+  };
+  visit(entry);
+  return seen;
+}
+
 describe('entry boundaries', () => {
   it('./protocol imports nothing', () => {
     expect([...externalImports(`${src}/protocol/index.ts`)]).toEqual([]);
@@ -74,5 +92,19 @@ describe('entry boundaries', () => {
 
   it('./react/ui is the only entry that imports @skkuverse/ui', () => {
     expect(externalImports(`${src}/react/ui/index.ts`).has('@skkuverse/ui')).toBe(true);
+  });
+
+  // WHY: esbuild puts every file an entry reaches into the chunk the page entries share, so one import of
+  // `protocol/index.ts` carries the app's parser and the host scripts into every page's bundle. A page's modules import
+  // the file they need.
+  it('a page never reaches the files only the app needs', () => {
+    const appOnly = ['protocol/index.ts', 'protocol/messages.ts', 'protocol/host.ts'].map((file) => `${src}/${file}`);
+    for (const entry of ['index', 'game/index', 'react/index']) {
+      const reached = reachableFiles(`${src}/${entry}.ts`);
+      expect(
+        appOnly.filter((file) => reached.has(file)).map((file) => file.slice(src.length + 1)),
+        entry,
+      ).toEqual([]);
+    }
   });
 });

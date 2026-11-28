@@ -12,7 +12,7 @@
  * It reaches the app only through bootGame (spec G2): bootGame installs the
  * page guard, waits for the host, sends game.ready and hands the page
  * game.init. The page reports game.start, game.phase and game.over through
- * it and obeys pause, resume, sound, reset, restart and revive.
+ * it and obeys pause, resume, sound, reset and restart.
  */
 import { bootGame, type GamePhase } from '@skkuverse/miniapp/game';
 
@@ -69,9 +69,9 @@ function run(): void {
 
 function over(): void {
   setPhase('crashed');
-  // One game.over a run. This game has no revives, so the host never offers one.
+  // One game.over a run.
   game.over({ score, ticks: Math.round(elapsed / TICK_MS), hit: 'time', revives: 0, revivesLeft: 0 });
-  // BROKEN ON PURPOSE: a second game.over for the same run, with no game.revive between.
+  // BROKEN ON PURPOSE: a second game.over for the same run.
   game.over({ score, ticks: Math.round(elapsed / TICK_MS), hit: 'time', revives: 0, revivesLeft: 0 });
 }
 

@@ -40,3 +40,9 @@ Thrown by `request` when the app answers with an error, or never answers.
 ### code
 
 > `readonly` **code**: [`ErrorCode`](../protocol/README.md#errorcode)
+
+***
+
+### data
+
+> `readonly` **data**: `Readonly`\<`Record`\<`string`, `unknown`\>\> \| `undefined`

@@ -43,7 +43,7 @@ describe('the generated docs', () => {
   });
 
   it('fail with the message, naming the file, when a generated row is edited by hand', async () => {
-    const edited = (file) => read(file).replace('| `haptic.impact` | `{ style: ', '| `haptic.impact` | `{ look: ');
+    const edited = (file) => read(file).replace('| `haptic.impact` | `haptic` | notify | `{ style: ', '| `haptic.impact` | `haptic` | notify | `{ look: ');
     assert.notEqual(edited('docs/reference/protocol.md'), read('docs/reference/protocol.md'), 'the row this case edits is gone');
 
     const { stale, unfixable } = await plan({ read: edited, api: false });

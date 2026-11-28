@@ -1,4 +1,4 @@
-import { GAME_NOTIFY_METHODS, NOTIFY_METHODS, type GameInit, type Viewport } from '../protocol';
+import { CAPABILITIES, type Capability, type ErrorCode, type GameInit, type Presentation, type Viewport } from '../protocol';
 
 /**
  * A partial host state: what `createFakeHost` takes from a named preset. A field
@@ -7,8 +7,12 @@ import { GAME_NOTIFY_METHODS, NOTIFY_METHODS, type GameInit, type Viewport } fro
  * `createFakeHost` throws a `RangeError` for any other value.
  */
 export interface HostPreset {
-  /** Methods the host grants. */
-  capabilities?: readonly string[];
+  /** How the host presents the page. A `game` host also serves the game methods. */
+  presentation?: Presentation;
+  /** What the page's manifest declares. The host grants each one it supports. */
+  capabilities?: readonly Capability[];
+  /** Declared capabilities this host cannot serve, which a page meets as `unsupported`. */
+  unsupported?: readonly Capability[];
   viewport?: Viewport;
   /** What the host answers `game.ready` with, or `false` to leave `init()` to the test. */
   init?: Partial<GameInit> | false;
@@ -25,20 +29,18 @@ export interface HostPreset {
  * What a host does to one request method, keyed by method name. It changes only
  * the method it names.
  *
- * - `'denied'`: answers at once with a `denied` error.
- * - `'failed'`: answers at once with a `failed` error.
+ * - An `ErrorCode`: answers at once with that error.
  * - `'timeout'`: never answers, so the page's own timeout fires.
  * - `{ slowMs }`: answers `null` after that many milliseconds, or never for `Infinity`.
  */
-export type FailureMode = 'denied' | 'timeout' | 'failed' | { slowMs: number };
+export type FailureMode = ErrorCode | { slowMs: number };
 
 export type FailureModes = Readonly<Record<string, FailureMode>>;
 
 /** What a page sees for each failure mode, one line each. */
 export const FAILURE_MODE_NOTES = {
-  denied: 'The request rejects at once with a `MiniappError` whose `code` is `denied`.',
-  failed: 'The request rejects at once with a `MiniappError` whose `code` is `failed`.',
-  timeout: 'The host never answers, so the request rejects with `timeout` after its own `timeoutMs`, 10 s by default.',
+  code: 'The request rejects at once with a `MiniappError` whose `code` is the mode. `timeout` is the exception, below.',
+  timeout: "The host never answers, so the request rejects with `timeout` after its own `timeoutMs`, the method's by default.",
   slowMs: 'The host answers with a `null` result after the given milliseconds.',
 } as const;
 
@@ -57,27 +59,26 @@ export const IPHONE_VIEWPORT: Viewport = {
 const LATE_HOST_MS = 15_000;
 const SLOW_INIT_MS = 2_000;
 
-const EVERY_METHOD: readonly string[] = [...NOTIFY_METHODS, ...GAME_NOTIFY_METHODS];
-
 /** A preset and the sentence the docs give it. */
 export interface HostPresetEntry extends HostPreset {
   note: string;
 }
 
 /**
- * The fixed presets. The app grants one method list per origin, a miniapp's
- * `NOTIFY_METHODS` or a game's `GAME_NOTIFY_METHODS`. These grant both, so one
- * preset serves either kind of page. Pass `capabilities` beside a preset to
- * assert an exact list.
+ * The fixed presets. A preset presents the page as a game unless it says
+ * otherwise, and the host serves the game methods to a game alone. Pass
+ * `presentation: 'shell'` beside a preset to test a page the app's shell hosts.
  */
 export const HOST_PRESETS = {
   granted: {
-    note: 'Grants every method of both lists, on the iPhone viewport.',
-    capabilities: EVERY_METHOD,
+    note: 'Presents the page as a game and declares every capability, on the iPhone viewport.',
+    presentation: 'game',
+    capabilities: CAPABILITIES,
     viewport: IPHONE_VIEWPORT,
   },
   'nothing-granted': {
-    note: 'The host is there and grants no method, so every SDK call takes its fallback.',
+    note: 'The host is there and the page declares no capability, so every SDK call takes its fallback.',
+    presentation: 'shell',
     capabilities: [],
     viewport: IPHONE_VIEWPORT,
   },
@@ -88,13 +89,15 @@ export const HOST_PRESETS = {
   },
   'late-host': {
     note: `The host appears ${LATE_HOST_MS} ms after \`install()\`, later than a game page waits before it calls \`onNoHost\`.`,
-    capabilities: EVERY_METHOD,
+    presentation: 'game',
+    capabilities: CAPABILITIES,
     viewport: IPHONE_VIEWPORT,
     hostDelayMs: LATE_HOST_MS,
   },
   'slow-init': {
     note: `The host answers \`game.ready\` with \`game.init\` ${SLOW_INIT_MS} ms late.`,
-    capabilities: EVERY_METHOD,
+    presentation: 'game',
+    capabilities: CAPABILITIES,
     viewport: IPHONE_VIEWPORT,
     initDelayMs: SLOW_INIT_MS,
   },
