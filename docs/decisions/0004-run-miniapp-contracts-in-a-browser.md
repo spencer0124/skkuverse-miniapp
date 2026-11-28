@@ -3,7 +3,7 @@ title: Miniapp Contracts Run in a Real Browser
 type: adr
 status: accepted
 owner: zoyoong124@gmail.com
-last-updated: 2026-11-16
+last-updated: 2026-11-28
 audience: public
 ---
 
@@ -69,6 +69,10 @@ The game contract already runs pages, in vitest with a happy-dom window. Its har
 **Let backend requests reach the network.** Rejected. The runner clicks every button, and a button can write to a backend.
 
 **Find a route outside `<MiniappRoot>` through React's internals.** Rejected. Component names do not survive a production build, and the attribute `<MiniappRoot>` already sets outside the app answers the question without them.
+
+## Amendment 2026-11-28: games run in the browser too
+
+[ADR 0005](0005-one-kind-with-declared-capabilities.md), D11, supersedes "Games stay on happy-dom". The runner loads both presentations, N1 to N4 apply to games, and N6 becomes a checked rule. The rest of this record stands.
 
 ## Related
 

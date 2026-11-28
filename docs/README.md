@@ -86,9 +86,10 @@ Knowledge local to one package belongs in that package's `README.md`, which is a
 | Document | Status |
 | --- | --- |
 | [0001-sdk-distribution.md](decisions/0001-sdk-distribution.md) | accepted (amended 2026-09-26, 2026-11-10, 2026-11-14) |
-| [0002-miniapp-protocol-shell-viewport.md](decisions/0002-miniapp-protocol-shell-viewport.md) | accepted |
-| [0003-spec-checker-in-this-repository.md](decisions/0003-spec-checker-in-this-repository.md) | accepted |
-| [0004-run-miniapp-contracts-in-a-browser.md](decisions/0004-run-miniapp-contracts-in-a-browser.md) | accepted |
+| [0002-miniapp-protocol-shell-viewport.md](decisions/0002-miniapp-protocol-shell-viewport.md) | accepted (amended 2026-11-28) |
+| [0003-spec-checker-in-this-repository.md](decisions/0003-spec-checker-in-this-repository.md) | accepted (amended 2026-11-28) |
+| [0004-run-miniapp-contracts-in-a-browser.md](decisions/0004-run-miniapp-contracts-in-a-browser.md) | accepted (amended 2026-11-28) |
+| [0005-one-kind-with-declared-capabilities.md](decisions/0005-one-kind-with-declared-capabilities.md) | accepted |
 
 <!-- docs-gen:end docs-index -->
 
