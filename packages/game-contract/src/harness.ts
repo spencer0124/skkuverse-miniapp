@@ -19,8 +19,8 @@
  *   the runner's, faked by vitest before the page boots; `requestAnimationFrame`
  *   is a 60 Hz frame on that fake clock. A two-minute round plays in seconds.
  *   `setImmediate` is there for React: its scheduler takes it in node, and
- *   left real, a render a host event caused (subway-typing going back to its
- *   title on `game.restart`) was not on the page by the runner's next press.
+ *   left real, a render a host event caused was not on the page by the runner's
+ *   next press.
  * - Canvas drawing is a no-op 2D context: the contract is about messages, not
  *   pixels. Layout is happy-dom's, so every box measures zero.
  * - A press is a `pointerdown`, `pointerup` and `click` marked trusted. The
@@ -99,7 +99,7 @@ export interface ContractResult {
 }
 
 const STEP_MS = 500;
-/** How long the page may take to send `app.ready` once the host is there: its search polls every 50 ms. */
+/** How long the page may take to send `app.ready` once the host is there: its search polls every 50 ms, and every second once `App.ready()` has given up. */
 const HOST_FOUND_MS = 1_000;
 /** The clock and timers the page sees, faked before the page boots. */
 const FAKED = ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'performance', 'Date'] as const;

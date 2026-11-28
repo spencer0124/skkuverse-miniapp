@@ -70,7 +70,7 @@ Two live demos run in a browser against the fake host. Each lists every message 
 <table>
 <tr>
 <td width="50%" valign="top">
-<a href="https://spencer0124.github.io/skkuverse-miniapp/examples/wave-run/" target="_blank" rel="noreferrer"><img width="400" src="./docs/explanation/assets/wave-run.gif" alt="A looping capture of the wave run demo: a phone frame with a pixel-art runner beside the message panel. The panel lists game.ready and game.init at boot, then game.start and game.phase as the run begins. The runner jumps twice and crashes, the host draws its retry screen, and the panel adds game.haptic, game.phase and game.over. A tap on the retry button adds game.restart and a new run starts."></a>
+<a href="https://spencer0124.github.io/skkuverse-miniapp/examples/wave-run/" target="_blank" rel="noreferrer"><img width="400" src="./docs/explanation/assets/wave-run.gif" alt="A looping capture of the wave run demo: a phone frame with a pixel-art runner beside a panel that lists each message the page and the host trade. The runner jumps twice and crashes, a retry screen appears over the game, and a tap on its button starts a new run."></a>
 <br>
 <a href="https://spencer0124.github.io/skkuverse-miniapp/examples/wave-run/" target="_blank" rel="noreferrer">Wave run</a> is a runner game booted through the SDK's game entry, copied from a skkuverse game with its score, validation and revives removed.
 </td>
