@@ -13,9 +13,9 @@ audience: public
 
 ### capabilities
 
-> **capabilities**: `ReadonlySet`\<`string`\>
+> **capabilities**: `Readonly`\<`Record`\<[`Capability`](../protocol/README.md#capability), [`CapabilityState`](../protocol/README.md#capabilitystate)\>\>
 
-Method names the app grants this page. Empty outside the app.
+What the app says about each capability for this page. Every one is `unsupported` outside the app.
 
 ***
 

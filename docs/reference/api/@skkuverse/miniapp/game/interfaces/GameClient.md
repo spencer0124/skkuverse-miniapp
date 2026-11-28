@@ -41,7 +41,7 @@ Stop listening and looking for the host. For tests and hot reloads.
 
 ##### style
 
-[`GameHapticStyle`](../../protocol/README.md#gamehapticstyle)
+[`HapticStyle`](../../README.md#hapticstyle)
 
 #### Returns
 
@@ -71,7 +71,7 @@ A rectangle the host draws over moved.
 
 > **over**(`result`): `void`
 
-The run ended. Send it once a run, again only after `onRevive`.
+The run ended. Send it once a run.
 
 #### Parameters
 

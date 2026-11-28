@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { hostBootstrapScript, hostDeliverScript, MESSAGE_EVENT, type Viewport } from '../src/protocol';
+import { hostBootstrapScript, hostDeliverScript, MESSAGE_EVENT, resolveCapabilities, type Viewport } from '../src/protocol';
 
 const LS = String.fromCharCode(0x2028);
+
+const HAPTIC = resolveCapabilities(['haptic'], ['haptic']);
+const NONE = resolveCapabilities([], []);
 
 const VIEWPORT: Viewport = {
   safeArea: { top: 47, bottom: 34, left: 0, right: 0 },
@@ -34,11 +37,13 @@ afterEach(() => {
 describe('hostBootstrapScript', () => {
   it('defines a frozen window.skkuverse and applies CSS variables', () => {
     const { win, props, attrs, run } = environment();
-    run(hostBootstrapScript({ capabilities: ['haptic.impact'], viewport: VIEWPORT }));
-    const host = win.skkuverse as { protocol: number; capabilities: string[]; getViewport(): Viewport };
-    expect(host.protocol).toBe(1);
-    expect(host.capabilities).toEqual(['haptic.impact']);
+    run(hostBootstrapScript({ presentation: 'shell', capabilities: HAPTIC, viewport: VIEWPORT }));
+    const host = win.skkuverse as { protocol: number; presentation: string; capabilities: unknown; getViewport(): Viewport };
+    expect(host.protocol).toBe(3);
+    expect(host.presentation).toBe('shell');
+    expect(host.capabilities).toEqual(HAPTIC);
     expect(Object.isFrozen(host)).toBe(true);
+    expect(Object.isFrozen(host.capabilities)).toBe(true);
     expect(host.getViewport()).toEqual(VIEWPORT);
     expect(props.get('--sv-inset-top')).toBe('91px');
     expect(props.get('--sv-safe-bottom')).toBe('34px');
@@ -47,7 +52,7 @@ describe('hostBootstrapScript', () => {
 
   it('updates the viewport and dispatches messages on receive', () => {
     const { win, props, run } = environment();
-    run(hostBootstrapScript({ capabilities: [], viewport: VIEWPORT }));
+    run(hostBootstrapScript({ presentation: 'shell', capabilities: NONE, viewport: VIEWPORT }));
     const seen: unknown[] = [];
     win.addEventListener(MESSAGE_EVENT, (e) => seen.push((e as CustomEvent).detail));
     const next = { ...VIEWPORT, contentSafeArea: { ...VIEWPORT.contentSafeArea, top: 0 } };
@@ -59,7 +64,7 @@ describe('hostBootstrapScript', () => {
 
   it('does not deliver to a page that has navigated away', () => {
     const { win, run } = environment('https://evil.example');
-    run(hostBootstrapScript({ capabilities: [], viewport: VIEWPORT }));
+    run(hostBootstrapScript({ presentation: 'shell', capabilities: NONE, viewport: VIEWPORT }));
     const seen: unknown[] = [];
     win.addEventListener(MESSAGE_EVENT, (e) => seen.push((e as CustomEvent).detail));
     run(hostDeliverScript('https://mukja.mini.skkuverse.com', { id: 'r1', ok: true, result: 'secret' }));
@@ -71,14 +76,14 @@ describe('hostBootstrapScript', () => {
 
     it('installs in the top window of that origin', () => {
       const { win, props, run } = environment(GAME);
-      run(hostBootstrapScript({ capabilities: ['game.ready'], viewport: VIEWPORT, origin: GAME }));
-      expect((win.skkuverse as { capabilities: string[] }).capabilities).toEqual(['game.ready']);
+      run(hostBootstrapScript({ presentation: 'game', capabilities: HAPTIC, viewport: VIEWPORT, origin: GAME }));
+      expect(win.skkuverse).toMatchObject({ presentation: 'game', capabilities: HAPTIC });
       expect(props.get('--sv-inset-top')).toBe('91px');
     });
 
     it('installs nothing in a document on another origin', () => {
       const { win, props, attrs, run } = environment('https://evil.example');
-      run(hostBootstrapScript({ capabilities: ['game.ready'], viewport: VIEWPORT, origin: GAME }));
+      run(hostBootstrapScript({ presentation: 'game', capabilities: HAPTIC, viewport: VIEWPORT, origin: GAME }));
       expect(win.skkuverse).toBeUndefined();
       expect(props.size).toBe(0);
       expect(attrs.size).toBe(0);
@@ -86,13 +91,13 @@ describe('hostBootstrapScript', () => {
 
     it('installs nothing in a subframe, even one on that origin', () => {
       const { win, props, run } = environment(GAME, 'sub');
-      run(hostBootstrapScript({ capabilities: ['game.ready'], viewport: VIEWPORT, origin: GAME }));
+      run(hostBootstrapScript({ presentation: 'game', capabilities: HAPTIC, viewport: VIEWPORT, origin: GAME }));
       expect(win.skkuverse).toBeUndefined();
       expect(props.size).toBe(0);
     });
 
     it('is the same script as before when no origin is given', () => {
-      const options = { capabilities: ['haptic.impact'], viewport: VIEWPORT };
+      const options = { presentation: 'shell' as const, capabilities: HAPTIC, viewport: VIEWPORT };
       const script = hostBootstrapScript(options);
       expect(script).not.toContain('location.origin');
       expect(script).not.toContain('window.top');
@@ -103,7 +108,7 @@ describe('hostBootstrapScript', () => {
       ] as const) {
         const { win, run } = environment(origin, frame);
         run(script);
-        expect((win.skkuverse as { capabilities: string[] }).capabilities).toEqual(['haptic.impact']);
+        expect((win.skkuverse as { capabilities: unknown }).capabilities).toEqual(HAPTIC);
         vi.unstubAllGlobals();
       }
     });
@@ -117,7 +122,7 @@ describe('hostBootstrapScript', () => {
   it('keeps markup out of both scripts, so either can sit in a <script> element', () => {
     const markup = '</script><script>alert(1)</script><!--';
     const scripts = [
-      hostBootstrapScript({ capabilities: [markup], viewport: VIEWPORT, origin: 'https://a.dev' }),
+      hostBootstrapScript({ presentation: markup as never, capabilities: NONE, viewport: VIEWPORT, origin: 'https://a.dev' }),
       hostDeliverScript('https://a.dev', { id: 'r1', ok: true, result: markup }),
     ];
     for (const script of scripts) expect(script).not.toMatch(/<\/script|<!--/i);
@@ -127,7 +132,7 @@ describe('hostBootstrapScript', () => {
     const seen: unknown[] = [];
     win.addEventListener(MESSAGE_EVENT, (e) => seen.push((e as CustomEvent).detail));
     run(scripts[1]!);
-    expect((win.skkuverse as { capabilities: string[] }).capabilities).toEqual([markup]);
+    expect((win.skkuverse as { presentation: string }).presentation).toBe(markup);
     expect(seen).toEqual([{ id: 'r1', ok: true, result: markup }]);
   });
 });

@@ -1,12 +1,17 @@
 import {
-  GAME_NOTIFY_METHODS,
-  GAME_PROTOCOL,
+  CAPABILITIES,
+  findMethod,
+  grantState,
   hostBootstrapScript,
   parseMessage,
+  resolveCapabilities,
   ZERO_VIEWPORT,
+  type Capability,
+  type ErrorCode,
   type GameHostEvent,
   type GameHostEvents,
   type GameInit,
+  type PageGrants,
   type PageMessage,
   type Response,
   type Viewport,
@@ -22,19 +27,24 @@ export type ContractEntry =
   | { from: 'host'; event: string; data: unknown };
 
 /**
- * Without a `preset`, the host grants `GAME_NOTIFY_METHODS` (what the app grants
- * a game origin) on `ZERO_VIEWPORT`, and answers `game.ready` with `game.init`
- * on a microtask, as the app's delivery is asynchronous. `init` defaults to this
- * SDK's `GAME_PROTOCOL`, a best of 0 and sound on, and `false` leaves `init()` to
- * the test. A field passed here wins over the same field of the preset.
+ * Without a `preset`, the host presents the page as a game that declares no
+ * capability, on `ZERO_VIEWPORT`, and answers `game.ready` with `game.init` on a
+ * microtask, as the app's delivery is asynchronous. `init` defaults to a best of
+ * 0 and sound on, and `false` leaves `init()` to the test. A field passed here
+ * wins over the same field of the preset.
+ *
+ * A capability is `granted` when the page declares it and the host supports it,
+ * `unsupported` when it declares it and `unsupported` names it, and
+ * `not_declared` otherwise. A request for a method the host does not grant is
+ * answered with that state as its error code.
  */
 export interface FakeHostOptions extends HostPreset {
   /** A named host state: `granted`, `nothing-granted`, `no-host`, `late-host` or `slow-init`. */
   preset?: HostPresetName;
   /**
    * What the host does to the request methods it names. A named method joins the
-   * host's capabilities, because `request()` rejects a method the host does not
-   * grant with `unsupported` before anything is posted.
+   * host's grants: its capability is declared and supported, so the request meets
+   * the mode and not the grant check.
    */
   failureModes?: FailureModes;
 }
@@ -54,7 +64,7 @@ export interface FakeHost {
   readonly log: readonly ContractEntry[];
   /** What the page posted, parsed (`null` for a message that does not parse). */
   readonly messages: readonly (PageMessage | null)[];
-  /** The method of each page message, `'?'` for one that does not parse. */
+  /** The method of each page message, `'cancel'` for a cancellation and `'?'` for one that does not parse. */
   methods(): string[];
   /** A CSS variable as the bootstrap set it on `<html>`, such as `--sv-inset-top`. */
   cssVar(name: string): string | undefined;
@@ -68,15 +78,14 @@ export interface FakeHost {
   sound(on: boolean): void;
   reset(): void;
   restart(): void;
-  revive(): void;
   /** Change the viewport, as the app does on a rotation or a shell change. */
   setViewport(viewport: Viewport): void;
   /**
    * Change what the host does to request methods, on top of `failureModes`. The
    * newest override of a method wins. With `once`, an override answers the next
    * request to its method only. A method the host does not grant yet joins the
-   * capabilities if the host is not installed, and throws if it is, because the
-   * bootstrap froze the list.
+   * grants if the host is not installed, and throws if it is, because the
+   * bootstrap froze them.
    */
   use(overrides: FailureModes, options?: { once?: boolean }): void;
   /** Drop every `use()` override. What `failureModes` named at creation stays. */
@@ -116,9 +125,24 @@ function checkDelay(field: string, value: number | undefined): void {
 }
 
 function checkModes(modes: FailureModes): void {
-  for (const mode of Object.values(modes)) {
+  for (const [method, mode] of Object.entries(modes)) {
+    if (findMethod(method)?.kind !== 'request') {
+      throw new Error(`${method} is not a request method, so a failure mode cannot name it. Request methods are listed in METHODS.`);
+    }
     if (typeof mode === 'object') checkDelay('slowMs', mode.slowMs);
   }
+}
+
+/** The capability a request method needs, which a failure mode on it grants. */
+function capabilityOf(method: string): Capability | undefined {
+  const entry = findMethod(method);
+  return entry === undefined || entry.grant === 'game' ? undefined : entry.grant;
+}
+
+/** The first message's method, for a log line: a cancellation has none. */
+function methodOf(message: PageMessage | null): string {
+  if (message === null) return '?';
+  return 'cancel' in message ? 'cancel' : message.method;
 }
 
 /**
@@ -133,7 +157,9 @@ function checkModes(modes: FailureModes): void {
 export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
   const preset = options.preset === undefined ? {} : resolvePreset(options.preset);
   const pick = <K extends keyof HostPreset>(key: K): HostPreset[K] => (options[key] !== undefined ? options[key] : preset[key]);
-  const capabilities = pick('capabilities') ?? GAME_NOTIFY_METHODS;
+  const presentation = pick('presentation') ?? 'game';
+  const declared = pick('capabilities') ?? [];
+  const unsupported = pick('unsupported') ?? [];
   const viewport = pick('viewport') ?? ZERO_VIEWPORT;
   const initOption = pick('init');
   const autoInit = initOption === false ? null : (initOption ?? {});
@@ -148,7 +174,7 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
   const listeners = new Set<(message: PageMessage | null, raw: string) => void>();
   const css = new Map<string, string>();
   const timers = new Set<ReturnType<typeof setTimeout>>();
-  let granted: ReadonlySet<string> = new Set(capabilities);
+  let page: PageGrants = { presentation, capabilities: resolveCapabilities([], []) };
   let installed = false;
   let installScheduled = false;
   let epoch = 0;
@@ -188,8 +214,7 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
 
   const respond = (response: Response) => send('response', response, response);
 
-  const init = (partial: Partial<GameInit> = {}) =>
-    deliver('game.init', { gameProtocol: GAME_PROTOCOL, hi: 0, sound: true, ...partial });
+  const init = (partial: Partial<GameInit> = {}) => deliver('game.init', { hi: 0, sound: true, ...partial });
 
   /** The mode that applies to the next request for `method`, consuming a `once` override. */
   const take = (method: string): FailureMode | undefined => {
@@ -202,13 +227,18 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
     return baseModes.get(method);
   };
 
-  const answer = (id: string, method: string) => {
+  const refuse = (id: string, code: ErrorCode, message: string) =>
+    after(0, () => respond({ id, ok: false, error: { code, message } }));
+
+  const answer = (id: string, method: string, params: Record<string, unknown>) => {
+    const entry = findMethod(method);
+    if (entry?.kind !== 'request') return refuse(id, 'unsupported', `${method} is not a request method`);
+    const state = grantState(entry, page);
+    if (state !== 'granted') return refuse(id, state, `${method} is ${state} for this page`);
+    if (entry.guard(params) === null) return refuse(id, 'invalid_params', `${method} got params its guard rejects`);
     const mode = take(method);
     if (mode === 'timeout') return;
-    if (mode === 'denied' || mode === 'failed') {
-      after(0, () => respond({ id, ok: false, error: { code: mode, message: `${method} was ${mode} by the fake host` } }));
-      return;
-    }
+    if (typeof mode === 'string') return refuse(id, mode, `${method} was answered ${mode} by the fake host`);
     after(mode === undefined ? 0 : mode.slowMs, () => respond({ id, ok: true, result: null }));
   };
 
@@ -216,20 +246,23 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
     const message = parseMessage(raw);
     log.push({ from: 'page', raw, message });
     for (const listener of listeners) listener(message, raw);
-    if (message?.id !== undefined) answer(message.id, message.method);
-    if (autoInit && message?.method === 'game.ready') after(initDelayMs, () => init(autoInit));
+    if (message === null || 'cancel' in message) return;
+    if (message.id !== undefined) answer(message.id, message.method, message.params);
+    if (autoInit && message.method === 'game.ready') after(initDelayMs, () => init(autoInit));
   };
 
   const installNow = () => {
     const win = scope();
-    const names = new Set([...capabilities, ...baseModes.keys(), ...overrides.keys()]);
-    granted = names;
+    const named = [...baseModes.keys(), ...overrides.keys()].flatMap((method) => capabilityOf(method) ?? []);
+    const grantedCapabilities = [...declared, ...named];
+    const supported = CAPABILITIES.filter((capability) => named.includes(capability) || !unsupported.includes(capability));
+    page = { presentation, capabilities: resolveCapabilities(grantedCapabilities, supported) };
     const realDocument = (globalThis as { document?: unknown }).document;
     doc = (realDocument as typeof doc) ?? recordingDocument(css);
     (win as { ReactNativeWebView?: unknown }).ReactNativeWebView = {
       postMessage: (raw: unknown) => record(String(raw)),
     };
-    new Function('window', 'document', hostBootstrapScript({ capabilities: [...names], viewport }))(win, doc);
+    new Function('window', 'document', hostBootstrapScript({ ...page, viewport }))(win, doc);
     installed = true;
   };
 
@@ -255,7 +288,7 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
       return log.flatMap((entry) => (entry.from === 'page' ? [entry.message] : []));
     },
     methods() {
-      return log.flatMap((entry) => (entry.from === 'page' ? [entry.message?.method ?? '?'] : []));
+      return log.flatMap((entry) => (entry.from === 'page' ? [methodOf(entry.message)] : []));
     },
     cssVar(name) {
       const value = doc?.documentElement.style.getPropertyValue(name);
@@ -276,16 +309,16 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
     sound: (on) => deliver('game.sound', { on }),
     reset: () => deliver('game.reset', {}),
     restart: () => deliver('game.restart', {}),
-    revive: () => deliver('game.revive', {}),
     setViewport(next) {
       deliver('viewport.changed', next);
     },
     use(overrides_, { once = false } = {}) {
       checkModes(overrides_);
       for (const method of Object.keys(overrides_)) {
-        if (installed && !granted.has(method)) {
+        const entry = findMethod(method);
+        if (installed && entry !== undefined && grantState(entry, page) !== 'granted') {
           throw new Error(
-            `use(): ${method} is not granted, and the installed host's capabilities are frozen. Name it in failureModes, or call use() before install().`,
+            `use(): ${method} is not granted, and the installed host's grants are frozen. Name it in failureModes, or call use() before install().`,
           );
         }
       }

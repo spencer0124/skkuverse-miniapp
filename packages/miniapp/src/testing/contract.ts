@@ -1,13 +1,14 @@
+import { findMethod } from '../protocol';
 import type { ContractEntry } from './fake-host';
 
 /**
  * The protocol contract every game page keeps, by name:
  *
- * - `every-message-parses`: each message parses as a `game.*` notification.
+ * - `every-message-parses`: each message parses as a `game.*` notification or `haptic.impact`.
  * - `first-message-ready`: the first message is `game.ready`.
  * - `no-start-before-init`: no `game.start` before the host sent `game.init`.
  * - `start-before-over`: every `game.over` belongs to a run that `game.start` began.
- * - `one-over-per-run`: at most one `game.over` per run, and one more after each `game.revive`.
+ * - `one-over-per-run`: at most one `game.over` per run.
  */
 export type ContractRule =
   | 'every-message-parses'
@@ -23,6 +24,12 @@ export interface ContractViolation {
   detail: string;
 }
 
+/** Whether a game page may send `method`: a game method, or a haptic tap, the one capability every game declares. */
+function isGameMethod(method: string): boolean {
+  const grant = findMethod(method)?.grant;
+  return grant === 'game' || grant === 'haptic';
+}
+
 /** Every violation in a fake host's log, in order. Empty when the page kept the contract. */
 export function checkGameContract(log: readonly ContractEntry[]): ContractViolation[] {
   const violations: ContractViolation[] = [];
@@ -30,19 +37,17 @@ export function checkGameContract(log: readonly ContractEntry[]): ContractViolat
   let sawPage = false;
   let inRun = false;
   let oversThisRun = 0;
-  let revived = false;
 
   log.forEach((entry, index) => {
     if (entry.from === 'host') {
       if (entry.event === 'game.init') initSent = true;
-      if (entry.event === 'game.revive' && inRun && oversThisRun > 0) revived = true;
       // A reset ends the run with nothing started; a restart's run begins at the page's game.start.
       if (entry.event === 'game.reset') inRun = false;
       return;
     }
 
     const { message } = entry;
-    if (!message || message.id !== undefined || !message.method.startsWith('game.')) {
+    if (!message || 'cancel' in message || message.id !== undefined || !isGameMethod(message.method)) {
       violations.push({ rule: 'every-message-parses', index, detail: `not a game notification: ${entry.raw.slice(0, 120)}` });
       return;
     }
@@ -57,15 +62,13 @@ export function checkGameContract(log: readonly ContractEntry[]): ContractViolat
       if (!initSent) violations.push({ rule: 'no-start-before-init', index, detail: 'game.start before game.init' });
       inRun = true;
       oversThisRun = 0;
-      revived = false;
     } else if (message.method === 'game.over') {
       if (!inRun) {
         violations.push({ rule: 'start-before-over', index, detail: 'game.over with no run started' });
-      } else if (oversThisRun > 0 && !revived) {
-        violations.push({ rule: 'one-over-per-run', index, detail: `game.over number ${oversThisRun + 1} in one run with no game.revive before it` });
+      } else if (oversThisRun > 0) {
+        violations.push({ rule: 'one-over-per-run', index, detail: `game.over number ${oversThisRun + 1} in one run` });
       }
       oversThisRun += 1;
-      revived = false;
     }
   });
 

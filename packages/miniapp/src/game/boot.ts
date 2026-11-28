@@ -1,14 +1,6 @@
-import {
-  isViewport,
-  MESSAGE_EVENT,
-  parseGameEvent,
-  type GameHapticStyle,
-  type GameInit,
-  type GameOver,
-  type GamePhase,
-  type GameRect,
-  type Viewport,
-} from '../protocol';
+import { MESSAGE_EVENT, parseGameEvent, type GameInit } from '../protocol/events';
+import type { GameOver, GamePhase, GameRect, HapticStyle } from '../protocol/params';
+import { isViewport, type Viewport } from '../protocol/viewport';
 import { host, notify } from '../transport';
 import { installPageGuard } from './guard';
 
@@ -27,8 +19,7 @@ export const HOST_SLOW_POLL_MS = 1_000;
 export interface GameHandlers {
   /**
    * The host answered `game.ready`. Until it does, `start()` refuses, so no
-   * run can begin. `init.gameProtocol` is the host's game protocol: a page
-   * built for a newer one leaves out what the host lacks rather than failing.
+   * run can begin.
    */
   onInit(init: GameInit): void;
   /** Stop the run's clock and its audio until `onResume`. */
@@ -40,8 +31,6 @@ export interface GameHandlers {
   onReset?(): void;
   /** Start a new run straight away. */
   onRestart?(): void;
-  /** Continue the crashed run. The host sends it only after a rewarded ad paid out. */
-  onRevive?(): void;
   /**
    * Called on every press the player really made (`pointerdown`, `keydown`),
    * before the game hears it: iOS opens audio only inside a tap, and a later
@@ -56,7 +45,7 @@ export interface GameHandlers {
   onViewport?(viewport: Viewport): void;
   /**
    * Called at most once: the host had not appeared after `waitMs`, or it does
-   * not host games (a browser, or the mini-app shell). Show nothing
+   * not present this page as a game (a browser, or the app's shell). Show nothing
    * interactive. A host that is merely late can still appear: `bootGame` keeps
    * looking, sends `game.ready` when it does, and `onInit` follows, so a page
    * leaves this state there.
@@ -84,8 +73,8 @@ export interface GameClient {
   phase(phase: GamePhase): void;
   /** A rectangle the host draws over moved. */
   layout(rect: GameRect): void;
-  haptic(style: GameHapticStyle): void;
-  /** The run ended. Send it once a run, again only after `onRevive`. */
+  haptic(style: HapticStyle): void;
+  /** The run ended. Send it once a run. */
   over(result: GameOver): void;
   /** Stop listening and looking for the host. For tests and hot reloads. */
   dispose(): void;
@@ -100,8 +89,8 @@ export interface GameClient {
  * `slowPollMs` and on `load` and `pageshow` until the host appears: Android
  * can run the host's first bootstrap on a document it then replaces, and the
  * host injects it again once loading ends, which on a slow network can be
- * well after `waitMs`. A host that grants no game method ends the search. A
- * run may start only after `game.init`.
+ * well after `waitMs`. A host that does not present the page as a game ends the
+ * search. A run may start only after `game.init`.
  *
  * It installs no visibility or focus handler: pausing is the host's call. A
  * page that wants to know how often it was hidden counts it for telemetry.
@@ -149,9 +138,6 @@ export function bootGame(handlers: GameHandlers, options: BootOptions = {}): Gam
       case 'game.restart':
         handlers.onRestart?.();
         break;
-      case 'game.revive':
-        handlers.onRevive?.();
-        break;
     }
   };
 
@@ -190,7 +176,7 @@ export function bootGame(handlers: GameHandlers, options: BootOptions = {}): Gam
     const found = host();
     if (!found) return false;
     stopSearching();
-    if (!found.capabilities.includes('game.ready')) {
+    if (found.presentation !== 'game') {
       noHost();
       return true;
     }
@@ -245,7 +231,7 @@ export function bootGame(handlers: GameHandlers, options: BootOptions = {}): Gam
       notify('game.layout', { rect });
     },
     haptic(style) {
-      notify('game.haptic', { style });
+      notify('haptic.impact', { style });
     },
     over(result) {
       notify('game.over', result);

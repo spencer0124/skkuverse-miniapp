@@ -1,4 +1,4 @@
-import type { HapticStyle } from '../protocol';
+import type { HapticStyle } from '../protocol/params';
 import { isGranted, notify } from '../transport';
 
 export type { HapticStyle };

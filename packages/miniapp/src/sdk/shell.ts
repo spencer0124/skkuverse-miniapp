@@ -1,4 +1,5 @@
-import { ZERO_VIEWPORT, type ShellPatch, type Viewport } from '../protocol';
+import type { ShellPatch } from '../protocol/shell';
+import { ZERO_VIEWPORT, type Viewport } from '../protocol/viewport';
 import { host, notify, onEvent } from '../transport';
 
 /**

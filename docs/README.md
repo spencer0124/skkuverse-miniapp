@@ -62,7 +62,7 @@ Knowledge local to one package belongs in that package's `README.md`, which is a
 | Document | Summary |
 | --- | --- |
 | [miniapp-spec.md](reference/miniapp-spec.md) | What a miniapp or a game has to be before skkuverse hosts it: its identity, its package, its build output, its page and its manifest. For anyone building one, first-party or a club's. |
-| [protocol.md](reference/protocol.md) | How a miniapp or game page and the skkuverse app talk, what shell the app draws around a page, and where a page may put its content. For anyone building a miniapp or a game, or changing the app's mini-app shell or game host. |
+| [protocol.md](reference/protocol.md) | How a miniapp or game page and the skkuverse app talk, which methods a page may send and what unlocks each, what shell the app draws around a page, and where a page may put its content. For anyone building a miniapp or a game, or changing the app's mini-app shell or game host. |
 | [api/README.md](reference/api/README.md) | The API of every package entry point, generated from the TypeScript source by TypeDoc |
 
 <!-- docs-gen:end docs-index -->

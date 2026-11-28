@@ -53,14 +53,6 @@ Start a new run straight away.
 
 ***
 
-### game.revive
-
-> **game.revive**: `Record`\<`string`, `never`\>
-
-Continue the crashed run: sent only after a rewarded ad paid out.
-
-***
-
 ### game.sound
 
 > **game.sound**: `object`

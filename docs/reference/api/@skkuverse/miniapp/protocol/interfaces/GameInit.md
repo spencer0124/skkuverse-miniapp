@@ -13,14 +13,6 @@ What the host tells a game page in answer to `game.ready`.
 
 ## Properties
 
-### gameProtocol
-
-> **gameProtocol**: `number`
-
-The host's game protocol (`GAME_PROTOCOL` of the SDK it was built with).
-
-***
-
 ### hi
 
 > **hi**: `number`

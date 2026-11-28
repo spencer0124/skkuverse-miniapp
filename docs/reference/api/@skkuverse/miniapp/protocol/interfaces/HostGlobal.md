@@ -16,9 +16,17 @@ runs. Its presence is what "inside the app" means.
 
 ### capabilities
 
-> **capabilities**: readonly `string`[]
+> **capabilities**: `Readonly`\<`Record`\<[`Capability`](../README.md#capability), [`CapabilityState`](../README.md#capabilitystate)\>\>
 
-Method names this app grants this page.
+What this host says about each capability for this page.
+
+***
+
+### presentation
+
+> **presentation**: [`Presentation`](../README.md#presentation)
+
+How this host presents the page.
 
 ***
 

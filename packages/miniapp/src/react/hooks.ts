@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Viewport } from '../protocol';
+import type { Viewport } from '../protocol/viewport';
 import { canOpenMap, canOpenMiniapp } from '../sdk/actions';
 import { getCapabilities, type HostInfo } from '../sdk/capabilities';
 import { getViewport, onViewportChange } from '../sdk/shell';
