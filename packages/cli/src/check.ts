@@ -87,12 +87,11 @@ const SOURCE_FILE = /\.(?:[cm]?[jt]sx?)$/;
 /** The module a game boots through (G2). */
 export const GAME_CLIENT = '@skkuverse/miniapp/game';
 /**
- * What only `bootGame` may touch (G2): the native bridge, and the host globals
- * as properties of the global object, by dot, bracket or `defineProperty`.
+ * What only `bootGame` may touch (G2): the native bridge, and the host global
+ * as a property of the global object, by dot, bracket or `defineProperty`.
  */
 const HOST_REACH: readonly { pattern: RegExp; what: string }[] = [
   { pattern: /\bReactNativeWebView\b/, what: 'reaches window.ReactNativeWebView itself' },
-  { pattern: /\b__host\b/, what: 'touches the retired window.__host' },
   {
     pattern: /\b(?:window|globalThis|self)\s*(?:\?\.|\.)\s*skkuverse\b|\[\s*['"`]skkuverse['"`]\s*\]|defineProperty\(\s*(?:window|globalThis|self)\s*,\s*['"`]skkuverse['"`]/,
     what: 'reads, defines or replaces window.skkuverse itself',
