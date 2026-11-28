@@ -197,6 +197,9 @@ function checkModes(modes: FailureModes): void {
     if (findMethod(method)?.kind !== 'request') {
       throw new Error(`${method} is not a request method, so a failure mode cannot name it. Request methods are listed in METHODS.`);
     }
+    if (method === 'ads.showRewarded' && mode === 'rate_limited') {
+      throw new Error(`ads.showRewarded paces ads with the decline reason rate_limited, never the error code. Script \`{ granted: false, reason: 'rate_limited' }\` in ads.showRewarded instead.`);
+    }
     if (typeof mode === 'object') {
       if ('slowMs' in mode) checkDelay('slowMs', mode.slowMs);
       else checkDelay('lateMs', mode.lateMs);
@@ -260,6 +263,8 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
   /** Request ids the page cancelled, including ones the host has not seen yet. */
   const cancelled = new Set<string>();
   const grants: { placement: string; rewardId: string }[] = [];
+  /** Whether an ad that the host took has not ended: a concurrent show is refused `busy`. */
+  let adShowing = false;
   let page: PageGrants = { capabilities: resolveCapabilities([], []) };
   /** Events the page may not hear yet: it has not sent `app.ready`. */
   const held: { event: string; data: unknown }[] = [];
@@ -372,16 +377,23 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
     const born = epoch;
     const slowMs = typeof mode === 'object' && 'slowMs' in mode ? mode.slowMs : 0;
     const lateMs = typeof mode === 'object' && 'lateMs' in mode ? mode.lateMs : 0;
+    const showsAd = method === 'ads.showRewarded' && works;
     const begin = () => {
       // The channel keeps order, so a cancel can only beat a request the host has not got to yet: one it took late.
       if (lateMs > 0 && cancelled.has(id)) return;
+      if (showsAd && adShowing) return refuse(id, 'busy', 'an ad is already showing');
       if (typeof mode !== 'string' || !REFUSALS.includes(mode)) acknowledge(id);
       if (mode === 'timeout') return;
       if (typeof mode === 'string') return refuse(id, mode, `${method} was answered ${mode} by the fake host`);
+      adShowing ||= showsAd;
       after(slowMs, () => {
         // An ad that has not started showing is dropped. One that has is kept and its grant recorded.
-        if (method === 'ads.showRewarded' && cancelled.has(id)) return;
+        if (showsAd && cancelled.has(id)) {
+          adShowing = false;
+          return;
+        }
         void perform(method, params).then((outcome) => {
+          if (showsAd) adShowing = false;
           // The page stopped waiting for a cancelled request, so it hears nothing, whatever the ad granted.
           if (born === epoch && !cancelled.has(id)) respond({ id, ...outcome });
         });
@@ -509,6 +521,7 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
       timers.clear();
       held.length = 0;
       installScheduled = false;
+      adShowing = false;
     },
     async flush() {
       for (let i = 0; i < 5; i++) await Promise.resolve();

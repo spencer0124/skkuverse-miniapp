@@ -38,9 +38,13 @@ export const Ads = {
   /**
    * Show a rewarded ad. Resolves `{ granted: true, rewardId }` when the app grants the reward, and
    * `{ granted: false, reason }` for everything else that can happen to an ad: the player closed it (`dismissed`),
-   * none was ready (`no_fill`), the app paced it (`rate_limited`) or cannot show it (`unavailable`). A decline is a
-   * result, so a page reads it with an `if`. Grant the reward only when `granted` is true, and pass the `rewardId` to
-   * your backend, which confirms it.
+   * none was ready (`no_fill`), the app paced it or an ad is already waiting (`rate_limited`) or the app cannot show
+   * it (`unavailable`). A decline is a result, so a page reads it with an `if`. Show the reward only when `granted`
+   * is true, and pass the `rewardId` to your backend, which confirms it: a script in the page can forge `granted`,
+   * so it is display state and never proof.
+   *
+   * A second call while one is waiting on the app resolves `rate_limited` at once and posts nothing, so a double tap
+   * asks for one ad.
    *
    * It waits for the app's one response with no timeout: the page is hidden while the ad runs, and a clock that fired
    * would void an ad the player watched. It rejects only when the call could not complete (`busy` while another ad
@@ -48,8 +52,15 @@ export const Ads = {
    * rejection as a grant.
    */
   async showRewarded({ placement, signal }: ShowRewardedOptions): Promise<RewardOutcome> {
-    const outcome = parseRewardOutcome(await request('ads.showRewarded', { placement }, { signal }));
-    if (outcome === null) throw new MiniappError({ code: 'internal', message: 'ads.showRewarded was answered with something that is no outcome' });
-    return outcome;
+    const ch = channel();
+    if (ch.adWaiting) return { granted: false, reason: 'rate_limited' };
+    ch.adWaiting = true;
+    try {
+      const outcome = parseRewardOutcome(await request('ads.showRewarded', { placement }, { signal }));
+      if (outcome === null) throw new MiniappError({ code: 'internal', message: 'ads.showRewarded was answered with something that is no outcome' });
+      return outcome;
+    } finally {
+      ch.adWaiting = false;
+    }
   },
 };

@@ -371,6 +371,104 @@ describe('the fake host\'s handlers', () => {
     expect(answers(host)).toEqual([]);
   });
 
+  describe('an ad that is already showing', () => {
+    const show = (id: string, placement = 'revive') => post({ id, method: 'ads.showRewarded', params: { placement } });
+    const GRANTED = { granted: true, rewardId: 'test-1' } as const;
+
+    it('refuses a concurrent show with busy and no ack, and grants one ad', async () => {
+      let finish!: (outcome: typeof GRANTED) => void;
+      const showRewarded = vi.fn(() => new Promise<typeof GRANTED>((resolve) => (finish = resolve)));
+      const host = createFakeHost({ ads: { showRewarded } });
+      await settle(host);
+
+      show('r1');
+      show('r2');
+      show('r3', 'double-coins');
+      await host.flush();
+      finish(GRANTED);
+      await host.flush();
+
+      expect(showRewarded).toHaveBeenCalledTimes(1);
+      expect(host.grants).toEqual([{ placement: 'revive', rewardId: 'test-1' }]);
+      expect(host.log.flatMap((entry) => (entry.from === 'host' && entry.event === 'ack' ? [(entry.data as { ack: { id: string } }).ack.id] : []))).toEqual(['r1']);
+      expect(answers(host)).toEqual([
+        { id: 'r2', ok: false, error: expect.objectContaining({ code: 'busy' }) },
+        { id: 'r3', ok: false, error: expect.objectContaining({ code: 'busy' }) },
+        { id: 'r1', ok: true, result: GRANTED },
+      ]);
+    });
+
+    it('shows the next ad once the last one ended', async () => {
+      const showRewarded = vi.fn(() => GRANTED);
+      const host = createFakeHost({ ads: { showRewarded } });
+      await settle(host);
+
+      show('r1');
+      await host.flush();
+      show('r2');
+      await host.flush();
+
+      expect(showRewarded).toHaveBeenCalledTimes(2);
+      expect(answers(host).map((answer) => (answer as { ok: boolean }).ok)).toEqual([true, true]);
+    });
+
+    it('is not held by a script that throws', async () => {
+      const showRewarded = vi.fn().mockRejectedValueOnce(new Error('no ad')).mockReturnValueOnce(GRANTED);
+      const host = createFakeHost({ ads: { showRewarded } });
+      await settle(host);
+
+      show('r1');
+      await host.flush();
+      show('r2');
+      await host.flush();
+
+      expect(answers(host)).toEqual([
+        { id: 'r1', ok: false, error: expect.objectContaining({ code: 'internal' }) },
+        { id: 'r2', ok: true, result: GRANTED },
+      ]);
+    });
+
+    it('is not held by a request cancelled before its ad started', async () => {
+      vi.useFakeTimers();
+      const showRewarded = vi.fn(() => GRANTED);
+      const host = createFakeHost({ ads: { showRewarded }, failureModes: { 'ads.showRewarded': { slowMs: 1_000 } } });
+      await settle(host);
+
+      show('r1');
+      post({ cancel: { id: 'r1' } });
+      await vi.advanceTimersByTimeAsync(2_000);
+      show('r2');
+      await vi.advanceTimersByTimeAsync(2_000);
+
+      expect(showRewarded).toHaveBeenCalledTimes(1);
+      expect(answers(host)).toEqual([{ id: 'r2', ok: true, result: GRANTED }]);
+    });
+  });
+
+  it('records a cancel for an id it never saw and does nothing else with it: the next request still works', async () => {
+    const showRewarded = vi.fn(() => ({ granted: true, rewardId: 'test-1' }) as const);
+    const host = createFakeHost({ ads: { showRewarded } });
+    await settle(host);
+
+    post({ cancel: { id: 'never-seen' } });
+    post({ id: 'r1', method: 'ads.showRewarded', params: { placement: 'revive' } });
+    await host.flush();
+
+    expect(host.methods()).toEqual(['app.ready', 'cancel', 'ads.showRewarded']);
+    expect(answers(host)).toEqual([{ id: 'r1', ok: true, result: { granted: true, rewardId: 'test-1' } }]);
+  });
+
+  it.each([
+    ['at creation', () => createFakeHost({ failureModes: { 'ads.showRewarded': 'rate_limited' } })],
+    ['in use()', () => createFakeHost({ ads: {} }).use({ 'ads.showRewarded': 'rate_limited' })],
+  ])('refuses the rate_limited error code for ads.showRewarded %s: pacing is the decline reason', (_where, make) => {
+    expect(make).toThrow(/decline/);
+  });
+
+  it('still lets another request method fail with the rate_limited error code', () => {
+    expect(() => createFakeHost({ failureModes: { 'backend.call': 'rate_limited' } })).not.toThrow();
+  });
+
   it('opens a ranking on leaderboard.open only for a page that is granted it', async () => {
     const granted = createFakeHost({ capabilities: ['leaderboard'] });
     await settle(granted);

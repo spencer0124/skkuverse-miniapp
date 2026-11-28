@@ -12,7 +12,8 @@ export const PLACEMENT_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
  * Why no reward was granted, for an outcome that is not an error.
  * - `dismissed`: the player closed the ad before it earned the reward.
  * - `no_fill`: no ad was ready to show.
- * - `rate_limited`: the host's own pacing refused another ad now.
+ * - `rate_limited`: another ad is refused now: the host's own pacing, or the SDK, because an ad is already waiting.
+ *   Pacing is only ever this decline, never the `rate_limited` error code.
  * - `unavailable`: this host cannot show the placement's ad, or has no unit for it.
  */
 export const REWARD_DECLINES = ['dismissed', 'no_fill', 'rate_limited', 'unavailable'] as const;

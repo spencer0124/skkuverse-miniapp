@@ -103,6 +103,8 @@ export interface Channel {
   counter: number;
   /** The last `ads.availability` the host sent for each placement, so a page that asks late still learns it. */
   adsAvailable: Map<string, boolean>;
+  /** Whether an `ads.showRewarded` is waiting on the host. The SDK refuses another until it settles. */
+  adWaiting: boolean;
 }
 
 const channels = new WeakMap<object, Channel>();
@@ -123,6 +125,7 @@ export function channel(): Channel {
       listening: false,
       counter: 0,
       adsAvailable: new Map(),
+      adWaiting: false,
     };
     channels.set(key, found);
   }

@@ -186,7 +186,7 @@ describe('Ads.showRewarded', () => {
     expect(hostSaid(host)).toEqual(['ack', 'response']);
   });
 
-  it.each(['busy', 'rate_limited', 'internal'] as const)('rejects %s when the host fails the call itself, which is no decline and no grant', async (code) => {
+  it.each(['busy', 'internal'] as const)('rejects %s when the host fails the call itself, which is no decline and no grant', async (code) => {
     const showRewarded = vi.fn(() => GRANT);
     await inApp({ showRewarded }, { failureModes: { 'ads.showRewarded': code } });
 
@@ -228,6 +228,96 @@ describe('Ads.showRewarded', () => {
     await expect(Ads.showRewarded({ placement: 'revive' })).rejects.toMatchObject({ code: 'not_ready' });
     await App.ready();
     await expect(Ads.showRewarded({ placement: 'revive' })).rejects.toMatchObject({ code: 'unsupported' });
+  });
+});
+
+describe('Ads.showRewarded, with an ad already waiting', () => {
+  /** An ad that ends when the test says so: the host holds it open. */
+  function slowAd() {
+    const ends: ((outcome: RewardOutcome) => void)[] = [];
+    const showRewarded = vi.fn(() => new Promise<RewardOutcome>((resolve) => ends.push(resolve)));
+    return { showRewarded, finish: (outcome: RewardOutcome = GRANT) => ends.shift()!(outcome) };
+  }
+
+  it('refuses a second concurrent call itself: it resolves rate_limited and posts nothing, and the first ad still grants', async () => {
+    const ad = slowAd();
+    const host = await inApp({ showRewarded: ad.showRewarded });
+    const first = watch(Ads.showRewarded({ placement: 'revive' }));
+    const second = watch(Ads.showRewarded({ placement: 'revive' }));
+    const third = watch(Ads.showRewarded({ placement: 'double-coins' }));
+    await host.flush();
+
+    expect(second.value).toEqual({ granted: false, reason: 'rate_limited' });
+    expect(third.value).toEqual({ granted: false, reason: 'rate_limited' });
+    expect(posted(host, 'ads.showRewarded')).toBe(1);
+    expect(ad.showRewarded).toHaveBeenCalledOnce();
+    expect(first.done).toBe(false);
+
+    ad.finish();
+    await host.flush();
+
+    expect(first.value).toEqual(GRANT);
+    expect(host.grants).toEqual([{ placement: 'revive', rewardId: 'test-reward-1' }]);
+  });
+
+  it('asks for one ad on a double tap that calls it twice in one tick', async () => {
+    const ad = slowAd();
+    const host = await inApp({ showRewarded: ad.showRewarded });
+
+    const taps = [Ads.showRewarded({ placement: 'revive' }), Ads.showRewarded({ placement: 'revive' })];
+    await host.flush();
+    ad.finish();
+    const outcomes = await Promise.all(taps);
+
+    expect(outcomes.filter((outcome) => outcome.granted)).toHaveLength(1);
+    expect(posted(host, 'ads.showRewarded')).toBe(1);
+  });
+
+  it.each([
+    ['grants', GRANT],
+    ['is dismissed', { granted: false, reason: 'dismissed' } as const],
+  ])('takes the next call once the ad %s', async (_how, outcome) => {
+    const ad = slowAd();
+    const host = await inApp({ showRewarded: ad.showRewarded });
+    const first = Ads.showRewarded({ placement: 'revive' });
+    await host.flush();
+    ad.finish(outcome);
+    await first;
+
+    const next = watch(Ads.showRewarded({ placement: 'revive' }));
+    await host.flush();
+    ad.finish({ granted: true, rewardId: 'test-reward-2' });
+    await host.flush();
+
+    expect(posted(host, 'ads.showRewarded')).toBe(2);
+    expect(next.value).toEqual({ granted: true, rewardId: 'test-reward-2' });
+  });
+
+  it.each(['internal', 'busy'] as const)('takes the next call once the host answered the last with %s', async (code) => {
+    const host = await inApp({ showRewarded: () => GRANT });
+    host.use({ 'ads.showRewarded': code }, { once: true });
+    await expect(Ads.showRewarded({ placement: 'revive' })).rejects.toMatchObject({ code });
+
+    await expect(Ads.showRewarded({ placement: 'revive' })).resolves.toEqual(GRANT);
+    expect(posted(host, 'ads.showRewarded')).toBe(2);
+  });
+
+  it('takes the next call once the page cancelled the first, and the host that is still showing that ad refuses it busy', async () => {
+    const ad = slowAd();
+    const host = await inApp({ showRewarded: ad.showRewarded });
+    const controller = new AbortController();
+    const first = watch(Ads.showRewarded({ placement: 'revive', signal: controller.signal }));
+    await host.flush();
+    controller.abort();
+    await host.flush();
+    expect(first.error).toMatchObject({ code: 'cancelled' });
+
+    const second = watch(Ads.showRewarded({ placement: 'revive' }));
+    await host.flush();
+
+    expect(posted(host, 'ads.showRewarded')).toBe(2);
+    expect(second.error).toMatchObject({ code: 'busy' });
+    expect(ad.showRewarded).toHaveBeenCalledOnce();
   });
 });
 

@@ -74,12 +74,13 @@ the method it names. The host acks every request it accepts, before anything els
 
 - An `ErrorCode`: answers at once with that error. `unsupported`, `not_declared`, `invalid_params`, `busy` and
   `rate_limited` are refusals, which the host says instead of starting the work, so they carry no ack.
+  `ads.showRewarded` paces ads with the decline reason `rate_limited`, so naming it there with that code throws.
 - `'timeout'`: acks, then never answers, so the page's own timeout fires, counted from the ack. `ads.showRewarded` has
   none, so a page waits on it until its `signal` aborts.
 - `'dropped'`: never takes the request, so it sends no ack and no answer, and the page's ack window ends.
 - `{ slowMs }`: acks, then answers after that many milliseconds, or never for `Infinity`. The answer is what the
   request's handler gives (`backend` and `ads` on `createFakeHost`), `null` for `backend.call` with none, and a
-  decline for `ads.showRewarded` with none.
+  decline for `ads.showRewarded` with none. An ad starts showing after the delay, so a cancel before then drops it.
 - `{ lateMs }`: takes the request that many milliseconds after it arrives, as a host whose queue is busy does, and
   then acks and answers as it would at once. A request the page cancelled before then is dropped untouched.
 
@@ -113,7 +114,7 @@ What a page sees for each failure mode, one line each.
 
 ##### code
 
-> `readonly` **code**: `` "The request rejects at once with a `MiniappError` whose `code` is the mode. The host acks it first, except for a refusal (`unsupported`, `not_declared`, `invalid_params`, `busy` and `rate_limited`). `timeout` is the exception, below." `` = `` 'The request rejects at once with a `MiniappError` whose `code` is the mode. The host acks it first, except for a refusal (`unsupported`, `not_declared`, `invalid_params`, `busy` and `rate_limited`). `timeout` is the exception, below.' ``
+> `readonly` **code**: `` "The request rejects at once with a `MiniappError` whose `code` is the mode. The host acks it first, except for a refusal (`unsupported`, `not_declared`, `invalid_params`, `busy` and `rate_limited`). `timeout` is the exception, below. `ads.showRewarded` paces ads with a `rate_limited` decline and never the error code, so naming it there throws." `` = `` 'The request rejects at once with a `MiniappError` whose `code` is the mode. The host acks it first, except for a refusal (`unsupported`, `not_declared`, `invalid_params`, `busy` and `rate_limited`). `timeout` is the exception, below. `ads.showRewarded` paces ads with a `rate_limited` decline and never the error code, so naming it there throws.' ``
 
 ##### dropped
 
@@ -125,7 +126,7 @@ What a page sees for each failure mode, one line each.
 
 ##### slowMs
 
-> `readonly` **slowMs**: `` "The host acks the request, then answers after the given milliseconds with the request's handler result, which is `null` for `backend.call` with no `backend` option and a decline for `ads.showRewarded` with no script." `` = `` "The host acks the request, then answers after the given milliseconds with the request's handler result, which is `null` for `backend.call` with no `backend` option and a decline for `ads.showRewarded` with no script." ``
+> `readonly` **slowMs**: `` "The host acks the request, then answers after the given milliseconds with the request's handler result, which is `null` for `backend.call` with no `backend` option and a decline for `ads.showRewarded` with no script. An ad starts showing after the delay, so a cancel before then drops it." `` = `` "The host acks the request, then answers after the given milliseconds with the request's handler result, which is `null` for `backend.call` with no `backend` option and a decline for `ads.showRewarded` with no script. An ad starts showing after the delay, so a cancel before then drops it." ``
 
 ##### timeout
 
