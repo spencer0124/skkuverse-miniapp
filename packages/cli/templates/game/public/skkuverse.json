@@ -1,0 +1,7 @@
+{
+  "$schema": "https://unpkg.com/@skkuverse/miniapp/schema/skkuverse.schema.json",
+  "id": "__ID__",
+  "presentation": "game",
+  "capabilities": ["haptic"],
+  "backend": { "kind": "none" }
+}
