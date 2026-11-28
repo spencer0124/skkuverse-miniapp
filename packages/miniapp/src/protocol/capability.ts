@@ -13,6 +13,7 @@ export const CAPABILITIES = [
   'shell',
   'backend',
   'ads.rewarded',
+  'leaderboard',
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];

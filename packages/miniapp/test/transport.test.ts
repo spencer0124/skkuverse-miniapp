@@ -265,6 +265,88 @@ describe('request, acknowledged by the host', () => {
     expect(seen.error).toMatchObject({ code: 'internal' });
   });
 
+  describe('giving up on its own', () => {
+    it('posts a cancel for the request when the ack window ends without an ack, so the host drops it if it arrives late', async () => {
+      const seen = watch(call());
+      const id = sentId();
+      await vi.advanceTimersByTimeAsync(ACK_TIMEOUT_MS - 1);
+      expect(host.methods()).toEqual(['app.ready', 'backend.call']);
+
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(seen.error).toMatchObject({ code: 'internal' });
+      expect(host.methods()).toEqual(['app.ready', 'backend.call', 'cancel']);
+      expect(host.messages.at(-1)).toEqual({ cancel: { id } });
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('posts a cancel when the method timeout ends after the ack, naming the same request', async () => {
+      host.use({ 'backend.call': 'timeout' });
+      const seen = watch(call());
+      const id = sentId();
+      await vi.advanceTimersByTimeAsync(WAIT - 1);
+      expect(host.methods()).toEqual(['app.ready', 'backend.call']);
+      expect(hostSaid()).toEqual(['ack']);
+
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(seen.error).toMatchObject({ code: 'timeout' });
+      expect(host.methods()).toEqual(['app.ready', 'backend.call', 'cancel']);
+      expect(host.messages.at(-1)).toEqual({ cancel: { id } });
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('posts nothing for a request the host answered in time', async () => {
+      host.use({ 'backend.call': { slowMs: 500 } });
+      const seen = watch(call());
+
+      await vi.advanceTimersByTimeAsync(WAIT * 2);
+
+      expect(seen).toMatchObject({ done: true, value: null });
+      expect(host.methods()).toEqual(['app.ready', 'backend.call']);
+    });
+
+    it('posts nothing for a request that failed with the host\'s own error', async () => {
+      host.use({ 'backend.call': 'rate_limited' });
+      const seen = watch(call());
+
+      await vi.advanceTimersByTimeAsync(WAIT * 2);
+
+      expect(seen.error).toMatchObject({ code: 'rate_limited' });
+      expect(host.methods()).toEqual(['app.ready', 'backend.call']);
+    });
+
+    it('ignores the ack and the answer that come after it gave up', async () => {
+      const seen = watch(call());
+      const id = sentId();
+      await vi.advanceTimersByTimeAsync(ACK_TIMEOUT_MS);
+
+      deliver({ ack: { id } });
+      deliver({ id, ok: true, result: 1 });
+      await vi.advanceTimersByTimeAsync(WAIT * 2);
+
+      expect(seen.error).toMatchObject({ code: 'internal' });
+      expect(host.methods().filter((method) => method === 'cancel')).toHaveLength(1);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('still rejects with timeout when the host cannot take the cancel', async () => {
+      host.use({ 'backend.call': 'timeout' });
+      const seen = watch(call());
+      await vi.advanceTimersByTimeAsync(10);
+      win.ReactNativeWebView = {
+        postMessage: () => {
+          throw new Error('the web view is gone');
+        },
+      };
+
+      await vi.advanceTimersByTimeAsync(WAIT);
+
+      expect(seen.error).toMatchObject({ code: 'timeout' });
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
+
   describe('cancelled by its signal', () => {
     it('before the ack: rejects with cancelled, tells the host and leaves no timer', async () => {
       const controller = new AbortController();

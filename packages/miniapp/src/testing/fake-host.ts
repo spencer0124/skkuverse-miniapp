@@ -4,6 +4,7 @@ import {
   grantState,
   hostBootstrapScript,
   parseMessage,
+  PLACEMENT_PATTERN,
   resolveCapabilities,
   ZERO_VIEWPORT,
   type Capability,
@@ -12,7 +13,9 @@ import {
   type HostEvents,
   type PageGrants,
   type PageMessage,
+  type ProtocolError,
   type Response,
+  type RewardOutcome,
   type Viewport,
 } from '../protocol';
 import { resolvePreset, type FailureMode, type FailureModes, type HostPreset, type HostPresetName } from './presets';
@@ -41,6 +44,9 @@ export type ContractEntry =
  *
  * A request the host accepts gets an ack before its answer: it parsed, the page is granted the
  * method and the guard passed its params. A refusal gets its error response and no ack.
+ *
+ * A request the page cancels is dropped: the host answers nothing for it, and does nothing it has not started. This
+ * holds for a request still on its way (`{ lateMs }`) and for one the host is working on.
  */
 export interface FakeHostOptions extends HostPreset {
   /** A named host state: `granted`, `nothing-granted`, `no-host` or `late-host`. */
@@ -51,6 +57,49 @@ export interface FakeHostOptions extends HostPreset {
    * the mode and not the grant check.
    */
   failureModes?: FailureModes;
+  /**
+   * The manifest's `backend.functions`, each with the stub that stands in for its callable. Giving it declares and
+   * grants `backend`. A `backend.call` for a name that is not a key is refused with `not_declared`. Without it, the
+   * host lists no function and answers every `backend.call` with `null`.
+   */
+  backend?: Readonly<Record<string, CallableStub>>;
+  /** What the host's ads do. Giving it declares and grants `ads.rewarded`. */
+  ads?: FakeAds;
+}
+
+/**
+ * What a callable receives, the `data` of the `backend.call`, and returns, which the page gets as the result. It may
+ * be async. Throw a `CallableError` to fail the way a callable that throws does.
+ */
+export type CallableStub = (data: unknown) => unknown;
+
+/**
+ * Thrown by a `CallableStub` to fail the call. The page's `Backend.call` rejects with a `MiniappError` whose `code` is
+ * `backend` and whose `data.code` is `code`, as the app reports a callable's own error code, such as Firebase's
+ * `permission-denied`. Any other error a stub throws is answered `internal`.
+ */
+export class CallableError extends Error {
+  readonly code: string;
+  constructor(code: string, message = code) {
+    super(message);
+    this.name = 'CallableError';
+    this.code = code;
+  }
+}
+
+/** The host's ads, as a test scripts them. */
+export interface FakeAds {
+  /**
+   * How an ad ends. Called once for each `ads.showRewarded` the host takes, and not for one the page cancelled before
+   * the host started. Return `{ granted: true, rewardId }` to grant, or a decline. Without it, every ad is
+   * `{ granted: false, reason: 'unavailable' }`, a host with no ad to show.
+   */
+  showRewarded?(params: { placement: string }): RewardOutcome | Promise<RewardOutcome>;
+  /**
+   * The placements the host has an ad loaded for when the page is ready, and those it has not. It sends each as
+   * `ads.availability`, held until `app.ready` like any event. Later changes go through `send('ads.availability', …)`.
+   */
+  available?: Readonly<Record<string, boolean>>;
 }
 
 export interface FakeHost {
@@ -95,6 +144,13 @@ export interface FakeHost {
   use(overrides: FailureModes, options?: { once?: boolean }): void;
   /** Drop every `use()` override. What `failureModes` named at creation stays. */
   resetHandlers(): void;
+  /**
+   * Whether the ranking screen is open: the page opened it with `leaderboard.open`. While it is, the host has told the
+   * page `app.visibility { visible: false }`.
+   */
+  readonly leaderboardOpen: boolean;
+  /** The player closes the ranking and comes back: the page hears `app.visibility { visible: true }`. Does nothing when it is not open. */
+  closeLeaderboard(): void;
   /** Cancel a delayed install and any answer still on its way. */
   dispose(): void;
   /** Let pending deliveries (the answer to a request) run. */
@@ -134,7 +190,16 @@ function checkModes(modes: FailureModes): void {
     if (findMethod(method)?.kind !== 'request') {
       throw new Error(`${method} is not a request method, so a failure mode cannot name it. Request methods are listed in METHODS.`);
     }
-    if (typeof mode === 'object') checkDelay('slowMs', mode.slowMs);
+    if (typeof mode === 'object') {
+      if ('slowMs' in mode) checkDelay('slowMs', mode.slowMs);
+      else checkDelay('lateMs', mode.lateMs);
+    }
+  }
+}
+
+function checkAds(ads: FakeAds | undefined): void {
+  for (const placement of Object.keys(ads?.available ?? {})) {
+    if (!PLACEMENT_PATTERN.test(placement)) throw new Error(`ads.available names "${placement}", which is no placement: it must match ${PLACEMENT_PATTERN.source}`);
   }
 }
 
@@ -146,6 +211,12 @@ function capabilityOf(method: string): Capability | undefined {
 
 /** The error codes a host answers with and no ack, because it refuses the request instead of starting the work. */
 const REFUSALS: readonly ErrorCode[] = ['unsupported', 'not_declared', 'invalid_params', 'busy', 'rate_limited'];
+
+/** What the host answers, before the id that ties it to a request. */
+type Answer = { ok: true; result: unknown } | { ok: false; error: ProtocolError };
+
+/** How an ad ends on a host with nothing scripted: there is no ad to show. */
+const DECLINED: RewardOutcome = { granted: false, reason: 'unavailable' };
 
 /** The first message's method, for a log line: a cancellation has none. */
 function methodOf(message: PageMessage | null): string {
@@ -172,17 +243,21 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
   const hostDelayMs = pick('hostDelayMs') ?? 0;
   checkDelay('hostDelayMs', hostDelayMs);
   checkModes(options.failureModes ?? {});
+  checkAds(options.ads);
   const baseModes = new Map<string, FailureMode>(Object.entries(options.failureModes ?? {}));
   const overrides = new Map<string, { mode: FailureMode; once: boolean }[]>();
   const log: ContractEntry[] = [];
   const listeners = new Set<(message: PageMessage | null, raw: string) => void>();
   const css = new Map<string, string>();
   const timers = new Set<ReturnType<typeof setTimeout>>();
+  /** Request ids the page cancelled, including ones the host has not seen yet. */
+  const cancelled = new Set<string>();
   let page: PageGrants = { capabilities: resolveCapabilities([], []) };
   /** Events the page may not hear yet: it has not sent `app.ready`. */
   const held: { event: string; data: unknown }[] = [];
   let pageReady = false;
   let intercepting = false;
+  let rankingOpen = false;
   let installed = false;
   let installScheduled = false;
   let epoch = 0;
@@ -248,6 +323,23 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
   const refuse = (id: string, code: ErrorCode, message: string) =>
     after(0, () => respond({ id, ok: false, error: { code, message } }));
 
+  /** What the host's handler for `method` gives the page: a callable's result or failure, an ad's outcome, or `null`. */
+  const perform = async (method: string, params: Record<string, unknown>): Promise<Answer> => {
+    if (method === 'ads.showRewarded') {
+      const script = options.ads?.showRewarded;
+      return { ok: true, result: script ? await script({ placement: params.placement as string }) : DECLINED };
+    }
+    if (method === 'backend.call' && options.backend !== undefined) {
+      try {
+        return { ok: true, result: await options.backend[params.fn as string]!(params.data) };
+      } catch (error) {
+        if (error instanceof CallableError) return { ok: false, error: { code: 'backend', message: error.message, data: { code: error.code } } };
+        return { ok: false, error: { code: 'internal', message: error instanceof Error ? error.message : String(error) } };
+      }
+    }
+    return { ok: true, result: null };
+  };
+
   const answer = (id: string, method: string, params: Record<string, unknown> | null) => {
     const entry = findMethod(method);
     if (entry?.kind !== 'request') return refuse(id, 'unsupported', `${method} is not a request method`);
@@ -256,27 +348,53 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
     if (params === null) return refuse(id, 'invalid_params', `${method} got params its guard rejects`);
     const mode = take(method);
     if (mode === 'dropped') return;
-    if (typeof mode !== 'string' || !REFUSALS.includes(mode)) after(0, () => acknowledge(id));
-    if (mode === 'timeout') return;
-    if (typeof mode === 'string') return refuse(id, mode, `${method} was answered ${mode} by the fake host`);
-    after(mode === undefined ? 0 : mode.slowMs, () => respond({ id, ok: true, result: null }));
+    const works = mode === undefined || typeof mode === 'object';
+    if (works && method === 'backend.call' && options.backend !== undefined && !Object.hasOwn(options.backend, params.fn as string)) {
+      return refuse(id, 'not_declared', `${params.fn as string} is not in the manifest's backend.functions`);
+    }
+    const born = epoch;
+    const slowMs = typeof mode === 'object' && 'slowMs' in mode ? mode.slowMs : 0;
+    const lateMs = typeof mode === 'object' && 'lateMs' in mode ? mode.lateMs : 0;
+    const begin = () => {
+      // The channel keeps order, so a cancel can only beat a request the host has not got to yet: one it took late.
+      if (lateMs > 0 && cancelled.has(id)) return;
+      if (typeof mode !== 'string' || !REFUSALS.includes(mode)) acknowledge(id);
+      if (mode === 'timeout') return;
+      if (typeof mode === 'string') return refuse(id, mode, `${method} was answered ${mode} by the fake host`);
+      after(slowMs, () => {
+        void perform(method, params).then((outcome) => {
+          // A request cancelled while the host works on it gets no answer, so a granted ad whose page gave up grants nothing.
+          if (born === epoch && !cancelled.has(id)) respond({ id, ...outcome });
+        });
+      });
+    };
+    after(lateMs, begin);
   };
 
   const record = (raw: string) => {
     const message = parseMessage(raw);
     log.push({ from: 'page', raw, message });
     for (const listener of listeners) listener(message, raw);
-    if (message === null || 'cancel' in message) return;
+    if (message === null) return;
+    if ('cancel' in message) {
+      cancelled.add(message.cancel.id);
+      return;
+    }
     if (message.id !== undefined) return answer(message.id, message.method, message.params);
     // A notification the page may not send is dropped: the host acts on nothing but a granted one.
     if (grantState(findMethod(message.method)!, page) !== 'granted') return;
     if (message.method === 'app.ready') release();
     if (message.method === 'app.interceptBack') intercepting = message.params.enabled;
+    if (message.method === 'leaderboard.open' && !rankingOpen) {
+      rankingOpen = true;
+      deliver('app.visibility', { visible: false });
+    }
   };
 
   const installNow = () => {
     const win = scope();
-    const named = [...baseModes.keys(), ...overrides.keys()].flatMap((method) => capabilityOf(method) ?? []);
+    const handled: Capability[] = [...(options.backend ? (['backend'] as const) : []), ...(options.ads ? (['ads.rewarded'] as const) : [])];
+    const named = [...baseModes.keys(), ...overrides.keys()].flatMap((method) => capabilityOf(method) ?? []).concat(handled);
     const grantedCapabilities = [...declared, ...named];
     const supported = CAPABILITIES.filter((capability) => named.includes(capability) || !unsupported.includes(capability));
     page = { capabilities: resolveCapabilities(grantedCapabilities, supported) };
@@ -287,6 +405,7 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
     };
     new Function('window', 'document', hostBootstrapScript({ ...page, presentation, viewport }))(win, doc);
     installed = true;
+    for (const [placement, available] of Object.entries(options.ads?.available ?? {})) deliver('ads.availability', { placement, available });
   };
 
   return {
@@ -353,6 +472,14 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
     },
     resetHandlers() {
       overrides.clear();
+    },
+    get leaderboardOpen() {
+      return rankingOpen;
+    },
+    closeLeaderboard() {
+      if (!rankingOpen) return;
+      rankingOpen = false;
+      deliver('app.visibility', { visible: true });
     },
     dispose() {
       epoch += 1;

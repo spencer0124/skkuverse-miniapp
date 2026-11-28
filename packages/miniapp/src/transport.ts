@@ -101,6 +101,8 @@ export interface Channel {
   listeners: Map<string, Set<(data: unknown) => void>>;
   listening: boolean;
   counter: number;
+  /** The last `ads.availability` the host sent for each placement, so a page that asks late still learns it. */
+  adsAvailable: Map<string, boolean>;
 }
 
 const channels = new WeakMap<object, Channel>();
@@ -120,6 +122,7 @@ export function channel(): Channel {
       listeners: new Map(),
       listening: false,
       counter: 0,
+      adsAvailable: new Map(),
     };
     channels.set(key, found);
   }
@@ -161,10 +164,15 @@ function listen(ch: Channel): void {
     }
     if ('event' in msg && typeof msg.event === 'string') {
       const callbacks = ch.listeners.get(msg.event);
-      if (!callbacks || callbacks.size === 0) return;
+      const remember = msg.event === 'ads.availability';
+      if (!remember && (!callbacks || callbacks.size === 0)) return;
       const data = parsePageEvent(msg.event as PageHostEvent, msg.data);
       if (data === null) return;
-      callEach(callbacks, data);
+      if (remember) {
+        const { placement, available } = data as PageHostEvents['ads.availability'];
+        ch.adsAvailable.set(placement, available);
+      }
+      if (callbacks) callEach(callbacks, data);
     }
   });
 }
@@ -210,6 +218,9 @@ export function onReadyChange(listener: () => void): () => void {
  */
 export function handshake(sends: () => void): void {
   const ch = channel();
+  // WHY: the host delivers what it held the moment it hears `app.ready`, so the listener that remembers
+  // `ads.availability` must be up before that send, or an ad that loaded early would never reach a late asker.
+  listen(ch);
   ch.readied = true;
   try {
     sends();
@@ -280,8 +291,9 @@ const MAX_TIMEOUT_MS = 2 ** 31 - 1;
  * default, and a whole number of milliseconds a timer keeps), counted from the
  * ack, or the request rejects with `timeout`. An answer settles the request at
  * either stage, so an app that skips the ack is still heard. The request rejects
- * with whatever code the app sent, and with `cancelled` when `signal` aborts,
- * which also tells the app that the page no longer wants the answer.
+ * with whatever code the app sent, and with `cancelled` when `signal` aborts.
+ * Each way the page gives up, `signal`, the ack window and the timeout, also posts
+ * `{ cancel: { id } }`, so the app drops a request it has not started.
  */
 export function request<M extends RequestMethod>(
   method: M,
@@ -308,20 +320,24 @@ export function request<M extends RequestMethod>(
       clearTimeout(timer);
       signal?.removeEventListener('abort', onAbort);
     };
-    const fail = (error: MiniappError) => {
+    /**
+     * The page stops waiting: it rejects, and tells the host, so that a request still on its way is dropped and the
+     * work it asked for, an ad above all, is not started for a page that has given up.
+     */
+    const giveUp = (error: MiniappError) => {
       end();
       reject(error);
-    };
-    function onAbort() {
-      fail(new MiniappError({ code: 'cancelled', message: `${method} was cancelled` }));
       try {
         post({ cancel: { id } });
       } catch {
-        // WHY: the request is already cancelled for the page, whether or not the host hears it.
+        // WHY: the request is already over for the page, whether or not the host hears the cancellation.
       }
+    };
+    function onAbort() {
+      giveUp(new MiniappError({ code: 'cancelled', message: `${method} was cancelled` }));
     }
     timer = setTimeout(
-      () => fail(new MiniappError({ code: 'internal', message: `${method} got no ack in ${ACK_TIMEOUT_MS}ms: the host did not take the request` })),
+      () => giveUp(new MiniappError({ code: 'internal', message: `${method} got no ack in ${ACK_TIMEOUT_MS}ms: the host did not take the request` })),
       ACK_TIMEOUT_MS,
     );
     ch.pending.set(id, {
@@ -329,7 +345,7 @@ export function request<M extends RequestMethod>(
         if (acked) return;
         acked = true;
         clearTimeout(timer);
-        timer = setTimeout(() => fail(new MiniappError({ code: 'timeout', message: `${method} got no answer in ${wait}ms` })), wait);
+        timer = setTimeout(() => giveUp(new MiniappError({ code: 'timeout', message: `${method} got no answer in ${wait}ms` })), wait);
       },
       answer(response) {
         end();

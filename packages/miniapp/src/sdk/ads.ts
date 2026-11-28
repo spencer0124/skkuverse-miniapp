@@ -1,0 +1,50 @@
+import { parseRewardOutcome, type RewardOutcome } from '../protocol/ads';
+import { channel, isCallable, MiniappError, request, subscribe } from '../transport';
+
+export interface ShowRewardedOptions {
+  /** Where the page offers the ad: `[a-z][a-z0-9-]{0,31}`, such as `revive`. The app holds the ad unit for it. */
+  placement: string;
+  /** Abort to stop waiting: the call rejects with `cancelled` and the app is told. The app shows no ad that has not started. */
+  signal?: AbortSignal;
+}
+
+/**
+ * Rewarded ads. The page draws the offer and states the reward, the app runs the ad and decides the grant, and the
+ * answer says which. Needs the `ads.rewarded` capability.
+ */
+export const Ads = {
+  /** Whether the app shows rewarded ads for this page: true once `App.ready()` has resolved and the app grants `ads.rewarded`. */
+  isSupported: () => isCallable('ads.showRewarded'),
+
+  /**
+   * Whether an ad for `placement` is loaded and ready to show now. False until the app says so, and while the page
+   * cannot call it. The app preloads, so a page draws its offer only while this is true.
+   */
+  isAvailable: (placement: string): boolean => isCallable('ads.showRewarded') && channel().adsAvailable.get(placement) === true,
+
+  /**
+   * Call `handler` whenever the app says an ad for `placement` became ready or stopped being ready, and stop with the
+   * function it returns. It is not called for the state the page already has: read `isAvailable` for that.
+   */
+  subscribeAvailability(placement: string, handler: (available: boolean) => void): () => void {
+    return subscribe('ads.availability', (event) => {
+      if (event.placement === placement) handler(event.available);
+    });
+  },
+
+  /**
+   * Show a rewarded ad. Resolves `{ granted: true, rewardId }` when the app grants the reward, and
+   * `{ granted: false, reason }` for everything else that can happen to an ad: the player closed it (`dismissed`),
+   * none was ready (`no_fill`), the app paced it (`rate_limited`) or cannot show it (`unavailable`). A decline is a
+   * result, so a page reads it with an `if`. Grant the reward only when `granted` is true, and pass the `rewardId` to
+   * your backend, which confirms it.
+   *
+   * It rejects only when the call could not complete (`busy` while another ad shows, `timeout`, `cancelled`,
+   * `internal`), and when the app answers with something that is no outcome. Never read a rejection as a grant.
+   */
+  async showRewarded({ placement, signal }: ShowRewardedOptions): Promise<RewardOutcome> {
+    const outcome = parseRewardOutcome(await request('ads.showRewarded', { placement }, { signal }));
+    if (outcome === null) throw new MiniappError({ code: 'internal', message: 'ads.showRewarded was answered with something that is no outcome' });
+    return outcome;
+  },
+};

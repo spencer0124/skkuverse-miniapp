@@ -127,6 +127,14 @@ export const METHODS = [
     maxParamsBytes: SMALL,
     guard: guards.adsShowRewarded,
   },
+  /**
+   * Open the app's native ranking screen. The page is hidden while it shows, so the host sends `app.visibility`,
+   * and the player's return is the only answer the page gets.
+   * WHY: a notification, not a request that resolves when the screen closes. The page has nothing to do on
+   * closing that `app.visibility { visible: true }` does not already tell it, and a request needs a timeout while a
+   * player may stay on a ranking as long as they like.
+   */
+  { name: 'leaderboard.open', grant: 'leaderboard', kind: 'notify', maxParamsBytes: SMALL, guard: guards.leaderboardOpen },
 ] as const satisfies readonly (NotifyEntry | RequestEntry)[];
 
 export type MethodEntry = (typeof METHODS)[number];

@@ -42,7 +42,11 @@ const CASES: Record<Method, { valid: Record<string, unknown>; invalid: Record<st
     valid: { fn: 'submit', data: { score: 120 } },
     invalid: [{}, { fn: '' }, { fn: 'Submit' }, { fn: 'has_underscore' }, { fn: 'a'.repeat(41) }, { fn: 7 }],
   },
-  'ads.showRewarded': { valid: { placement: 'revive' }, invalid: [{}, { placement: '' }, { placement: 'x'.repeat(65) }] },
+  'ads.showRewarded': {
+    valid: { placement: 'double-coins' },
+    invalid: [{}, { placement: '' }, { placement: 'x'.repeat(65) }, { placement: 'Revive' }, { placement: 'has_underscore' }, { placement: '1st' }, { placement: 'a'.repeat(33) }, { placement: 7 }],
+  },
+  'leaderboard.open': { valid: {}, invalid: [] },
 };
 
 const message = (name: Method, params: unknown) => {

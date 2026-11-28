@@ -1,0 +1,395 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Ads, App, MiniappError, type RewardOutcome } from '../src';
+import { ACK_TIMEOUT_MS, parseRewardOutcome, PLACEMENT_PATTERN, REWARD_DECLINES } from '../src/protocol';
+import { createFakeHost, type FakeAds, type FakeHost, type FakeHostOptions } from '../src/testing';
+
+// The page and the app meet through the fake host, which runs the app's real bootstrap and parses what the page posts.
+// Each case gets a window of its own: the transport keeps its state per window.
+
+type Page = EventTarget & Record<string, unknown>;
+let win: Page;
+let hosts: FakeHost[];
+
+beforeEach(() => {
+  win = new EventTarget() as Page;
+  hosts = [];
+  vi.stubGlobal('window', win);
+});
+
+afterEach(() => {
+  for (const host of hosts) host.dispose();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+/** The app hosting a page that declares `ads.rewarded`, and the page past its handshake unless it says not. */
+async function inApp(ads: FakeAds = {}, options: FakeHostOptions = {}, { readied = true }: { readied?: boolean } = {}) {
+  const host = createFakeHost({ presentation: 'game', ads, ...options });
+  hosts.push(host);
+  host.install();
+  if (readied) await App.ready();
+  return host;
+}
+
+const GRANT: RewardOutcome = { granted: true, rewardId: 'test-reward-1' };
+
+const hostSaid = (host: FakeHost) => host.log.flatMap((entry) => (entry.from === 'host' ? [entry.event] : []));
+const posted = (host: FakeHost, method: string) => host.methods().filter((name) => name === method).length;
+
+/** How a promise settled, read without awaiting it, so a test can ask "not yet" at a given time. */
+const watch = (promise: Promise<unknown>) => {
+  const seen: { done: boolean; value?: unknown; error?: unknown } = { done: false };
+  promise.then(
+    (value) => Object.assign(seen, { done: true, value }),
+    (error: unknown) => Object.assign(seen, { done: true, error }),
+  );
+  return seen;
+};
+
+describe('Ads.showRewarded', () => {
+  it('resolves a grant with its rewardId, and only the host\'s script says so', async () => {
+    const showRewarded = vi.fn(() => GRANT);
+    const host = await inApp({ showRewarded });
+
+    await expect(Ads.showRewarded({ placement: 'revive' })).resolves.toEqual({ granted: true, rewardId: 'test-reward-1' });
+    expect(showRewarded).toHaveBeenCalledExactlyOnceWith({ placement: 'revive' });
+    expect(host.messages.at(-1)).toEqual({ id: expect.any(String), method: 'ads.showRewarded', params: { placement: 'revive' } });
+    expect(hostSaid(host)).toEqual(['ack', 'response']);
+  });
+
+  it.each(REWARD_DECLINES)('resolves a decline with the reason %s, as a result and not an error', async (reason) => {
+    await inApp({ showRewarded: () => ({ granted: false, reason }) });
+
+    await expect(Ads.showRewarded({ placement: 'revive' })).resolves.toEqual({ granted: false, reason });
+  });
+
+  it('tells a grant from a decline by `granted`, so a page that reads it with an if never rewards a decline', async () => {
+    await inApp({ showRewarded: vi.fn().mockReturnValueOnce({ granted: false, reason: 'dismissed' }).mockReturnValueOnce(GRANT) });
+    const rewarded: string[] = [];
+
+    for (let ask = 0; ask < 2; ask++) {
+      const outcome = await Ads.showRewarded({ placement: 'revive' });
+      if (outcome.granted) rewarded.push(outcome.rewardId);
+    }
+
+    expect(rewarded).toEqual(['test-reward-1']);
+  });
+
+  it('answers every ad with unavailable on a host that scripted nothing', async () => {
+    await inApp();
+
+    await expect(Ads.showRewarded({ placement: 'revive' })).resolves.toEqual({ granted: false, reason: 'unavailable' });
+  });
+
+  it('waits for an ad that takes time', async () => {
+    vi.useFakeTimers();
+    await inApp({ showRewarded: async () => GRANT }, { failureModes: { 'ads.showRewarded': { slowMs: 30_000 } } });
+    const seen = watch(Ads.showRewarded({ placement: 'revive' }));
+
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(seen.done).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(seen.value).toEqual(GRANT);
+  });
+
+  it('keeps only the two fields of an outcome, so an extra one the host sends reaches no page', async () => {
+    const host = await inApp();
+    host.use({ 'ads.showRewarded': 'dropped' });
+    const seen = watch(Ads.showRewarded({ placement: 'revive' }));
+    const id = (host.messages.at(-1) as { id: string }).id;
+
+    (win.skkuverse as { receive(json: string): void }).receive(JSON.stringify({ id, ok: true, result: { granted: true, rewardId: 'r-1', coins: 1_000_000 } }));
+    await host.flush();
+
+    expect(seen.value).toStrictEqual({ granted: true, rewardId: 'r-1' });
+  });
+
+  it.each([
+    ['null', null],
+    ['a string', 'granted'],
+    ['a number', 1],
+    ['a list', [true]],
+    ['an empty object', {}],
+    ['granted with no rewardId', { granted: true }],
+    ['granted with an empty rewardId', { granted: true, rewardId: '' }],
+    ['granted with a rewardId that is no string', { granted: true, rewardId: 7 }],
+    ['granted with a rewardId over 512 characters', { granted: true, rewardId: 'r'.repeat(513) }],
+    ['a granted that is a string', { granted: 'true', rewardId: 'r-1' }],
+    ['a granted that is 1', { granted: 1, rewardId: 'r-1' }],
+    ['a decline with no reason', { granted: false }],
+    ['a decline with a reason the page does not know', { granted: false, reason: 'because' }],
+    ['a decline with a reason that is no string', { granted: false, reason: 3 }],
+    ['a reason and no granted', { reason: 'dismissed' }],
+  ])('rejects internal, and grants nothing, when the host answers %s', async (_label, result) => {
+    const host = await inApp();
+    host.use({ 'ads.showRewarded': 'dropped' });
+    const seen = watch(Ads.showRewarded({ placement: 'revive' }));
+    const id = (host.messages.at(-1) as { id: string }).id;
+
+    (win.skkuverse as { receive(json: string): void }).receive(JSON.stringify({ id, ok: true, result }));
+    await host.flush();
+
+    expect(seen.value).toBeUndefined();
+    expect(seen.error).toBeInstanceOf(MiniappError);
+    expect(seen.error).toMatchObject({ code: 'internal' });
+  });
+
+  it('accepts a rewardId of exactly 512 characters', () => {
+    expect(parseRewardOutcome({ granted: true, rewardId: 'r'.repeat(512) })).toEqual({ granted: true, rewardId: 'r'.repeat(512) });
+  });
+
+  it.each(['busy', 'rate_limited', 'internal'] as const)('rejects %s when the host fails the call itself, which is no decline and no grant', async (code) => {
+    const showRewarded = vi.fn(() => GRANT);
+    await inApp({ showRewarded }, { failureModes: { 'ads.showRewarded': code } });
+
+    await expect(Ads.showRewarded({ placement: 'revive' })).rejects.toMatchObject({ name: 'MiniappError', code });
+    expect(showRewarded).not.toHaveBeenCalled();
+  });
+
+  it.each(['Revive', 'double_coins', '1st', '', 'a'.repeat(33), 'two words'])('refuses the placement %j before anything is sent', async (placement) => {
+    const host = await inApp();
+
+    await expect(Ads.showRewarded({ placement })).rejects.toMatchObject({ code: 'invalid_params' });
+    expect(host.methods()).toEqual(['app.ready']);
+  });
+
+  it.each(['revive', 'double-coins', 'a', 'a'.repeat(32), 'level-2-bonus'])('takes the placement %j', async (placement) => {
+    expect(PLACEMENT_PATTERN.test(placement)).toBe(true);
+    const host = await inApp();
+
+    await Ads.showRewarded({ placement });
+
+    expect(posted(host, 'ads.showRewarded')).toBe(1);
+  });
+
+  it('rejects not_declared for a page that does not declare ads.rewarded, and sends nothing', async () => {
+    const host = createFakeHost({ presentation: 'game', capabilities: ['haptic'] });
+    hosts.push(host);
+    host.install();
+    await App.ready();
+
+    expect(Ads.isSupported()).toBe(false);
+    await expect(Ads.showRewarded({ placement: 'revive' })).rejects.toMatchObject({ code: 'not_declared' });
+    expect(host.methods()).toEqual(['app.ready']);
+  });
+
+  it('rejects unsupported for an app that cannot show ads, and not_ready before the handshake', async () => {
+    const host = createFakeHost({ presentation: 'game', capabilities: ['ads.rewarded'], unsupported: ['ads.rewarded'] });
+    hosts.push(host);
+    host.install();
+    await expect(Ads.showRewarded({ placement: 'revive' })).rejects.toMatchObject({ code: 'not_ready' });
+    await App.ready();
+    await expect(Ads.showRewarded({ placement: 'revive' })).rejects.toMatchObject({ code: 'unsupported' });
+  });
+});
+
+describe('Ads.showRewarded, when the page gives up', () => {
+  it('rejects cancelled when the signal aborts mid-ad, tells the host, and a grant the host reaches afterwards never arrives', async () => {
+    let finishAd!: (outcome: RewardOutcome) => void;
+    const host = await inApp({ showRewarded: () => new Promise<RewardOutcome>((resolve) => (finishAd = resolve)) });
+    const controller = new AbortController();
+    const seen = watch(Ads.showRewarded({ placement: 'revive', signal: controller.signal }));
+    await host.flush();
+    expect(hostSaid(host)).toEqual(['ack']);
+
+    controller.abort();
+    finishAd(GRANT);
+    await host.flush();
+
+    expect(seen.error).toMatchObject({ code: 'cancelled' });
+    expect(host.methods().at(-1)).toBe('cancel');
+    expect(hostSaid(host)).toEqual(['ack']);
+  });
+
+  it('rejects at once for a signal that is already aborted, and shows no ad', async () => {
+    const showRewarded = vi.fn(() => GRANT);
+    const host = await inApp({ showRewarded });
+
+    await expect(Ads.showRewarded({ placement: 'revive', signal: AbortSignal.abort() })).rejects.toMatchObject({ code: 'cancelled' });
+    expect(host.methods()).toEqual(['app.ready']);
+    expect(showRewarded).not.toHaveBeenCalled();
+  });
+
+  it('shows no ad the host took after the page gave up: the ack window ended, the page cancelled, and the host drops the late request', async () => {
+    vi.useFakeTimers();
+    const showRewarded = vi.fn(() => GRANT);
+    const host = await inApp({ showRewarded }, { failureModes: { 'ads.showRewarded': { lateMs: ACK_TIMEOUT_MS + 1_500 } } });
+    const seen = watch(Ads.showRewarded({ placement: 'revive' }));
+
+    await vi.advanceTimersByTimeAsync(ACK_TIMEOUT_MS);
+    expect(seen.error).toMatchObject({ code: 'internal' });
+    expect(host.methods().at(-1)).toBe('cancel');
+
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(showRewarded).not.toHaveBeenCalled();
+    expect(hostSaid(host)).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('shows the ad of a request the host took in time, for a page that has not given up', async () => {
+    vi.useFakeTimers();
+    const showRewarded = vi.fn(() => GRANT);
+    await inApp({ showRewarded }, { failureModes: { 'ads.showRewarded': { lateMs: 500 } } });
+    const seen = watch(Ads.showRewarded({ placement: 'revive' }));
+
+    await vi.advanceTimersByTimeAsync(600);
+
+    expect(showRewarded).toHaveBeenCalledOnce();
+    expect(seen.value).toEqual(GRANT);
+  });
+
+  it('rejects timeout after the method\'s 120 s from the ack, tells the host, and a grant that comes after is dropped', async () => {
+    vi.useFakeTimers();
+    const host = await inApp({ showRewarded: () => GRANT }, { failureModes: { 'ads.showRewarded': { slowMs: 130_000 } } });
+    const seen = watch(Ads.showRewarded({ placement: 'revive' }));
+
+    await vi.advanceTimersByTimeAsync(119_999);
+    expect(seen.done).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(seen.error).toMatchObject({ code: 'timeout' });
+    expect(host.methods().at(-1)).toBe('cancel');
+
+    await vi.advanceTimersByTimeAsync(20_000);
+
+    expect(seen.value).toBeUndefined();
+    expect(hostSaid(host)).toEqual(['ack']);
+  });
+});
+
+describe('Ads availability', () => {
+  it('is false before the page is ready, and true after it for a placement the host has an ad for', async () => {
+    await inApp({ available: { revive: true } }, {}, { readied: false });
+    expect(Ads.isAvailable('revive')).toBe(false);
+
+    await App.ready();
+
+    expect(Ads.isAvailable('revive')).toBe(true);
+    expect(Ads.isAvailable('double-coins')).toBe(false);
+  });
+
+  it('tells a page that asks late, after the host sent it, and reads false for a placement it never sent', async () => {
+    const host = await inApp({ available: { revive: true, 'double-coins': false } });
+
+    expect(Ads.isAvailable('revive')).toBe(true);
+    expect(Ads.isAvailable('double-coins')).toBe(false);
+    expect(Ads.isAvailable('never-sent')).toBe(false);
+    host.send('ads.availability', { placement: 'double-coins', available: true });
+    expect(Ads.isAvailable('double-coins')).toBe(true);
+  });
+
+  it('follows each change the host sends, for the placement it names', async () => {
+    const host = await inApp({ available: { revive: false } });
+    const seen: boolean[] = [];
+    Ads.subscribeAvailability('revive', (available) => seen.push(available));
+
+    host.send('ads.availability', { placement: 'revive', available: true });
+    expect(Ads.isAvailable('revive')).toBe(true);
+    host.send('ads.availability', { placement: 'revive', available: false });
+    expect(Ads.isAvailable('revive')).toBe(false);
+
+    expect(seen).toEqual([true, false]);
+  });
+
+  it('keeps one placement\'s subscribers from hearing another\'s changes', async () => {
+    const host = await inApp();
+    const revive = vi.fn();
+    const double = vi.fn();
+    Ads.subscribeAvailability('revive', revive);
+    Ads.subscribeAvailability('double-coins', double);
+
+    host.send('ads.availability', { placement: 'double-coins', available: true });
+
+    expect(revive).not.toHaveBeenCalled();
+    expect(double).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('stops calling a handler once it unsubscribed, and keeps the state', async () => {
+    const host = await inApp();
+    const handler = vi.fn();
+    const off = Ads.subscribeAvailability('revive', handler);
+    host.send('ads.availability', { placement: 'revive', available: true });
+
+    off();
+    host.send('ads.availability', { placement: 'revive', available: false });
+
+    expect(handler).toHaveBeenCalledOnce();
+    expect(Ads.isAvailable('revive')).toBe(false);
+  });
+
+  it('is announced before ready() and still reaches a subscriber that attached first', async () => {
+    const host = await inApp({ available: { revive: true } }, {}, { readied: false });
+    const seen: boolean[] = [];
+    Ads.subscribeAvailability('revive', (available) => seen.push(available));
+
+    await App.ready();
+
+    expect(seen).toEqual([true]);
+    expect(hostSaid(host)).toEqual(['ads.availability']);
+  });
+
+  it('ignores an event that is malformed or names no placement', async () => {
+    const host = await inApp();
+    const handler = vi.fn();
+    Ads.subscribeAvailability('revive', handler);
+
+    host.send('ads.availability', { placement: 'revive', available: 'yes' } as never);
+    host.send('ads.availability', { placement: 'Revive', available: true } as never);
+    host.send('ads.availability', { available: true } as never);
+    host.send('ads.availability', { placement: 7, available: true } as never);
+    host.send('ads.availability', null as never);
+
+    expect(handler).not.toHaveBeenCalled();
+    expect(Ads.isAvailable('revive')).toBe(false);
+  });
+
+  it('rebuilds the event from its two fields', async () => {
+    const host = await inApp();
+    const handler = vi.fn();
+    Ads.subscribeAvailability('revive', handler);
+
+    host.send('ads.availability', { placement: 'revive', available: true, bonus: 1 } as never);
+
+    expect(handler).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('is false for a page that does not declare ads.rewarded, whatever the host sends', async () => {
+    const host = createFakeHost({ presentation: 'game', capabilities: ['haptic'] });
+    hosts.push(host);
+    host.install();
+    await App.ready();
+
+    host.send('ads.availability', { placement: 'revive', available: true });
+
+    expect(Ads.isAvailable('revive')).toBe(false);
+    expect(Ads.isSupported()).toBe(false);
+  });
+
+  it('turns an offer on and off as the host loads the next ad', async () => {
+    const host = await inApp({ available: { revive: true } });
+    const offerDrawn = () => Ads.isAvailable('revive');
+    expect(offerDrawn()).toBe(true);
+
+    host.send('ads.availability', { placement: 'revive', available: false });
+    expect(offerDrawn()).toBe(false);
+    host.send('ads.availability', { placement: 'revive', available: true });
+    expect(offerDrawn()).toBe(true);
+  });
+});
+
+describe('parseRewardOutcome', () => {
+  it('knows the four declines the page may be told', () => {
+    expect([...REWARD_DECLINES]).toEqual(['dismissed', 'no_fill', 'rate_limited', 'unavailable']);
+  });
+
+  it('rebuilds a grant and a decline from their fields', () => {
+    expect(parseRewardOutcome({ granted: true, rewardId: 'r', x: 1 })).toStrictEqual({ granted: true, rewardId: 'r' });
+    expect(parseRewardOutcome({ granted: false, reason: 'no_fill', x: 1 })).toStrictEqual({ granted: false, reason: 'no_fill' });
+  });
+
+  it('does not take a reason from the prototype', () => {
+    expect(parseRewardOutcome({ granted: false, reason: 'toString' })).toBeNull();
+    expect(parseRewardOutcome({ granted: false, reason: '__proto__' })).toBeNull();
+  });
+});
