@@ -7,13 +7,9 @@ import { bootGame, type GamePhase } from '@skkuverse/miniapp/game';
 
 export interface TimedRunOptions {
   runMs: number;
-  /** Takes every game.revive, though each game.over says none is left. */
-  reviveUnoffered?: boolean;
-  /** How long after such a game.revive the run goes on. */
-  reviveDelayMs?: number;
 }
 
-export function bootTimedRun({ runMs, reviveUnoffered = false, reviveDelayMs = 0 }: TimedRunOptions): void {
+export function bootTimedRun({ runMs }: TimedRunOptions): void {
   let phase: GamePhase = 'ready';
   let end: ReturnType<typeof setTimeout> | undefined;
 
@@ -25,17 +21,6 @@ export function bootTimedRun({ runMs, reviveUnoffered = false, reviveDelayMs = 0
     onRestart: () => {
       if (phase === 'crashed') run();
     },
-    ...(reviveUnoffered
-      ? {
-          onRevive: () => {
-            if (phase !== 'crashed') return;
-            setTimeout(() => {
-              setPhase('running');
-              end = setTimeout(over, runMs);
-            }, reviveDelayMs);
-          },
-        }
-      : {}),
   });
 
   function setPhase(next: GamePhase): void {

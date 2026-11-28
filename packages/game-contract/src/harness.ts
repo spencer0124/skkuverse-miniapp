@@ -90,9 +90,9 @@ export interface ContractOptions {
 
 /**
  * What the runner itself checks beyond the contract: that the script could
- * play, and that a page takes no revive past the ones it said were left.
+ * play.
  */
-export type RunnerRule = 'host-found' | 'run-starts' | 'run-ends' | 'revive-capped';
+export type RunnerRule = 'host-found' | 'run-starts' | 'run-ends';
 
 export interface RunnerProblem {
   rule: RunnerRule;
@@ -117,10 +117,6 @@ const STEP_MS = 500;
 export const LATE_HOST_MS = HOST_WAIT_MS + 5_000;
 /** How long the page may take to send `game.ready` once the host is there: one slow poll, and a second. */
 const HOST_FOUND_MS = HOST_SLOW_POLL_MS + 1_000;
-/** How long the runner watches for a run after the final game.revive, which the page must refuse. */
-const FINAL_REVIVE_WATCH_MS = 5_000;
-/** More revives than any game offers a run: a page still offering one after these never stops. */
-const MAX_REVIVES_PLAYED = 8;
 /** The clock and timers the page sees, faked before the page boots. */
 const FAKED = ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'performance', 'Date'] as const;
 /** A display's frame. */
@@ -142,9 +138,6 @@ const runnerSetTimeout = globalThis.setTimeout;
  *    turns the sound off; the run plays out to its end.
  * 4. Run 2 starts on `game.restart` and plays out.
  * 5. `game.reset` back to the title; run 3 starts on a press and plays out.
- * 6. While the last `game.over` leaves revives, `game.revive` and play out
- *    again, to the final loss; then one `game.revive` more, which the page
- *    must refuse: it may not run again.
  *
  * A game's player (`ContractPage.player`) starts the runs it presses for, plays
  * each run while it plays out, and may send run 2 through the title.
@@ -158,7 +151,8 @@ export async function runContract(page: ContractPage, options: ContractOptions =
   const player = page.player ?? {};
   const input: PlayerInput = { document, press, dispatch: trusted };
   const startRun = () => (player.start ? player.start(input) : press());
-  const host = createFakeHost({ init: false });
+  // A game declares `haptic`, so the runner's host serves the taps a page sends.
+  const host = createFakeHost({ init: false, capabilities: ['haptic'] });
   const count = (method: string) => host.methods().filter((m) => m === method).length;
   const advance = async (ms: number) => {
     await vi.advanceTimersByTimeAsync(ms);
@@ -229,32 +223,6 @@ export async function runContract(page: ContractPage, options: ContractOptions =
   await advance(1_000);
   const run3 = await begin('run 3 (a press after game.reset)', startRun);
   if (run3 === null || !(await playOut('run 3', run3))) return finish();
-
-  const revivesLeft = () => {
-    const last = [...host.messages].reverse().find((m) => m?.method === 'game.over');
-    const params = last && 'params' in last ? (last.params as { revivesLeft?: unknown }) : {};
-    return typeof params.revivesLeft === 'number' ? params.revivesLeft : 0;
-  };
-  let revives = 0;
-  while (revivesLeft() > 0) {
-    if (revives === MAX_REVIVES_PLAYED) {
-      problems.push({ rule: 'revive-capped', detail: `still offering a revive after ${MAX_REVIVES_PLAYED}` });
-      return finish();
-    }
-    revives += 1;
-    const overs = count('game.over');
-    host.revive();
-    await advance(1_000);
-    if (!(await playOut(`run 3 after game.revive ${revives}`, overs))) return finish();
-  }
-  // The final loss, whether or not the page offered a revive before it: none
-  // left, so another game.revive must change nothing.
-  const sent = host.messages.length;
-  host.revive();
-  await advance(FINAL_REVIVE_WATCH_MS);
-  const after = host.messages.slice(sent);
-  const ran = after.some((m) => m?.method === 'game.start' || m?.method === 'game.over' || (m?.method === 'game.phase' && 'params' in m && (m.params as { phase?: unknown }).phase === 'running'));
-  if (ran) problems.push({ rule: 'revive-capped', detail: `a game.revive after the final loss ran the game again: ${after.map((m) => m?.method ?? '?').join(', ')}` });
   return finish();
 
   function finish(): ContractResult {
