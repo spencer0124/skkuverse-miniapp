@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { FUNCTION_NAME_PATTERN } from '../protocol';
-import { uniqueItems } from './text';
+import { uniqueItems } from './unique-items';
 
 const HOST_LABEL = '[a-z0-9](?:[a-z0-9-]*[a-z0-9])?';
 const PORT = '(?!443$)(?:[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])';

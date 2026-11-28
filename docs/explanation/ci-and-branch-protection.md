@@ -84,7 +84,9 @@ After changing a ruleset, an admin writes the live rulesets into the files with 
 
 ### The owner gate
 
-A pull request to `main` that changes a file listed in [`.github/owner-gate-paths`](../../.github/owner-gate-paths), such as a workflow, `scripts/check-ci.sh` or `pnpm-workspace.yaml`, needs the approval of a login listed in [`.github/owner-gate-owners`](../../.github/owner-gate-owners). An owner approves by adding the `owner-approved` label, and the approval covers the head the pull request had at that moment. `gate` is a required check on `main`, so such a pull request cannot merge before the approval.
+A pull request to `main` that changes a file listed in [`.github/owner-gate-paths`](../../.github/owner-gate-paths) needs the approval of a login listed in [`.github/owner-gate-owners`](../../.github/owner-gate-owners). An owner approves by adding the `owner-approved` label, and the approval covers the head the pull request had at that moment. `gate` is a required check on `main`, so such a pull request cannot merge before the approval.
+
+The list holds three groups: the gate itself (the list, the owners file, `.github/owner-gate/` and `owner-gate.yml`), the Claude Code settings files, which can switch an agent's guards off, and `scripts/publish.mjs`, the one script the maintainer runs outside a container with the npm login. Every other workflow, `scripts/check-ci.sh`, `pnpm-workspace.yaml` and the changeset config are off it, so they merge on the required checks and the resolved review threads alone.
 
 [`owner-gate.yml`](../../.github/workflows/owner-gate.yml) runs its `gate` job when a pull request is opened, edited, reopened, labeled or unlabeled, and on each push to it. The job runs [`gate.sh`](../../.github/owner-gate/gate.sh), which judges the head its check attaches to from the pull request's current state:
 
