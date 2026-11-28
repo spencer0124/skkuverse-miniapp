@@ -1,0 +1,13 @@
+{
+  "$schema": "https://unpkg.com/@skkuverse/miniapp/schema/skkuverse.schema.json",
+  "id": "stage-timetable",
+  "presentation": "shell",
+  "capabilities": ["haptic", "share"],
+  "backend": { "kind": "none" },
+  "shell": {
+    "bar": "top",
+    "header": "opaque",
+    "statusBar": "dark",
+    "background": "#FFFFFF"
+  }
+}

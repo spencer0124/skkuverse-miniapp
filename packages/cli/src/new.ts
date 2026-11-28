@@ -1,6 +1,6 @@
 import { cpSync, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { ID_PATTERN } from './check.ts';
+import { ID_PATTERN } from '@skkuverse/miniapp/manifest';
 import { FOLDER, KINDS, type Kind } from './config.ts';
 
 /** The placeholder every template file uses for the package id. */

@@ -1,0 +1,1608 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "description": "The URL of this schema, for the editor.",
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$",
+          "description": "The miniapp id. Never changes once registered."
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "haptic",
+              "link",
+              "map",
+              "miniapp",
+              "share",
+              "analytics",
+              "shell",
+              "backend",
+              "ads.rewarded"
+            ]
+          },
+          "uniqueItems": true,
+          "description": "What the host may grant the page. Include \"backend\" when backend.kind is \"firebase\", and only then."
+        },
+        "backend": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "none"
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "firebase"
+                },
+                "functions": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-zA-Z0-9]{0,39}$"
+                  },
+                  "uniqueItems": true
+                }
+              },
+              "required": [
+                "kind",
+                "functions"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "pages"
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "http"
+                },
+                "origins": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^https:\\/\\/(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)*[a-z](?:[a-z0-9-]*[a-z0-9])?(?::(?!443$)(?:[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5]))?$"
+                  },
+                  "uniqueItems": true,
+                  "description": "The https origins the page may call: a DNS name and an optional port, no path."
+                }
+              },
+              "required": [
+                "kind",
+                "origins"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "Where the page's server side lives."
+        },
+        "presentation": {
+          "type": "string",
+          "const": "shell"
+        },
+        "shell": {
+          "type": "object",
+          "properties": {
+            "bar": {
+              "type": "string",
+              "enum": [
+                "top",
+                "bottom",
+                "none"
+              ],
+              "description": "Where the app draws the name pill."
+            },
+            "header": {
+              "type": "string",
+              "enum": [
+                "opaque",
+                "overlay"
+              ],
+              "description": "Whether the page starts below the header or under it."
+            },
+            "statusBar": {
+              "type": "string",
+              "enum": [
+                "dark",
+                "light"
+              ],
+              "description": "Status bar icon colour: dark icons for a light page."
+            },
+            "background": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$",
+              "description": "Painted behind the web view while it loads and on overscroll."
+            }
+          },
+          "required": [
+            "bar",
+            "header",
+            "statusBar",
+            "background"
+          ],
+          "additionalProperties": false
+        },
+        "game": {
+          "not": {}
+        }
+      },
+      "required": [
+        "id",
+        "capabilities",
+        "backend",
+        "presentation",
+        "shell"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "description": "The URL of this schema, for the editor.",
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$",
+          "description": "The miniapp id. Never changes once registered."
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "haptic",
+              "link",
+              "map",
+              "miniapp",
+              "share",
+              "analytics",
+              "shell",
+              "backend",
+              "ads.rewarded"
+            ]
+          },
+          "uniqueItems": true,
+          "description": "What the host may grant the page. Include \"backend\" when backend.kind is \"firebase\", and only then."
+        },
+        "backend": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "none"
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "firebase"
+                },
+                "functions": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-zA-Z0-9]{0,39}$"
+                  },
+                  "uniqueItems": true
+                }
+              },
+              "required": [
+                "kind",
+                "functions"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "pages"
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "http"
+                },
+                "origins": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^https:\\/\\/(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)*[a-z](?:[a-z0-9-]*[a-z0-9])?(?::(?!443$)(?:[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5]))?$"
+                  },
+                  "uniqueItems": true,
+                  "description": "The https origins the page may call: a DNS name and an optional port, no path."
+                }
+              },
+              "required": [
+                "kind",
+                "origins"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "Where the page's server side lives."
+        },
+        "presentation": {
+          "type": "string",
+          "const": "game"
+        },
+        "game": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "object",
+              "properties": {
+                "ko": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "en": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "zh": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "required": [
+                "ko"
+              ],
+              "additionalProperties": false,
+              "description": "The name on the home tile."
+            },
+            "emoji": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16,
+              "description": "The emoji on the home tile."
+            },
+            "background": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$",
+              "description": "The colour behind the page."
+            },
+            "scrim": {
+              "type": "string",
+              "pattern": "^(?:#[0-9A-Fa-f]{6}|rgba\\(\\s*(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\s*,\\s*(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\s*,\\s*(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\s*,\\s*(?:0|1|0?\\.\\d+|1\\.0+)\\s*\\))$",
+              "description": "The colour laid over the page behind the result panel."
+            },
+            "palette": {
+              "type": "object",
+              "properties": {
+                "ink": {
+                  "type": "string",
+                  "pattern": "^(?:#[0-9A-Fa-f]{6}|rgba\\(\\s*(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\s*,\\s*(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\s*,\\s*(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\s*,\\s*(?:0|1|0?\\.\\d+|1\\.0+)\\s*\\))$",
+                  "description": "Title, pause title and badge text."
+                },
+                "softInk": {
+                  "type": "string",
+                  "pattern": "^(?:#[0-9A-Fa-f]{6}|rgba\\(\\s*(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\s*,\\s*(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\s*,\\s*(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\s*,\\s*(?:0|1|0?\\.\\d+|1\\.0+)\\s*\\))$",
+                  "description": "Subtitle text."
+                },
+                "pauseFill": {
+                  "type": "string",
+                  "pattern": "^(?:#[0-9A-Fa-f]{6}|rgba\\(\\s*(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\s*,\\s*(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\s*,\\s*(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\s*,\\s*(?:0|1|0?\\.\\d+|1\\.0+)\\s*\\))$",
+                  "description": "The pause card fill."
+                },
+                "pauseSoftInk": {
+                  "description": "The pause card subtitle. Defaults to softInk.",
+                  "type": "string",
+                  "pattern": "^(?:#[0-9A-Fa-f]{6}|rgba\\(\\s*(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\s*,\\s*(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\s*,\\s*(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\s*,\\s*(?:0|1|0?\\.\\d+|1\\.0+)\\s*\\))$"
+                },
+                "promptInk": {
+                  "description": "The start prompt and the control labels. Defaults to ink.",
+                  "type": "string",
+                  "pattern": "^(?:#[0-9A-Fa-f]{6}|rgba\\(\\s*(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\s*,\\s*(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\s*,\\s*(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\s*,\\s*(?:0|1|0?\\.\\d+|1\\.0+)\\s*\\))$"
+                }
+              },
+              "required": [
+                "ink",
+                "softInk",
+                "pauseFill"
+              ],
+              "additionalProperties": false
+            },
+            "overlay": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "anchor": {
+                      "type": "string",
+                      "const": "center"
+                    },
+                    "subtitle": {
+                      "type": "object",
+                      "properties": {
+                        "ko": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "en": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "zh": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "ko"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The line under the title on the start screen."
+                    },
+                    "stageTitle": {
+                      "description": "The start screen title, when it is not the game title.",
+                      "type": "object",
+                      "properties": {
+                        "ko": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "en": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "zh": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "ko"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "showBest": {
+                      "type": "boolean",
+                      "description": "Show the best score on this device on the start screen."
+                    },
+                    "startPrompt": {
+                      "description": "The pulsing start prompt. Leave it out when the page draws its own start control.",
+                      "type": "object",
+                      "properties": {
+                        "ko": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "en": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "zh": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "ko"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "pauseCard": {
+                      "description": "The card shown while the run is paused. The host supplies its title.",
+                      "type": "object",
+                      "properties": {
+                        "subtitle": {
+                          "type": "object",
+                          "properties": {
+                            "ko": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "en": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "zh": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            }
+                          },
+                          "required": [
+                            "ko"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "subtitle"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "hint": {
+                      "description": "A line shown while the run is going, for as long as the host shows controls.",
+                      "type": "object",
+                      "properties": {
+                        "ko": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "en": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "zh": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "ko"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "controls": {
+                      "description": "The control legend on the start screen.",
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "object",
+                            "properties": {
+                              "ko": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "en": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "zh": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              }
+                            },
+                            "required": [
+                              "ko"
+                            ],
+                            "additionalProperties": false,
+                            "description": "The badge: what the player does, in a word."
+                          },
+                          "label": {
+                            "type": "object",
+                            "properties": {
+                              "ko": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "en": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "zh": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              }
+                            },
+                            "required": [
+                              "ko"
+                            ],
+                            "additionalProperties": false,
+                            "description": "What that does."
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "label"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "anchor",
+                    "subtitle",
+                    "showBest"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "anchor": {
+                      "type": "string",
+                      "const": "reportedRect"
+                    },
+                    "subtitle": {
+                      "type": "object",
+                      "properties": {
+                        "ko": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "en": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "zh": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "ko"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The line under the title on the start screen."
+                    },
+                    "stageTitle": {
+                      "description": "The start screen title, when it is not the game title.",
+                      "type": "object",
+                      "properties": {
+                        "ko": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "en": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "zh": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "ko"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "showBest": {
+                      "type": "boolean",
+                      "description": "Show the best score on this device on the start screen."
+                    },
+                    "startPrompt": {
+                      "description": "The pulsing start prompt. Leave it out when the page draws its own start control.",
+                      "type": "object",
+                      "properties": {
+                        "ko": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "en": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "zh": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "ko"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "pauseCard": {
+                      "description": "The card shown while the run is paused. The host supplies its title.",
+                      "type": "object",
+                      "properties": {
+                        "subtitle": {
+                          "type": "object",
+                          "properties": {
+                            "ko": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "en": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "zh": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            }
+                          },
+                          "required": [
+                            "ko"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "subtitle"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "hint": {
+                      "description": "A line shown while the run is going, for as long as the host shows controls.",
+                      "type": "object",
+                      "properties": {
+                        "ko": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "en": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "zh": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "ko"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "controls": {
+                      "description": "The control legend on the start screen.",
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "object",
+                            "properties": {
+                              "ko": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "en": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "zh": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              }
+                            },
+                            "required": [
+                              "ko"
+                            ],
+                            "additionalProperties": false,
+                            "description": "The badge: what the player does, in a word."
+                          },
+                          "label": {
+                            "type": "object",
+                            "properties": {
+                              "ko": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "en": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "zh": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              }
+                            },
+                            "required": [
+                              "ko"
+                            ],
+                            "additionalProperties": false,
+                            "description": "What that does."
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "label"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "anchor",
+                    "subtitle",
+                    "showBest"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "anchor": {
+                      "type": "string",
+                      "const": "topBand"
+                    },
+                    "ratio": {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "exclusiveMaximum": 1,
+                      "description": "The share of the screen height, from the top, that holds the title and the pause card."
+                    },
+                    "subtitle": {
+                      "type": "object",
+                      "properties": {
+                        "ko": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "en": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "zh": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "ko"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The line under the title on the start screen."
+                    },
+                    "stageTitle": {
+                      "description": "The start screen title, when it is not the game title.",
+                      "type": "object",
+                      "properties": {
+                        "ko": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "en": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "zh": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "ko"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "showBest": {
+                      "type": "boolean",
+                      "description": "Show the best score on this device on the start screen."
+                    },
+                    "startPrompt": {
+                      "description": "The pulsing start prompt. Leave it out when the page draws its own start control.",
+                      "type": "object",
+                      "properties": {
+                        "ko": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "en": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "zh": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "ko"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "pauseCard": {
+                      "description": "The card shown while the run is paused. The host supplies its title.",
+                      "type": "object",
+                      "properties": {
+                        "subtitle": {
+                          "type": "object",
+                          "properties": {
+                            "ko": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "en": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "zh": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            }
+                          },
+                          "required": [
+                            "ko"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "subtitle"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "hint": {
+                      "description": "A line shown while the run is going, for as long as the host shows controls.",
+                      "type": "object",
+                      "properties": {
+                        "ko": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "en": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "zh": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "ko"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "controls": {
+                      "description": "The control legend on the start screen.",
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "object",
+                            "properties": {
+                              "ko": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "en": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "zh": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              }
+                            },
+                            "required": [
+                              "ko"
+                            ],
+                            "additionalProperties": false,
+                            "description": "The badge: what the player does, in a word."
+                          },
+                          "label": {
+                            "type": "object",
+                            "properties": {
+                              "ko": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "en": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "zh": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              }
+                            },
+                            "required": [
+                              "ko"
+                            ],
+                            "additionalProperties": false,
+                            "description": "What that does."
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "label"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "anchor",
+                    "ratio",
+                    "subtitle",
+                    "showBest"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "anchor": {
+                      "type": "string",
+                      "const": "belowChrome"
+                    },
+                    "offset": {
+                      "type": "number",
+                      "minimum": 0,
+                      "description": "Points below the top inset where the title block starts."
+                    },
+                    "height": {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "description": "Points the title block spans."
+                    },
+                    "subtitle": {
+                      "type": "object",
+                      "properties": {
+                        "ko": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "en": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "zh": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "ko"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The line under the title on the start screen."
+                    },
+                    "stageTitle": {
+                      "description": "The start screen title, when it is not the game title.",
+                      "type": "object",
+                      "properties": {
+                        "ko": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "en": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "zh": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "ko"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "showBest": {
+                      "type": "boolean",
+                      "description": "Show the best score on this device on the start screen."
+                    },
+                    "startPrompt": {
+                      "description": "The pulsing start prompt. Leave it out when the page draws its own start control.",
+                      "type": "object",
+                      "properties": {
+                        "ko": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "en": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "zh": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "ko"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "pauseCard": {
+                      "description": "The card shown while the run is paused. The host supplies its title.",
+                      "type": "object",
+                      "properties": {
+                        "subtitle": {
+                          "type": "object",
+                          "properties": {
+                            "ko": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "en": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "zh": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            }
+                          },
+                          "required": [
+                            "ko"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "subtitle"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "hint": {
+                      "description": "A line shown while the run is going, for as long as the host shows controls.",
+                      "type": "object",
+                      "properties": {
+                        "ko": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "en": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "zh": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "ko"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "controls": {
+                      "description": "The control legend on the start screen.",
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "object",
+                            "properties": {
+                              "ko": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "en": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "zh": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              }
+                            },
+                            "required": [
+                              "ko"
+                            ],
+                            "additionalProperties": false,
+                            "description": "The badge: what the player does, in a word."
+                          },
+                          "label": {
+                            "type": "object",
+                            "properties": {
+                              "ko": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "en": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "zh": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              }
+                            },
+                            "required": [
+                              "ko"
+                            ],
+                            "additionalProperties": false,
+                            "description": "What that does."
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "label"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "anchor",
+                    "offset",
+                    "height",
+                    "subtitle",
+                    "showBest"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "score": {
+              "type": "object",
+              "properties": {
+                "order": {
+                  "type": "string",
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "description": "Which score is better: the lower or the higher."
+                },
+                "format": {
+                  "type": "string",
+                  "enum": [
+                    "number",
+                    "time_ms"
+                  ],
+                  "description": "`time_ms` reads as m:ss.cc."
+                },
+                "unit": {
+                  "description": "Written after the score. Leave it out for a time.",
+                  "type": "object",
+                  "properties": {
+                    "ko": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "en": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "zh": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    }
+                  },
+                  "required": [
+                    "ko"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "order",
+                "format"
+              ],
+              "additionalProperties": false
+            },
+            "headline": {
+              "type": "object",
+              "properties": {
+                "byHit": {
+                  "description": "The result line for each `hit` the page reports. The page picks the hit, so read this with Object.hasOwn.",
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,31}$"
+                  },
+                  "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                      "ko": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "en": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "zh": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "ko"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "default": {
+                  "type": "object",
+                  "properties": {
+                    "ko": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "en": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "zh": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    }
+                  },
+                  "required": [
+                    "ko"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The result line for any other `hit`."
+                }
+              },
+              "required": [
+                "default"
+              ],
+              "additionalProperties": false
+            },
+            "details": {
+              "description": "The rows the result panel shows beside the score.",
+              "maxItems": 8,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "stat": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z][a-zA-Z0-9]{0,23}$",
+                    "description": "The `game.over` stat this row shows."
+                  },
+                  "label": {
+                    "type": "object",
+                    "properties": {
+                      "ko": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "en": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "zh": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "ko"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "value": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "template"
+                          },
+                          "text": {
+                            "type": "object",
+                            "properties": {
+                              "ko": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200,
+                                "pattern": "\\{0\\}"
+                              },
+                              "en": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200,
+                                "pattern": "\\{0\\}"
+                              },
+                              "zh": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200,
+                                "pattern": "\\{0\\}"
+                              }
+                            },
+                            "required": [
+                              "ko"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "enum"
+                          },
+                          "names": {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "ko": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "en": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "zh": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                }
+                              },
+                              "required": [
+                                "ko"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "description": "The name of each value of the stat, indexed by it."
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "names"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "hideIfZero": {
+                    "description": "Leave the row out when the stat is 0. A row shows whenever its stat is present otherwise.",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "stat",
+                  "label",
+                  "value"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "pauses": {
+              "type": "boolean",
+              "description": "Whether Android back pauses a run. A game without a pause is left at once."
+            },
+            "keyboard": {
+              "type": "boolean",
+              "description": "Whether the web view lets the page raise the keyboard."
+            },
+            "sound": {
+              "type": "boolean",
+              "description": "Whether the game has sound. The host shows a sound switch and tells the page its state."
+            }
+          },
+          "required": [
+            "title",
+            "emoji",
+            "background",
+            "scrim",
+            "palette",
+            "overlay",
+            "score",
+            "headline",
+            "pauses",
+            "keyboard",
+            "sound"
+          ],
+          "additionalProperties": false
+        },
+        "shell": {
+          "not": {}
+        }
+      },
+      "required": [
+        "id",
+        "capabilities",
+        "backend",
+        "presentation",
+        "game"
+      ],
+      "additionalProperties": false
+    }
+  ],
+  "title": "skkuverse miniapp manifest",
+  "description": "What a skkuverse miniapp declares: how it is presented, what the host may grant it, and where its backend lives.",
+  "if": {
+    "type": "object",
+    "properties": {
+      "backend": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "const": "firebase"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      }
+    },
+    "required": [
+      "backend"
+    ]
+  },
+  "then": {
+    "type": "object",
+    "properties": {
+      "capabilities": {
+        "type": "array",
+        "contains": {
+          "const": "backend"
+        }
+      }
+    },
+    "required": [
+      "capabilities"
+    ]
+  },
+  "else": {
+    "type": "object",
+    "properties": {
+      "capabilities": {
+        "not": {
+          "type": "array",
+          "contains": {
+            "const": "backend"
+          }
+        }
+      }
+    }
+  }
+}

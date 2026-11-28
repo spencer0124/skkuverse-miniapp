@@ -34,7 +34,7 @@ The folder is the kind. In a repository of miniapps, a package under `apps/<id>/
 
 | Rule | Kind | For | Requirement |
 | --- | --- | --- | --- |
-| R1 | checked | both | The id matches `ID_PATTERN` in `check.ts`, the same pattern the server registry enforces. The package directory is named after the id. An id never changes once registered |
+| R1 | checked | both | The id matches `ID_PATTERN` in `@skkuverse/miniapp/manifest`, the same pattern the server registry enforces. The package directory is named after the id. An id never changes once registered |
 | R2 | checked | app | `src/main.tsx` renders `<MiniappRoot id="<id>">` with the id as a string literal |
 | R3 | checked | app | `<MiniappRoot>` says `browser="block"` or `browser="allow"` explicitly |
 | R4 | checked | both | The operator's `deploy.config.json` has an entry for the id. The host is `<id>.mini.skkuverse.com` for a miniapp and `<id>.game.skkuverse.com` for a game. Any other host is an exception, listed below with its reason |
