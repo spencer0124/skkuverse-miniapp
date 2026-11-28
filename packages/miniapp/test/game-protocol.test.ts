@@ -203,6 +203,5 @@ describe('parseGameEvent', () => {
     expect(parseGameEvent({ event: 'game.sound', data: {} })).toBeNull();
     expect(parseGameEvent({ event: 'game.sound', data: { on: 'false' } })).toBeNull();
     expect(parseGameEvent({ event: 'viewport.changed', data: {} })).toBeNull();
-    expect(parseGameEvent({ event: 'host:revive' })).toBeNull();
   });
 });

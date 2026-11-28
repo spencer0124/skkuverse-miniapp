@@ -203,7 +203,7 @@ A page obeys every event. Pause stops the run's clock and its audio, sound off s
 
 ### Versions
 
-`window.skkuverse.protocol` is the envelope's version, `PROTOCOL_VERSION`, shared with miniapps. The game methods have their own, `GAME_PROTOCOL`, which the host sends in `game.init` as `gameProtocol`. A page built for a newer game protocol than the host's leaves out what the host lacks rather than stopping:
+`window.skkuverse.protocol` is the envelope's version, `PROTOCOL_VERSION` in `packages/miniapp/src/protocol/messages.ts`, shared with miniapps. The game methods have their own, `GAME_PROTOCOL`, which the host sends in `game.init` as `gameProtocol`. A page built for a newer game protocol than the host's leaves out what the host lacks rather than stopping:
 
 ```ts
 import { bootGame } from '@skkuverse/miniapp/game';

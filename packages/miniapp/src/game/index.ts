@@ -4,8 +4,7 @@
  * events to the page. It imports no package, so a game's bundle carries
  * nothing beyond this SDK's own code.
  *
- * `installPageGuard` is what `bootGame` installs first; the parts are exported
- * for a game that guards a field of its own on top.
+ * `installPageGuard` is what `bootGame` installs first.
  */
 export {
   bootGame,
@@ -16,7 +15,7 @@ export {
   type GameClient,
   type GameHandlers,
 } from './boot';
-export { blocksEvent, installGuard, installPageGuard, lockGlobals } from './guard';
+export { installPageGuard } from './guard';
 export {
   GAME_PROTOCOL,
   type GameHapticStyle,
