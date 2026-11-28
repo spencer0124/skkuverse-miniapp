@@ -23,21 +23,24 @@ export interface HostPreset {
 
 /**
  * What a host does to one request method, keyed by method name. It changes only
- * the method it names.
+ * the method it names. The host acks every request it accepts, before anything else it does to it.
  *
- * - An `ErrorCode`: answers at once with that error.
- * - `'timeout'`: never answers, so the page's own timeout fires.
- * - `{ slowMs }`: answers `null` after that many milliseconds, or never for `Infinity`.
+ * - An `ErrorCode`: answers at once with that error. `unsupported`, `not_declared`, `invalid_params`, `busy` and
+ *   `rate_limited` are refusals, which the host says instead of starting the work, so they carry no ack.
+ * - `'timeout'`: acks, then never answers, so the page's own timeout fires, counted from the ack.
+ * - `'dropped'`: never takes the request, so it sends no ack and no answer, and the page's ack window ends.
+ * - `{ slowMs }`: acks, then answers `null` after that many milliseconds, or never for `Infinity`.
  */
-export type FailureMode = ErrorCode | { slowMs: number };
+export type FailureMode = ErrorCode | 'dropped' | { slowMs: number };
 
 export type FailureModes = Readonly<Record<string, FailureMode>>;
 
 /** What a page sees for each failure mode, one line each. */
 export const FAILURE_MODE_NOTES = {
-  code: 'The request rejects at once with a `MiniappError` whose `code` is the mode. `timeout` is the exception, below.',
-  timeout: "The host never answers, so the request rejects with `timeout` after its own `timeoutMs`, the method's by default.",
-  slowMs: 'The host answers with a `null` result after the given milliseconds.',
+  code: 'The request rejects at once with a `MiniappError` whose `code` is the mode. The host acks it first, except for a refusal (`unsupported`, `not_declared`, `invalid_params`, `busy` and `rate_limited`). `timeout` is the exception, below.',
+  timeout: "The host acks the request and never answers, so it rejects with `timeout` after its own `timeoutMs`, the method's by default, counted from the ack.",
+  dropped: 'The host never takes the request: no ack and no answer. It rejects with `internal` after `ACK_TIMEOUT_MS`, whatever its own `timeoutMs`.',
+  slowMs: 'The host acks the request, then answers with a `null` result after the given milliseconds.',
 } as const;
 
 /**

@@ -11,6 +11,7 @@
 export { MESSAGE_EVENT, type HapticStyle, type HostEvents, type PageHostEvents, type HostEvent, type PageHostEvent } from './events';
 export {
   parseMessage,
+  type Ack,
   type ErrorCode,
   type ProtocolError,
   type Notification,
@@ -24,6 +25,7 @@ export {
 export {
   METHODS,
   MAX_PARAMS_BYTES,
+  ACK_TIMEOUT_MS,
   findMethod,
   grantState,
   type Grant,

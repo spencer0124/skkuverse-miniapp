@@ -38,6 +38,9 @@ export type ContractEntry =
  *
  * Like the app, the host holds every event until the page sends `app.ready`
  * and delivers them then, in order, so an early `app.back` is not lost.
+ *
+ * A request the host accepts gets an ack before its answer: it parsed, the page is granted the
+ * method and the guard passed its params. A refusal gets its error response and no ack.
  */
 export interface FakeHostOptions extends HostPreset {
   /** A named host state: `granted`, `nothing-granted`, `no-host` or `late-host`. */
@@ -141,6 +144,9 @@ function capabilityOf(method: string): Capability | undefined {
   return entry === undefined || entry.grant === 'every-page' ? undefined : entry.grant;
 }
 
+/** The error codes a host answers with and no ack, because it refuses the request instead of starting the work. */
+const REFUSALS: readonly ErrorCode[] = ['unsupported', 'not_declared', 'invalid_params', 'busy', 'rate_limited'];
+
 /** The first message's method, for a log line: a cancellation has none. */
 function methodOf(message: PageMessage | null): string {
   if (message === null) return '?';
@@ -226,6 +232,8 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
 
   const respond = (response: Response) => send('response', response, response);
 
+  const acknowledge = (id: string) => send('ack', { ack: { id } }, { ack: { id } });
+
   /** The mode that applies to the next request for `method`, consuming a `once` override. */
   const take = (method: string): FailureMode | undefined => {
     const stack = overrides.get(method);
@@ -247,6 +255,8 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
     if (state !== 'granted') return refuse(id, state, `${method} is ${state} for this page`);
     if (params === null) return refuse(id, 'invalid_params', `${method} got params its guard rejects`);
     const mode = take(method);
+    if (mode === 'dropped') return;
+    if (typeof mode !== 'string' || !REFUSALS.includes(mode)) after(0, () => acknowledge(id));
     if (mode === 'timeout') return;
     if (typeof mode === 'string') return refuse(id, mode, `${method} was answered ${mode} by the fake host`);
     after(mode === undefined ? 0 : mode.slowMs, () => respond({ id, ok: true, result: null }));
