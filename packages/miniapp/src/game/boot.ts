@@ -1,5 +1,5 @@
 import { App, releaseHostSearch, type ReadyOptions } from '../sdk/app';
-import { MiniappError, surface } from '../transport';
+import { MiniappError, onReadyChange, surface } from '../transport';
 import { installPageGuard } from './guard';
 
 /**
@@ -29,6 +29,12 @@ export interface GameHandlers {
    * once in the background, and plays again on return, whether or not the run resumes.
    */
   onSilence?(silent: boolean): void;
+  /**
+   * The host is connected and the app's calls work: `App.canClose()` and every domain's `isSupported()` are true from
+   * here, however late the host came. Called once, after the handshake, and never in a browser. Redraw what waited on
+   * them, such as a leave button.
+   */
+  onReady?(): void;
 }
 
 export type BootOptions = ReadyOptions;
@@ -76,6 +82,7 @@ export function bootGame(handlers: GameHandlers, options: BootOptions = {}): () 
     }
   });
   const offBack = handlers.onBack ? App.subscribe('app.back', () => isolated(() => handlers.onBack?.())) : undefined;
+  const offReady = handlers.onReady ? onReadyChange(() => isolated(() => handlers.onReady?.())) : undefined;
 
   // WHY: the fake host and a real one deliver the events they held the moment they hear `app.ready`, and a handler
   // that names a `const` declared below this call would reach it before it exists. A macrotask or `DOMContentLoaded`
@@ -94,6 +101,7 @@ export function bootGame(handlers: GameHandlers, options: BootOptions = {}): () 
     stopped = true;
     offVisibility();
     offBack?.();
+    offReady?.();
     if (asked) releaseHostSearch();
   };
 }

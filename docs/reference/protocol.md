@@ -145,7 +145,7 @@ export function useHandshake() {
 
 Until the host hears `app.ready` it holds events, so a page that subscribes before it renders loses none.
 
-`App.close()` sends `app.close`, and the host closes the page.
+`App.close()` sends `app.close`, and the host closes the page. It throws `not_ready` before the handshake, so a page draws its leave button on `App.canClose()`, which is true once `App.ready()` has resolved. `App.isSupported()` is true earlier, as soon as the host object is there.
 
 The host decides what the back button does unless the page says it handles it. The first `App.subscribe('app.back', handler)` sends `app.interceptBack { enabled: true }` and the last one to stop sends `{ enabled: false }`. Nothing is sent before `App.ready()` has resolved, so a page that subscribes but never calls it leaves the host its default. A subscriber that came first is announced once, when `ready()` resolves, just before `app.ready`. While interception is on, the host sends `app.back` and skips its default. While it is off the host does its default, which depends on the presentation:
 
@@ -248,7 +248,7 @@ A game has no wire of its own. What the app once drew for it, and the messages t
 
 | A game needs to | It does |
 | --- | --- |
-| Say it can be shown | `App.ready()`, which sends `app.ready`, as every page does. `bootGame` calls it |
+| Say it can be shown | `App.ready()`, which sends `app.ready`, as every page does. `bootGame` calls it, and tells the page when the host connects with `onReady` |
 | Pause when it is hidden | Subscribe to `app.visibility`. `bootGame` turns it into `onPause` and `onResume` |
 | Stop its sound in the background | Silence on `app.visibility { visible: false }`, and play again on `true`. `bootGame` turns it into `onSilence` |
 | Hear Android's back button | Subscribe to `app.back`. The first subscriber takes the button from the app, so the page offers a way out with `App.close()`. `bootGame` subscribes only when the page passes `onBack` |
@@ -315,7 +315,7 @@ const pause = createPauseScreen({
   title: 'Paused',
   resumeLabel: 'Resume',
   onResume: resumeRun,
-  secondary: { label: 'Leave', onPress: () => App.close() },
+  secondary: [{ label: 'Leave', onPress: () => App.close(), available: App.canClose }],
 });
 const result = createResultScreen({ title: 'Game over', scoreLabel: 'Score', restartLabel: 'Play again', onRestart: startRun });
 
@@ -324,9 +324,25 @@ result.show({ score: '1,234', best: 'New best!', stats: [{ label: 'Time', value:
 pause.hide();
 ```
 
-A screen is a modal dialog named by its title and described by its body. `show()` focuses its primary button and `hide()` gives focus back, so a screen reader reads it as it opens and the buttons work from a keyboard. Every value is text the page has already formatted, drawn as text and never as markup. A press on a screen never reaches the page behind it, so a button does not also jump the game. A screen keeps inside `--sv-inset-*`, and moves only where `prefers-reduced-motion` is `no-preference`. It draws no ad offer.
+A screen is a modal dialog named by its title and described by its body. `show()` focuses its primary button, Tab and Shift+Tab stay on its buttons while it is visible, and `hide()` or `destroy()` gives focus back, so a screen reader reads it as it opens and the buttons work from a keyboard. Focus goes back to where the player had it before the screen, or to the page's focus before any screen if that screen has since been hidden, and to the body if the page had none. A key pressed with nothing focused does not reach the game while a screen is visible. Every value is text the page has already formatted, drawn as text and never as markup. A pointer, mouse, touch, click or key event on a screen never reaches the page behind it, so a button does not also jump the game. A screen keeps inside `--sv-inset-*`, and moves only where `prefers-reduced-motion` is `no-preference`. It sits at the largest `z-index`, so no canvas or overlay the page draws can cover it. It draws no ad offer.
 
-The screens take their sizes, radius, text and default colors from `@skkuverse/tokens`. A game gives its own with `colors` (`ink`, `softInk`, `fill`, `accent`, `accentInk` and `scrim`, any CSS color), which sets a custom property on the screen. The stylesheet is a file the page imports once, `@skkuverse/miniapp/game/ui/style.css`, because the game headers allow no inline `<style>` (G4 and G5). The game's build emits it beside its own CSS.
+Each screen takes up to three `secondary` actions, drawn in order below its primary button: `{ label, onPress, available? }`, for a way out such as Leave, the sound switch or a ranking. A fourth throws a `RangeError`. A screen asks `available()` each time it is shown and draws the button only when it returns true, so pass `App.canClose` or a domain's `isSupported`, and a button whose call would throw is never drawn. When the host connects while a screen is up, call `refresh()` on it, which `bootGame`'s `onReady` is for:
+
+```ts
+import { App } from '@skkuverse/miniapp';
+import { bootGame } from '@skkuverse/miniapp/game';
+import { createPauseScreen } from '@skkuverse/miniapp/game/ui';
+
+const pause = createPauseScreen({
+  title: 'Paused',
+  resumeLabel: 'Resume',
+  onResume: () => pause.hide(),
+  secondary: [{ label: 'Leave', onPress: () => App.close(), available: App.canClose }],
+});
+bootGame({ onPause: () => pause.show(), onReady: () => pause.refresh() });
+```
+
+The screens take their sizes, radius, text and default colors from `@skkuverse/tokens`. A game gives its own with `colors` (`ink`, `softInk`, `fill`, `accent`, `accentInk` and `scrim`, any CSS color), which sets a custom property on the screen. The secondary buttons take theirs from `ink` and `softInk`, so they suit a dark card as well as a light one. The stylesheet is a file the page imports once, `@skkuverse/miniapp/game/ui/style.css`, because the game headers allow no inline `<style>` (G4 and G5). The game's build emits it beside its own CSS.
 
 ### Testing a game
 

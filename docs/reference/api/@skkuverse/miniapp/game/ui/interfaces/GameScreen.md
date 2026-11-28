@@ -9,7 +9,8 @@ audience: public
 
 # Interface: GameScreen\<Content\>
 
-A screen a game page shows over its canvas. It is a dialog: it takes focus when shown and gives it back when hidden.
+A screen a game page shows over its canvas. It is a dialog: it takes focus when shown, keeps Tab and Shift+Tab
+inside it while it is visible, and gives focus back when it is hidden or destroyed.
 
 ## Type Parameters
 
@@ -40,6 +41,19 @@ Remove the screen from the page.
 ### hide()
 
 > **hide**(): `void`
+
+#### Returns
+
+`void`
+
+***
+
+### refresh()
+
+> **refresh**(): `void`
+
+Ask each secondary action's `available()` again and redraw the buttons, while the screen is visible: call it when
+something they read has changed, such as the host connecting. A hidden screen asks again when it is shown.
 
 #### Returns
 

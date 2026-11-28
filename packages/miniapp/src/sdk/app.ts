@@ -1,5 +1,5 @@
 import type { PageHostEvents } from '../protocol/events';
-import { channel, handshake, host, hostInfo, isGranted, listenerCount, MiniappError, notify, subscribe, surface, type HostInfo } from '../transport';
+import { channel, handshake, host, hostInfo, isCallable, isGranted, listenerCount, MiniappError, notify, subscribe, surface, type HostInfo } from '../transport';
 import { watchHost, type HostWatchOptions } from '../watch-host';
 
 /** How long `App.ready` looks for the host, and how often. */
@@ -30,6 +30,12 @@ export const App = {
    * `ready()` is what it opens. A page that calls `close()` waits for `ready()` first.
    */
   isSupported: () => isGranted('app.ready'),
+
+  /**
+   * Whether `close()` works now: true once `ready()` has resolved, because `close()` throws `not_ready` before. Unlike
+   * `isSupported()`, which is true as soon as the host object is there. A page draws its leave button on this.
+   */
+  canClose: () => isCallable('app.close'),
 
   /** What the host says about this page and each capability, or that no host is there. */
   info: hostInfo,

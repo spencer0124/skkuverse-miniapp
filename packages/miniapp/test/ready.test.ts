@@ -120,6 +120,35 @@ describe('App.ready', () => {
   });
 });
 
+describe('App.canClose', () => {
+  it('is false outside the app and before ready() resolves, and true once it has, with no capability declared', async () => {
+    vi.useFakeTimers();
+    expect(App.canClose()).toBe(false);
+    const host = app({ capabilities: [], hostDelayMs: 1_000 });
+    host.install();
+    const ready = App.ready();
+    await vi.advanceTimersByTimeAsync(900);
+    expect(App.canClose()).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    await ready;
+    expect(App.canClose()).toBe(true);
+    expect(() => App.close()).not.toThrow();
+    expect(host.methods()).toEqual(['app.ready', 'app.close']);
+  });
+
+  it('turns on for a host that came after ready() gave up', async () => {
+    vi.useFakeTimers();
+    const host = app({ hostDelayMs: 15_000 });
+    host.install();
+    const outcome = rejection(App.ready());
+    await vi.advanceTimersByTimeAsync(HOST_WAIT_MS + 100);
+    await outcome;
+    expect(App.canClose()).toBe(false);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(App.canClose()).toBe(true);
+  });
+});
+
 describe('a host that comes after ready() gave up', () => {
   /** Reach the moment `App.ready()` rejects, with the host not there. */
   async function giveUp(options?: Parameters<typeof App.ready>[0]) {

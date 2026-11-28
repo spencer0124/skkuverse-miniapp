@@ -93,15 +93,16 @@ describe('a screen', () => {
     const stage = document.createElement('div');
     document.body.append(stage);
     const reached = vi.fn();
-    for (const type of ['pointerdown', 'pointerup', 'keydown', 'keyup']) stage.addEventListener(type, reached);
+    const PRESSES = ['pointerdown', 'pointerup', 'mousedown', 'touchstart', 'touchend', 'click', 'keydown', 'keyup'];
+    for (const type of PRESSES) stage.addEventListener(type, reached);
     const onStart = vi.fn();
     const start = track(createStartScreen({ ...START, onStart, parent: stage }));
     start.show();
     const button = buttons(start)[0]!;
-    for (const type of ['pointerdown', 'pointerup', 'keydown', 'keyup']) button.dispatchEvent(new Event(type, { bubbles: true }));
+    for (const type of PRESSES) button.dispatchEvent(new Event(type, { bubbles: true }));
     button.click();
     expect(reached).not.toHaveBeenCalled();
-    expect(onStart).toHaveBeenCalledTimes(1);
+    expect(onStart).toHaveBeenCalledTimes(2);
   });
 
   it('sets the colors a game gives as custom properties, and none it does not', () => {
@@ -132,6 +133,241 @@ describe('a screen', () => {
   });
 });
 
+describe('refresh', () => {
+  function leavable() {
+    let ready = false;
+    const pause = track(
+      createPauseScreen({
+        title: 'Paused',
+        resumeLabel: 'Resume',
+        onResume: vi.fn(),
+        secondary: [{ label: 'Leave', onPress: vi.fn(), available: () => ready }],
+      }),
+    );
+    return { pause, ready: (value: boolean) => (ready = value) };
+  }
+
+  it('draws a button that became available while the screen is visible, and keeps focus where it was', () => {
+    const { pause, ready } = leavable();
+    pause.show();
+    expect(buttons(pause).map((b) => b.textContent)).toEqual(['Resume']);
+    ready(true);
+    pause.refresh();
+    expect(buttons(pause).map((b) => b.textContent)).toEqual(['Resume', 'Leave']);
+    expect(document.activeElement).toBe(buttons(pause)[0]);
+  });
+
+  it('drops a button that stopped being available, and moves focus off it to the primary button', () => {
+    const { pause, ready } = leavable();
+    ready(true);
+    pause.show();
+    buttons(pause)[1]!.focus();
+    ready(false);
+    pause.refresh();
+    expect(buttons(pause).map((b) => b.textContent)).toEqual(['Resume']);
+    expect(document.activeElement).toBe(buttons(pause)[0]);
+  });
+
+  it('does nothing while the screen is hidden, which asks again when it is shown', () => {
+    const { pause, ready } = leavable();
+    ready(true);
+    pause.refresh();
+    expect(buttons(pause)).toHaveLength(0);
+    pause.show();
+    expect(buttons(pause).map((b) => b.textContent)).toEqual(['Resume', 'Leave']);
+  });
+});
+
+const key = (type: string, init: KeyboardEventInit = {}) => new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init });
+
+describe('focus', () => {
+  const three = () =>
+    track(
+      createPauseScreen({
+        title: 'Paused',
+        resumeLabel: 'Resume',
+        onResume: vi.fn(),
+        secondary: [
+          { label: 'Leave', onPress: vi.fn() },
+          { label: 'Sound', onPress: vi.fn() },
+        ],
+      }),
+    );
+
+  it('stays inside a visible screen: Tab from its last button goes to its first, Shift+Tab from its first to its last', () => {
+    const screen = three();
+    screen.show();
+    const [first, middle, last] = buttons(screen);
+    last!.focus();
+    const forward = key('keydown', { key: 'Tab' });
+    last!.dispatchEvent(forward);
+    expect(forward.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(first);
+
+    const backward = key('keydown', { key: 'Tab', shiftKey: true });
+    first!.dispatchEvent(backward);
+    expect(backward.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(last);
+
+    middle!.focus();
+    for (const init of [{}, { shiftKey: true }]) {
+      const between = key('keydown', { key: 'Tab', ...init });
+      middle!.dispatchEvent(between);
+      expect(between.defaultPrevented).toBe(false);
+    }
+    expect(document.activeElement).toBe(middle);
+  });
+
+  it('pulls focus back in when Tab starts from outside the screen, on the body or on the page behind it', () => {
+    const behind = document.createElement('button');
+    document.body.append(behind);
+    const screen = three();
+    screen.show();
+    const [first, , last] = buttons(screen);
+
+    (document.activeElement as HTMLElement).blur();
+    const fromBody = key('keydown', { key: 'Tab' });
+    document.body.dispatchEvent(fromBody);
+    expect(fromBody.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(first);
+
+    behind.focus();
+    const fromBehind = key('keydown', { key: 'Tab', shiftKey: true });
+    behind.dispatchEvent(fromBehind);
+    expect(fromBehind.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(last);
+  });
+
+  it('traps nothing once hidden', () => {
+    const screen = three();
+    screen.show();
+    screen.hide();
+    const behind = document.createElement('button');
+    document.body.append(behind);
+    behind.focus();
+    const tab = key('keydown', { key: 'Tab' });
+    behind.dispatchEvent(tab);
+    expect(tab.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(behind);
+  });
+
+  it('keeps a keydown that targets the body from the game while a screen is visible, and only then', () => {
+    const reached = vi.fn();
+    window.addEventListener('keydown', reached);
+    try {
+      const screen = three();
+      document.body.dispatchEvent(key('keydown', { key: ' ' }));
+      expect(reached).toHaveBeenCalledTimes(1);
+      screen.show();
+      document.body.dispatchEvent(key('keydown', { key: ' ' }));
+      document.body.dispatchEvent(key('keydown', { key: 'Tab' }));
+      expect(reached).toHaveBeenCalledTimes(1);
+      screen.hide();
+      document.body.dispatchEvent(key('keydown', { key: ' ' }));
+      expect(reached).toHaveBeenCalledTimes(2);
+    } finally {
+      window.removeEventListener('keydown', reached);
+    }
+  });
+
+  it('gives focus back when a visible screen is destroyed, as hide() does, and leaves it alone when the screen was hidden', () => {
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+    const screen = three();
+    screen.show();
+    expect(document.activeElement).toBe(buttons(screen)[0]);
+    screen.destroy();
+    expect(document.activeElement).toBe(opener);
+
+    const other = document.createElement('input');
+    document.body.append(other);
+    other.focus();
+    const hidden = three();
+    hidden.destroy();
+    expect(document.activeElement).toBe(other);
+  });
+
+  it('stops trapping a screen that is destroyed while visible', () => {
+    const reached = vi.fn();
+    window.addEventListener('keydown', reached);
+    try {
+      const screen = three();
+      screen.show();
+      screen.destroy();
+      document.body.dispatchEvent(key('keydown', { key: ' ' }));
+      expect(reached).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener('keydown', reached);
+    }
+  });
+
+  it('does not give focus to a screen that is hidden: it falls back to where the page had it before any screen', () => {
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+    const start = track(createStartScreen({ ...START, onStart: vi.fn() }));
+    const pause = three();
+    start.show();
+    pause.show();
+    start.hide();
+    expect(document.activeElement).toBe(buttons(pause)[0]);
+    pause.hide();
+    expect(start.element.hidden).toBe(true);
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('falls back to the body when the page had no focus before any screen', () => {
+    (document.activeElement as HTMLElement).blur();
+    const start = track(createStartScreen({ ...START, onStart: vi.fn() }));
+    const pause = three();
+    start.show();
+    pause.show();
+    start.hide();
+    pause.hide();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('forgets where the page had focus the last time a screen was shown, when it is shown again with none', () => {
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+    const start = track(createStartScreen({ ...START, onStart: vi.fn() }));
+    const pause = three();
+    start.show();
+    pause.show();
+    start.hide();
+    pause.hide();
+    expect(document.activeElement).toBe(opener);
+
+    (document.activeElement as HTMLElement).blur();
+    start.show();
+    pause.show();
+    start.hide();
+    pause.hide();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('leaves focus where another visible screen holds it when a screen is hidden', () => {
+    const start = track(createStartScreen({ ...START, onStart: vi.fn() }));
+    const pause = three();
+    start.show();
+    pause.show();
+    start.hide();
+    expect(document.activeElement).toBe(buttons(pause)[0]);
+    expect(pause.element.hidden).toBe(false);
+  });
+
+  it('returns focus to the screen under the one that is hidden, when that one is still visible', () => {
+    const start = track(createStartScreen({ ...START, onStart: vi.fn() }));
+    const pause = three();
+    start.show();
+    pause.show();
+    pause.hide();
+    expect(document.activeElement).toBe(buttons(start)[0]);
+  });
+});
+
 describe('the start screen', () => {
   it('shows the best beside the title when the page has one, and calls back on its button', () => {
     const onStart = vi.fn();
@@ -155,26 +391,84 @@ describe('the start screen', () => {
 });
 
 describe('the pause screen', () => {
-  it('resumes on its primary button and offers a way out on a secondary one, in that order', () => {
+  it('resumes on its primary button and offers its secondary actions below it, in the order given', () => {
     const onResume = vi.fn();
-    const onLeave = vi.fn();
-    const pause = createPauseScreen({ title: 'Paused', resumeLabel: 'Resume', onResume, secondary: { label: 'Leave', onPress: onLeave } });
+    const presses: string[] = [];
+    const pause = createPauseScreen({
+      title: 'Paused',
+      resumeLabel: 'Resume',
+      onResume,
+      secondary: ['Leave', 'Sound', 'Ranking'].map((label) => ({ label, onPress: () => presses.push(label) })),
+    });
     screens.push(pause);
     pause.show();
-    const [first, second] = buttons(pause);
-    expect([first!.textContent, second!.textContent]).toEqual(['Resume', 'Leave']);
-    expect(first!.className).toContain(CLASS.primary);
-    expect(second!.className).toContain(CLASS.secondary);
-    second!.click();
-    expect([onResume, onLeave].map((fn) => fn.mock.calls.length)).toEqual([0, 1]);
-    first!.click();
+    const all = buttons(pause);
+    expect(all.map((b) => b.textContent)).toEqual(['Resume', 'Leave', 'Sound', 'Ranking']);
+    expect(all[0]!.className).toContain(CLASS.primary);
+    for (const button of all.slice(1)) expect(button.className).toContain(CLASS.secondary);
+    for (const button of all.slice(1).reverse()) button.click();
+    expect(presses).toEqual(['Ranking', 'Sound', 'Leave']);
+    expect(onResume).not.toHaveBeenCalled();
+    all[0]!.click();
     expect(onResume).toHaveBeenCalledTimes(1);
   });
 
   it('has one button without a secondary action', () => {
     const pause = createPauseScreen({ title: 'Paused', resumeLabel: 'Resume', onResume: vi.fn() });
     screens.push(pause);
+    pause.show();
     expect(buttons(pause)).toHaveLength(1);
+  });
+});
+
+describe('secondary actions', () => {
+  const ACTIONS = (n: number) => Array.from({ length: n }, (_, i) => ({ label: `Action ${i + 1}`, onPress: vi.fn() }));
+  const MADE: Record<string, (secondary: ReturnType<typeof ACTIONS>) => GameScreen<unknown>> = {
+    start: (secondary) => createStartScreen({ ...START, onStart: vi.fn(), secondary }) as GameScreen<unknown>,
+    pause: (secondary) => createPauseScreen({ title: 'Paused', resumeLabel: 'Resume', onResume: vi.fn(), secondary }) as GameScreen<unknown>,
+    result: (secondary) =>
+      createResultScreen({ title: 'Over', scoreLabel: 'Score', restartLabel: 'Again', onRestart: vi.fn(), secondary }) as GameScreen<unknown>,
+  };
+
+  it.each(Object.keys(MADE))('go below the primary button of the %s screen too', (kind) => {
+    const screen = track(MADE[kind]!(ACTIONS(2)));
+    screen.show({ score: '1' });
+    expect(buttons(screen).slice(1).map((b) => b.textContent)).toEqual(['Action 1', 'Action 2']);
+  });
+
+  it.each(Object.keys(MADE))('are at most three on the %s screen: a fourth throws before anything is drawn', (kind) => {
+    expect(() => MADE[kind]!(ACTIONS(3))).not.toThrow();
+    document.body.replaceChildren();
+    expect(() => MADE[kind]!(ACTIONS(4))).toThrow(RangeError);
+    expect(document.body.children).toHaveLength(0);
+  });
+
+  it('are drawn only while their available() says so, asked each time the screen is shown', () => {
+    let leavable = false;
+    const onLeave = vi.fn();
+    const pause = track(
+      createPauseScreen({
+        title: 'Paused',
+        resumeLabel: 'Resume',
+        onResume: vi.fn(),
+        secondary: [
+          { label: 'Leave', onPress: onLeave, available: () => leavable },
+          { label: 'Sound', onPress: vi.fn() },
+        ],
+      }),
+    );
+    pause.show();
+    expect(buttons(pause).map((b) => b.textContent)).toEqual(['Resume', 'Sound']);
+    pause.hide();
+    leavable = true;
+    pause.show();
+    expect(buttons(pause).map((b) => b.textContent)).toEqual(['Resume', 'Leave', 'Sound']);
+    buttons(pause)[1]!.click();
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    pause.hide();
+    leavable = false;
+    pause.show();
+    expect(buttons(pause).map((b) => b.textContent)).toEqual(['Resume', 'Sound']);
   });
 });
 
@@ -248,6 +542,17 @@ describe('the stylesheet', () => {
   it('moves only where the page does not ask for reduced motion', () => {
     expect(css).toContain('@media (prefers-reduced-motion: no-preference)');
     expect(withoutMotionQuery).not.toMatch(/animation|transition|transform|@keyframes/);
+  });
+
+  it('sits above anything a page can stack over it: the largest z-index', () => {
+    expect(css).toMatch(new RegExp(`\\.${CLASS.screen} \\{[^}]*z-index: 2147483647;`));
+  });
+
+  it('draws the secondary button from the game’s ink colors, so it suits a dark card as a light one', () => {
+    const rule = css.match(new RegExp(`\\.${CLASS.secondary} \\{[^}]*\\}`))![0];
+    expect(rule).toContain('var(--sv-game-ink,');
+    expect(css).toMatch(new RegExp(`@supports[^{]*color-mix[^{]*\\{\\s*\\.${CLASS.secondary} \\{[^}]*var\\(--sv-game-ink,`));
+    expect(css).not.toContain(SdsColors.grey100);
   });
 
   it('loads nothing: the game headers allow only its own files, and no inline data', () => {

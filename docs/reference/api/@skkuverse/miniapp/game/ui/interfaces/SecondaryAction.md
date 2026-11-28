@@ -9,7 +9,7 @@ audience: public
 
 # Interface: SecondaryAction
 
-A second button, for a way out of the screen: leave the game, or open a ranking.
+A button below the primary one, for a way out of the screen or a side trip from it.
 
 ## Properties
 
@@ -18,6 +18,19 @@ A second button, for a way out of the screen: leave the game, or open a ranking.
 > **label**: `string`
 
 ## Methods
+
+### available()?
+
+> `optional` **available**(): `boolean`
+
+Whether to draw the button, asked each time the screen is shown, and always when left out. Pass a domain's
+`isSupported`, or `App.canClose`, so a button whose call would throw is never drawn, however late the host came.
+
+#### Returns
+
+`boolean`
+
+***
 
 ### onPress()
 

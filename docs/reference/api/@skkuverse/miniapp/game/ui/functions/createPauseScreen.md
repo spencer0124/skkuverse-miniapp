@@ -11,7 +11,7 @@ audience: public
 
 > **createPauseScreen**(`options`): [`GameScreen`](../interfaces/GameScreen.md)
 
-The screen over a paused run: a way back into it, and optionally a way out.
+The screen over a paused run: a way back into it, and optionally ways out.
 
 ## Parameters
 

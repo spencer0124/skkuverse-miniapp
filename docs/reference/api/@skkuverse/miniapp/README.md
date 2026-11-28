@@ -131,6 +131,17 @@ declare it: the host serves it to any page it hosts.
 
 #### Type Declaration
 
+##### canClose
+
+> **canClose**: () => `boolean`
+
+Whether `close()` works now: true once `ready()` has resolved, because `close()` throws `not_ready` before. Unlike
+`isSupported()`, which is true as soon as the host object is there. A page draws its leave button on this.
+
+###### Returns
+
+`boolean`
+
 ##### info
 
 > **info**: () => [`HostInfo`](interfaces/HostInfo.md) = `hostInfo`

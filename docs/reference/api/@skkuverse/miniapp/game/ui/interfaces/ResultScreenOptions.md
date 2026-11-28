@@ -62,7 +62,13 @@ The word beside the score, such as "Score".
 
 ### secondary?
 
-> `optional` **secondary?**: [`SecondaryAction`](SecondaryAction.md)
+> `optional` **secondary?**: readonly [`SecondaryAction`](SecondaryAction.md)[]
+
+Up to three more buttons, drawn in this order below the primary one: leave the game, switch the sound, open a ranking. More throws.
+
+#### Inherited from
+
+`ScreenOptions.secondary`
 
 ***
 

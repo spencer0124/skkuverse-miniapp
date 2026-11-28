@@ -41,6 +41,20 @@ once per hiding, and never while the page is already hidden.
 
 ***
 
+### onReady()?
+
+> `optional` **onReady**(): `void`
+
+The host is connected and the app's calls work: `App.canClose()` and every domain's `isSupported()` are true from
+here, however late the host came. Called once, after the handshake, and never in a browser. Redraw what waited on
+them, such as a leave button.
+
+#### Returns
+
+`void`
+
+***
+
 ### onResume()?
 
 > `optional` **onResume**(): `void`

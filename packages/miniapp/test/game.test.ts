@@ -137,6 +137,55 @@ describe('the handshake', () => {
   });
 });
 
+describe('ready', () => {
+  it('tells the page once the host is connected and the app’s calls work, however late it comes', async () => {
+    const host = app({ hostDelayMs: 15_000 });
+    host.install();
+    const callable: boolean[] = [];
+    boot({ onReady: () => callable.push(App.canClose()) });
+    await vi.advanceTimersByTimeAsync(HOST_WAIT_MS + 1_000);
+    expect(callable).toEqual([]);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(callable).toEqual([true]);
+    host.visibility(false);
+    host.visibility(true);
+    expect(callable).toEqual([true]);
+  });
+
+  it('tells a host that is there at once, and says nothing in a browser or after the page stopped', async () => {
+    const host = app();
+    host.install();
+    const handlers = boot({ onReady: vi.fn() });
+    expect(handlers.onReady).not.toHaveBeenCalled();
+    await settle();
+    expect(handlers.onReady).toHaveBeenCalledOnce();
+
+    const stopped = vi.fn();
+    const late = app({ hostDelayMs: 2_000 });
+    late.install();
+    bootGame({ onPause: vi.fn(), onReady: stopped })();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(stopped).not.toHaveBeenCalled();
+  });
+
+  it('surfaces what onReady throws and still hears the app', async () => {
+    const host = app();
+    host.install();
+    const boom = new Error('onReady threw');
+    const seen = surfaced();
+    const handlers = boot({
+      onReady: () => {
+        throw boom;
+      },
+    });
+    await settle();
+    host.visibility(false);
+    seen.restore();
+    expect(seen.errors).toEqual([boom]);
+    expect(handlers.onPause).toHaveBeenCalledOnce();
+  });
+});
+
 describe('visibility', () => {
   it('silences the audio and pauses when the page is hidden, then un-silences and resumes when it is shown', async () => {
     const host = app();

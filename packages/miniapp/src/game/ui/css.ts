@@ -4,6 +4,13 @@ import { CLASS } from './classes';
 const text = (style: SdsTextStyle, weight: string = style.fontWeight) =>
   `font-size: ${style.fontSize}px; line-height: ${style.lineHeight}px; font-weight: ${weight};`;
 
+/**
+ * The screen's z-index: the largest a browser takes. A game's canvas and HUD stack as they please, and the screen is a
+ * modal that nothing the page draws may cover. A larger value cannot exist, so a page cannot out-stack it, and it
+ * comes after the page in the DOM, so an equal one still loses to it.
+ */
+const TOP_LAYER = 2_147_483_647;
+
 /** The target a button must be at least as tall as, in px (WCAG 2.5.8 asks 24, Apple and Material ask 44 and 48). */
 const TOUCH_TARGET = 48;
 
@@ -21,7 +28,7 @@ export function gameUiCss(): string {
   return `.${screen} {
   position: fixed;
   inset: 0;
-  z-index: 10;
+  z-index: ${TOP_LAYER};
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -136,8 +143,16 @@ export function gameUiCss(): string {
 }
 
 .${secondary} {
-  background: ${SdsColors.grey100};
-  color: ${SdsColors.grey900};
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--sv-game-soft-ink, ${SdsColors.grey600});
+  color: var(--sv-game-ink, ${SdsColors.grey900});
+}
+
+@supports (background: color-mix(in srgb, red, blue)) {
+  .${secondary} {
+    background: color-mix(in srgb, var(--sv-game-ink, ${SdsColors.grey900}) 8%, transparent);
+    box-shadow: none;
+  }
 }
 
 .${button}:focus-visible {
