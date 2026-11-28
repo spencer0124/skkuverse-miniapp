@@ -24,9 +24,29 @@ export type Presentation = 'shell' | 'game';
  * What the host says about one capability.
  * - `granted`: the manifest declares it and this host serves it.
  * - `not_declared`: the manifest does not declare it.
- * - `unsupported`: the manifest declares it and this host cannot serve it.
+ * - `unsupported`: the manifest declares it and this host cannot serve it, or the
+ *   host's map does not name it. The usual cause is a host older than this SDK,
+ *   which has never heard of a newer capability.
  */
 export type CapabilityState = 'granted' | 'not_declared' | 'unsupported';
+
+/**
+ * What the host injects: the state of each capability it knows. A key it leaves
+ * out reads as `unsupported`, so a host older than the SDK is still a host.
+ */
+export type CapabilityMap = Readonly<Partial<Record<Capability, CapabilityState>>>;
+
+const STATES: ReadonlySet<unknown> = new Set<CapabilityState>(['granted', 'not_declared', 'unsupported']);
+
+/**
+ * What a host's map says about `capability`. A key the map leaves out, and a
+ * value that is not one of the three states, read as `unsupported`: the page
+ * is told nothing it can act on, and nothing breaks.
+ */
+export function capabilityState(map: Readonly<Partial<Record<Capability, unknown>>>, capability: Capability): CapabilityState {
+  const state = map[capability];
+  return STATES.has(state) ? (state as CapabilityState) : 'unsupported';
+}
 
 /**
  * The state of every capability, from what the manifest declares and what this

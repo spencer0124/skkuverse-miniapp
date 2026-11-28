@@ -1,4 +1,4 @@
-import { CAPABILITIES, type Capability, type CapabilityState } from './protocol/capability';
+import { CAPABILITIES, capabilityState, type Capability, type CapabilityMap, type CapabilityState } from './protocol/capability';
 import { MESSAGE_EVENT, parsePageEvent, type PageHostEvent, type PageHostEvents } from './protocol/events';
 import type { HostGlobal } from './protocol/host';
 import type { HostMessage, ProtocolError } from './protocol/messages';
@@ -22,15 +22,15 @@ declare global {
   }
 }
 
-const STATES: ReadonlySet<unknown> = new Set<CapabilityState>(['granted', 'not_declared', 'unsupported']);
-
-/** Whether `value` has the shape of `HostGlobal`, so a host from another protocol version is no host. */
+/**
+ * Whether `value` has the shape of `HostGlobal`, so a host from another protocol version is no host. Its map need
+ * not name every capability: a host older than this SDK has never heard of a newer one, and still hosts the page.
+ */
 function isHostGlobal(value: unknown): value is HostGlobal {
   if (typeof value !== 'object' || value === null) return false;
   const { protocol, presentation, capabilities } = value as Partial<HostGlobal>;
   if (typeof protocol !== 'number' || (presentation !== 'shell' && presentation !== 'game')) return false;
-  if (typeof capabilities !== 'object' || capabilities === null) return false;
-  return CAPABILITIES.every((capability) => STATES.has(capabilities[capability]));
+  return typeof capabilities === 'object' && capabilities !== null && !Array.isArray(capabilities);
 }
 
 /** The app's injected object, or undefined outside the app. */
@@ -57,14 +57,17 @@ export interface HostInfo {
   capabilities: Readonly<Record<Capability, CapabilityState>>;
 }
 
-const OUTSIDE_THE_APP = Object.freeze(
-  Object.fromEntries(CAPABILITIES.map((capability) => [capability, 'unsupported'])) as Record<Capability, CapabilityState>,
-);
+/** Every capability's state, read from the host's map: one it leaves out, or gives a value that is no state, is `unsupported`. */
+function stateMap(map: CapabilityMap): Readonly<Record<Capability, CapabilityState>> {
+  return Object.freeze(Object.fromEntries(CAPABILITIES.map((capability) => [capability, capabilityState(map, capability)])) as Record<Capability, CapabilityState>);
+}
+
+const OUTSIDE_THE_APP = stateMap({});
 
 /** What the host says about this page, or that there is no host. */
 export function hostInfo(): HostInfo {
   const h = host();
-  return h ? { inApp: true, protocol: h.protocol, capabilities: h.capabilities } : { inApp: false, protocol: 0, capabilities: OUTSIDE_THE_APP };
+  return h ? { inApp: true, protocol: h.protocol, capabilities: stateMap(h.capabilities) } : { inApp: false, protocol: 0, capabilities: OUTSIDE_THE_APP };
 }
 
 /** Thrown by a call the host does not serve, that the page made too early or with params the method refuses, and by a request the host answers with an error or never answers. */

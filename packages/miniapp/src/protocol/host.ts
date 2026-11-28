@@ -1,4 +1,4 @@
-import type { Capability, CapabilityState, Presentation } from './capability';
+import type { CapabilityMap, Presentation } from './capability';
 import { MESSAGE_EVENT } from './events';
 import { PROTOCOL_VERSION, type HostMessage } from './messages';
 import { viewportCssVars, type Viewport } from './viewport';
@@ -11,8 +11,8 @@ export interface HostGlobal {
   protocol: number;
   /** How this host presents the page. */
   presentation: Presentation;
-  /** What this host says about each capability for this page. */
-  capabilities: Readonly<Record<Capability, CapabilityState>>;
+  /** What this host says about each capability for this page. A key it leaves out reads as `unsupported`. */
+  capabilities: CapabilityMap;
   /** The current viewport; a fresh copy each call. */
   getViewport(): Viewport;
   /**
@@ -39,7 +39,7 @@ function embed(value: unknown): string {
 export interface HostBootstrapOptions {
   presentation: Presentation;
   /** `resolveCapabilities` builds it from the registry's manifest and what the host supports. */
-  capabilities: Readonly<Record<Capability, CapabilityState>>;
+  capabilities: CapabilityMap;
   viewport: Viewport;
   /**
    * The origin the page must be on, such as `https://wave-run.game.skkuverse.com`.

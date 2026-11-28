@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   callableName,
   CAPABILITIES,
+  capabilityState,
   findMethod,
   grantState,
   METHODS,
@@ -273,6 +274,28 @@ describe('grantState', () => {
     expect(grantState(haptic, page('shell', ['haptic'], []))).toBe('unsupported');
   });
 
+  it('reads a capability its map leaves out as unsupported, as a host older than the SDK would', () => {
+    const older: PageGrants = { presentation: 'shell', capabilities: { haptic: 'granted' } };
+    expect(grantState(findMethod('haptic.impact')!, older)).toBe('granted');
+    expect(grantState(findMethod('share.open')!, older)).toBe('unsupported');
+    expect(grantState(findMethod('backend.call')!, older)).toBe('unsupported');
+    expect(grantState(findMethod('ads.showRewarded')!, { presentation: 'shell', capabilities: {} })).toBe('unsupported');
+  });
+
+  it('reads a state it does not know as unsupported', () => {
+    const odd = { presentation: 'shell', capabilities: { haptic: 'maybe', link: 7, share: null, map: 'GRANTED' } } as unknown as PageGrants;
+    for (const method of ['haptic.impact', 'link.open', 'share.open', 'map.openPlace'] as const) {
+      expect(grantState(findMethod(method)!, odd), method).toBe('unsupported');
+    }
+  });
+
+  it('serves an every-page and a game method to a page whose map is empty', () => {
+    const empty: PageGrants = { presentation: 'game', capabilities: {} };
+    expect(grantState(findMethod('app.ready')!, empty)).toBe('granted');
+    expect(grantState(findMethod('game.ready')!, empty)).toBe('granted');
+    expect(grantState(findMethod('game.ready')!, { presentation: 'shell', capabilities: {} })).toBe('not_declared');
+  });
+
   it('grants an every-page method to any page, declaring nothing', () => {
     for (const name of ['app.ready', 'app.close', 'app.interceptBack'] as const) {
       expect(grantState(findMethod(name)!, page('shell', [], [])), name).toBe('granted');
@@ -284,6 +307,19 @@ describe('grantState', () => {
     const ready = findMethod('game.ready')!;
     expect(grantState(ready, page('game', [], []))).toBe('granted');
     expect(grantState(ready, page('shell', [...CAPABILITIES], [...CAPABILITIES]))).toBe('not_declared');
+  });
+});
+
+describe('capabilityState', () => {
+  it('returns the state a map names, and unsupported for a key it leaves out or a value that is no state', () => {
+    expect(capabilityState({ haptic: 'granted', link: 'not_declared', share: 'unsupported' }, 'haptic')).toBe('granted');
+    expect(capabilityState({ haptic: 'granted', link: 'not_declared', share: 'unsupported' }, 'link')).toBe('not_declared');
+    expect(capabilityState({ haptic: 'granted', link: 'not_declared', share: 'unsupported' }, 'share')).toBe('unsupported');
+    expect(capabilityState({ haptic: 'granted' }, 'map')).toBe('unsupported');
+    expect(capabilityState({}, 'ads.rewarded')).toBe('unsupported');
+    for (const bad of ['maybe', '', 'Granted', 0, 1, true, null, undefined, {}, []]) {
+      expect(capabilityState({ haptic: bad }, 'haptic'), String(bad)).toBe('unsupported');
+    }
   });
 });
 

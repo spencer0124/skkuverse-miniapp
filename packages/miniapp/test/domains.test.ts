@@ -158,8 +158,90 @@ describe('outside the app', () => {
     win.ReactNativeWebView = { postMessage: () => {} };
     win.skkuverse = { protocol: 1, capabilities: ['haptic.impact'], getViewport: () => IPHONE_VIEWPORT, receive: () => {} };
     expect(App.isSupported()).toBe(false);
-    win.skkuverse = { protocol: 3, presentation: 'shell', capabilities: { haptic: 'granted' }, getViewport: () => IPHONE_VIEWPORT, receive: () => {} };
+    win.skkuverse = { protocol: 'three', presentation: 'shell', capabilities: {}, getViewport: () => IPHONE_VIEWPORT, receive: () => {} };
     expect(App.isSupported()).toBe(false);
+    win.skkuverse = { protocol: 3, presentation: 'window', capabilities: {}, getViewport: () => IPHONE_VIEWPORT, receive: () => {} };
+    expect(App.isSupported()).toBe(false);
+  });
+
+  it.each([
+    ['no map', undefined],
+    ['a null map', null],
+    ['a string', 'granted'],
+    ['a number', 42],
+    ['a list', ['haptic']],
+  ])('takes a host whose capabilities are %s for no host', (_label, capabilities) => {
+    win.ReactNativeWebView = { postMessage: () => {} };
+    win.skkuverse = { protocol: 3, presentation: 'shell', capabilities, getViewport: () => IPHONE_VIEWPORT, receive: () => {} };
+    expect(App.isSupported()).toBe(false);
+    expect(App.info()).toMatchObject({ inApp: false, protocol: 0 });
+  });
+});
+
+describe('a host older than the SDK', () => {
+  /** The host object an app injects when it has never heard of the newer capabilities: its map names only what it knows. */
+  function olderHost(capabilities: unknown) {
+    const posted: { method?: string }[] = [];
+    win.ReactNativeWebView = { postMessage: (raw: string) => posted.push(JSON.parse(raw)) };
+    win.skkuverse = { protocol: 3, presentation: 'shell', capabilities, getViewport: () => IPHONE_VIEWPORT, receive: () => {} };
+    return posted;
+  }
+
+  it('is still a host when its map leaves a capability out, and reads that capability as unsupported', async () => {
+    const posted = olderHost({ haptic: 'granted', share: 'unsupported' });
+    expect(App.isSupported()).toBe(true);
+    const info = await App.ready();
+    expect(info).toMatchObject({ inApp: true, protocol: 3 });
+    expect(info.capabilities).toEqual({
+      haptic: 'granted',
+      link: 'unsupported',
+      map: 'unsupported',
+      miniapp: 'unsupported',
+      share: 'unsupported',
+      analytics: 'unsupported',
+      shell: 'unsupported',
+      backend: 'unsupported',
+      'ads.rewarded': 'unsupported',
+    });
+
+    expect(Haptic.isSupported()).toBe(true);
+    expect(Link.isSupported()).toBe(false);
+    Haptic.impact('light');
+    expect(error(() => Link.open('https://example.com'))).toMatchObject({ name: 'MiniappError', code: 'unsupported' });
+    expect(error(() => Map.openPlace('event:1'))).toMatchObject({ code: 'unsupported' });
+    expect(posted.map((message) => message.method)).toEqual(['app.ready', 'haptic.impact']);
+  });
+
+  it('is still a host with an empty map: every capability is unsupported, and the handshake still goes out', async () => {
+    const posted = olderHost({});
+    await expect(App.ready()).resolves.toMatchObject({ inApp: true });
+    for (const domain of [Haptic, Link, Map, Miniapp, Share, Analytics, Shell]) expect(domain.isSupported()).toBe(false);
+    expect(App.isSupported()).toBe(true);
+    expect(posted.map((message) => message.method)).toEqual(['app.ready']);
+  });
+
+  it('reads a state it does not know as unsupported, and still serves the capabilities that are well formed', async () => {
+    const posted = olderHost({ haptic: 'granted', link: 'maybe', map: 7, miniapp: null, share: {}, analytics: 'GRANTED', shell: true });
+    const info = await App.ready();
+    expect(info.capabilities).toMatchObject({
+      haptic: 'granted',
+      link: 'unsupported',
+      map: 'unsupported',
+      miniapp: 'unsupported',
+      share: 'unsupported',
+      analytics: 'unsupported',
+      shell: 'unsupported',
+    });
+    expect(Link.isSupported()).toBe(false);
+    expect(error(() => Share.open({ url: 'https://example.com' }))).toMatchObject({ code: 'unsupported' });
+    Haptic.impact('light');
+    expect(posted.map((message) => message.method)).toEqual(['app.ready', 'haptic.impact']);
+  });
+
+  it('keeps not_declared as it is, and does not read it as unsupported', async () => {
+    olderHost({ haptic: 'granted', link: 'not_declared' });
+    await App.ready();
+    expect(error(() => Link.open('https://example.com'))).toMatchObject({ code: 'not_declared' });
   });
 });
 

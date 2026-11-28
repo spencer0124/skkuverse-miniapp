@@ -50,6 +50,14 @@ describe('hostBootstrapScript', () => {
     expect(attrs.get('data-sv-chrome')).toBe('glass');
   });
 
+  it('injects the map it is given, so an app that has never heard of a newer capability names only the ones it knows', () => {
+    const { win, run } = environment();
+    run(hostBootstrapScript({ presentation: 'shell', capabilities: { haptic: 'granted' }, viewport: VIEWPORT }));
+    const host = win.skkuverse as { capabilities: unknown };
+    expect(host.capabilities).toEqual({ haptic: 'granted' });
+    expect(Object.isFrozen(host.capabilities)).toBe(true);
+  });
+
   it('updates the viewport and dispatches messages on receive', () => {
     const { win, props, run } = environment();
     run(hostBootstrapScript({ presentation: 'shell', capabilities: NONE, viewport: VIEWPORT }));

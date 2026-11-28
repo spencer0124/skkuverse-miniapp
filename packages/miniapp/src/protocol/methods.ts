@@ -1,4 +1,4 @@
-import type { Capability, CapabilityState, Presentation } from './capability';
+import { capabilityState, type Capability, type CapabilityMap, type CapabilityState, type Presentation } from './capability';
 import { guards } from './params';
 
 /**
@@ -153,7 +153,7 @@ export const MAX_PARAMS_BYTES = Math.max(...METHODS.map((entry) => entry.maxPara
 /** What a host knows about the page it hosts. */
 export interface PageGrants {
   readonly presentation: Presentation;
-  readonly capabilities: Readonly<Record<Capability, CapabilityState>>;
+  readonly capabilities: CapabilityMap;
 }
 
 /**
@@ -164,5 +164,5 @@ export interface PageGrants {
 export function grantState(entry: MethodEntry, page: PageGrants): CapabilityState {
   if (entry.grant === 'every-page') return 'granted';
   if (entry.grant === 'game') return page.presentation === 'game' ? 'granted' : 'not_declared';
-  return page.capabilities[entry.grant];
+  return capabilityState(page.capabilities, entry.grant);
 }
