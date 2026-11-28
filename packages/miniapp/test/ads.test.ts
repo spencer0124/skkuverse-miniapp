@@ -57,6 +57,28 @@ describe('Ads.showRewarded', () => {
     expect(hostSaid(host)).toEqual(['ack', 'response']);
   });
 
+  it('records a grant before it answers granted: true, so a backend can check the rewardId the page hands it', async () => {
+    const host = await inApp({ showRewarded: () => GRANT });
+    let recordedWhenAnswered: unknown;
+    win.addEventListener('skkuverse:message', (event) => {
+      const message = (event as CustomEvent<{ ok?: boolean }>).detail;
+      if (message.ok === true) recordedWhenAnswered = [...host.grants];
+    });
+
+    const outcome = await Ads.showRewarded({ placement: 'revive' });
+
+    expect(outcome).toEqual(GRANT);
+    expect(recordedWhenAnswered).toEqual([{ placement: 'revive', rewardId: 'test-reward-1' }]);
+  });
+
+  it('records no grant for a decline', async () => {
+    const host = await inApp({ showRewarded: () => ({ granted: false, reason: 'dismissed' }) });
+
+    await Ads.showRewarded({ placement: 'revive' });
+
+    expect(host.grants).toEqual([]);
+  });
+
   it.each(REWARD_DECLINES)('resolves a decline with the reason %s, as a result and not an error', async (reason) => {
     await inApp({ showRewarded: () => ({ granted: false, reason }) });
 
