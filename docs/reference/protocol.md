@@ -94,7 +94,7 @@ Every method a capability unlocks:
 
 <!-- docs-gen:end method-table -->
 
-<!-- docs-gen:begin request-methods -->Two request methods exist<!-- docs-gen:end request-methods -->, `backend.call` and `ads.showRewarded`. Their SDK wrappers have not landed, so a page that sends one posts it itself. `backend.call` takes the larger limit because a callable's data can be a run's result with a trace of its input. The app's JS thread parses a message in full before any check, so the limit is a ceiling and not a figure the app measured. `backend.call` waits 75 s because Firebase's callable client gives up after 70 s, which lets the host's own `backend` error reach the page first.
+<!-- docs-gen:begin request-methods -->Two request methods exist<!-- docs-gen:end request-methods -->, `backend.call` and `ads.showRewarded`. Their SDK wrappers have not landed, so a page sends one with `request()`. `backend.call` takes the larger limit because a callable's data can be a run's result with a trace of its input. The app's JS thread parses every message it accepts in full, so the limit is a ceiling chosen for that cost and not a figure the app measured. `backend.call` waits 75 s because Firebase's callable client gives up after 70 s, which lets the host's own `backend` error reach the page first.
 
 `link.open` tries `appUrl` first and falls back to `url` only when nothing on the device handles the scheme. An app that takes the scheme but ignores its path never reaches `url`: Instagram opens its home feed for `instagram://p/<shortcode>`. Leave `appUrl` off for a site whose https links its app already claims, Instagram included. The app hands the https address to the OS, which opens it in that app or in the browser.
 
