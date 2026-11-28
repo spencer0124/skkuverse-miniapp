@@ -3,12 +3,14 @@ import { defineConfig } from 'tsup';
 // `./protocol` stays free of DOM and React, `./game` of any package (a game
 // page's bundle carries this SDK alone), `./react` of `@skkuverse/ui`: only
 // `./react/ui` imports it, so a page that uses the hooks without the design
-// system installs cleanly.
+// system installs cleanly. `./manifest` is the one entry that imports `zod`, so
+// the schema never reaches a page's bundle.
 export default defineConfig({
   entry: {
     index: 'src/index.ts',
     'protocol/index': 'src/protocol/index.ts',
     'game/index': 'src/game/index.ts',
+    'manifest/index': 'src/manifest/index.ts',
     'testing/index': 'src/testing/index.ts',
     'react/index': 'src/react/index.ts',
     'react/ui/index': 'src/react/ui/index.ts',

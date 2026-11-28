@@ -13,6 +13,7 @@ audience: public
 
 - [@skkuverse/miniapp](@skkuverse/miniapp/README.md)
 - [@skkuverse/miniapp/game](@skkuverse/miniapp/game/README.md)
+- [@skkuverse/miniapp/manifest](@skkuverse/miniapp/manifest/README.md)
 - [@skkuverse/miniapp/protocol](@skkuverse/miniapp/protocol/README.md)
 - [@skkuverse/miniapp/react](@skkuverse/miniapp/react/README.md)
 - [@skkuverse/miniapp/react/ui](@skkuverse/miniapp/react/ui/README.md)
