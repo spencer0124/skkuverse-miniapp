@@ -57,7 +57,7 @@ Nothing built on the miniapp channel had been released to users yet, so the desi
 
 ## Amendment 2026-11-28: the manifest declares capabilities
 
-[ADR 0005](0005-one-kind-with-declared-capabilities.md) supersedes this record where it says the manifest can change presentation only. The manifest also declares the capabilities the host may grant and the backend the page calls, and the host grants only from the registry's copy, never from the page (D4). The envelope gains `cancel` (D5), and `capabilities` in the host object becomes a map of named booleans (D6). The rest of this record stands.
+[ADR 0005](0005-one-kind-with-declared-capabilities.md) supersedes this record where it says the manifest can change presentation only. The manifest also declares the capabilities the host may grant and the backend the page calls, and the host grants only from the registry's copy, never from the page (D4). The envelope gains `cancel` (D5), and `capabilities` in the host object becomes a map that gives each capability one of three states, `granted`, `not_declared` or `unsupported` (D6). The rest of this record stands.
 
 ## Related
 

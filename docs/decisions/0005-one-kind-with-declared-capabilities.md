@@ -59,7 +59,9 @@ Wire methods are already named `<namespace>.<verb>` (ADR 0002). Today's flat fun
 
 The manifest stays in the package as `public/skkuverse.json`, where the author writes it. The host grants capabilities only from the copy the registry holds. A page bundle can never grant itself a capability.
 
-The author declares a capability next to the code that uses it, and `check` reads both together. Whoever can deploy a page can change every file it serves, `skkuverse.json` included, so the host never reads grants from the page's origin. How a manifest reaches the registry is decided outside this repository. Chrome extensions under Manifest V3 follow the same rule. An extension calls only the APIs its packaged manifest declares in `permissions`, and the browser enforces that list, not the extension's scripts.
+The capability declarations in the registry's copy must come from a source that a page deploy cannot change. Whoever can deploy a page can change every file it serves, `skkuverse.json` included. Under ADR 0002, skkuverse-server fetches that file from the page's origin and merges it into what the registry serves. That fetch must not supply grants unless this rule holds for what it reads. How a manifest reaches the registry is decided outside this repository.
+
+The author declares a capability next to the code that uses it, and `check` reads both together. Chrome extensions under Manifest V3 follow the same rule. An extension calls only the APIs its packaged manifest declares in `permissions`, and the browser enforces that list, not the extension's scripts.
 
 ### D5. The envelope keeps its shape and gains `cancel`
 
@@ -67,15 +69,15 @@ Messages stay notifications, requests, responses and events. A page may also sen
 
 The envelope from ADR 0002 already carries requests and is tested, so a new feature is still an entry, not an envelope change. A backend call can outlast the page's need for it, such as when the user leaves the screen, so `Backend.call` takes an `AbortSignal` and the wire carries the cancellation. Constants in the injected object need no round trip, so `isSupported()` answers before the first message. The Apps in Toss web SDK 3.x uses its injected object the same way.
 
-### D6. Capabilities are named booleans
+### D6. A capability is in one of three named states
 
-The host injects `capabilities: Record<Capability, boolean>`. The SDK treats that map as the only truth about what the page may do, and a page never compares versions to decide. A capability is what a manifest declares, such as `haptic` or `ads.rewarded`, and it may unlock several methods (D8).
+The host injects `capabilities: Record<Capability, 'granted' | 'not_declared' | 'unsupported'>`. A capability is `granted` when the registry's copy of the manifest declares it and the host serves it. It is `not_declared` when the manifest does not declare it, and `unsupported` when the manifest declares it but the host cannot serve it. When a capability is both undeclared and unsupported, the host reports `not_declared`, because the author fixes that in the manifest. `isSupported()` returns true only for `granted`. The SDK treats that map as the only truth about what the page may do, and a page never compares versions to decide. A capability is what a manifest declares, such as `haptic` or `ads.rewarded`, and it may unlock several methods (D8).
 
-Today `capabilities` lists method names, and `GAME_PROTOCOL` and the `old-host:<version>` test presets describe what each host release had. A page that reasons from a version needs a table of host releases, and that table drifts from what a host grants. The host knows what it grants, so it says so directly. In the Apps in Toss web SDK 3.x, the flags the host injects are likewise the only truth.
+Today `capabilities` lists method names, and a game receives the host's `GAME_PROTOCOL` in `game.init` to learn which game protocol the host speaks. A page that reasons from a version needs a table of host releases, and that table drifts from what a host grants. The host knows what it grants, so it says so directly. A boolean per capability cannot tell an undeclared capability from an unsupported one, and D7 needs that difference to choose an error code. A second map of booleans for declarations could tell them apart, but the two maps could then contradict each other, such as a capability granted but not declared. One map of three states keeps one source of truth, and no value in it contradicts another. In the Apps in Toss web SDK 3.x, the flags the host injects are likewise the only truth.
 
 ### D7. A call the host cannot serve rejects in the page
 
-An undeclared or unsupported call rejects with a typed `MiniappError` before any message leaves the page. It never resolves `undefined`. An expected outcome is a result, not an error. When the user closes an ad early, `Ads.showRewarded()` resolves `{ granted: false, reason: "dismissed" }`.
+A call whose capability is not `granted` rejects with a typed `MiniappError` before any message leaves the page. The SDK reads the capability's state from the host object (D6) and rejects with the code of the same name, `not_declared` or `unsupported`. The call never resolves `undefined`. An expected outcome is a result, not an error. When the user closes an ad early, `Ads.showRewarded()` resolves `{ granted: false, reason: "dismissed" }`.
 
 Today an SDK function whose method the host does not grant is a no-op or a browser fallback, so a missing grant shows up as a button that does nothing. A rejection with `not_declared` or `unsupported` fails in a test or in development instead. A dismissed ad is normal use, so a page handles it with an `if`, not a `catch`. Telegram Mini Apps pairs its functions with `isAvailable()` and `ifAvailable()`, and Teams pairs each capability with `isSupported()`, so that a page checks support before it calls. `isSupported()` (D3) does that here.
 
@@ -87,18 +89,22 @@ Today the facts about one method sit in four places: the `NotifyMethods` and `Re
 
 ### D9. The manifest schema is zod 4 in its own entry, and parsing is strict
 
-A new entry, `@skkuverse/miniapp/manifest`, defines the manifest with zod 4 and exports a JSON Schema that CI keeps current. `./protocol`, `.`, `./game` and `./testing` stay free of dependencies. An unknown key or a bad value fails the parse.
+A new entry, `@skkuverse/miniapp/manifest`, defines the manifest with zod 4. The package ships the matching JSON Schema as `@skkuverse/miniapp/schema/skkuverse.schema.json`, and `packages/miniapp/test/schema.test.ts` fails when that file is stale. `./protocol`, `.`, `./game` and `./testing` stay free of dependencies. An unknown key or a bad value fails the parse.
 
 The manifest now carries grants and a backend, so a typo must fail before the page ships, not fall back to a default. One zod schema gives the TypeScript type, the parser and the JSON Schema that an editor uses to flag a misspelled key. In its own entry, zod stays out of the page bundle and out of what the app imports from `./protocol`, and `packages/miniapp/test/entry-boundaries.test.ts` keeps it out.
 
 ### D10. A backend is one of four kinds
 
-The manifest's `backend` is one of these:
+The manifest's `backend` is an object whose `kind` is one of these:
 
 - `none`.
-- `firebase { functions: string[] }`. The page calls the listed callables through the host with `Backend.call`, and the host maps each name to the callable `mini_<id>_<fn>`. The page never imports the Firebase SDK and holds no credential.
+- `firebase`, with `functions`, the callables the page may name. The page calls them through the host with `Backend.call`. The page never imports the Firebase SDK and holds no credential.
 - `pages`. The Pages Functions backend that B1 describes, served on the miniapp's own origin.
-- `http { origins: string[] }`. A backend of the miniapp's own on the listed origins, under N4.
+- `http`, with `origins`, the origins of a backend of the miniapp's own, under N4.
+
+`functions` and `origins` each hold at least one entry and no duplicates. A function name matches `^[a-z][a-zA-Z0-9]{0,39}$`. An origin is a lowercase `https` origin in the form a browser sends in `Origin`: a DNS name, an optional port and no path. `capabilities` lists `backend` exactly when `kind` is `firebase`, because the `backend` capability is the host making the call for the page.
+
+For a `firebase` backend, the host calls the callable `mini_<id>_<fn>`. Here `<id>` is the miniapp id with every `-` replaced by `_`, and `<fn>` is the name the page passed. The mapping is injective, so no two pairs of id and function name reach the same callable. An id has no `_`, because it matches `^[a-z0-9-]+$`, and a function name has neither `_` nor `-`. So the last `_` in a callable name separates `<id>` from `<fn>`, and every `_` between `mini_` and that last `_` stands for a `-` in the id. The whole name must fit the Cloud Functions limit of 63 characters, so an id and a function name together hold at most 57. The manifest schema does not check that length yet. A later change adds the check.
 
 `pages` and `http` are the two backends the spec allows today. `firebase` adds one that the host calls for the page, so a game or a miniapp gets a server with no token in the page. The callables live outside this repository.
 
@@ -139,15 +145,16 @@ These rules and parts of the protocol change:
 | N6: the operator reviews N1 and N2 for a game | Checked by the runner (D11) |
 | M1: the manifest holds one key, `shell`, and the parser drops a bad field | A strict manifest for every package (D9) |
 | Protocol rule 3: grants follow the origin and its kind | Grants follow the miniapp's declared capabilities (D4, D6) |
-| `capabilities` in the host object lists method names | `Record<Capability, boolean>` (D6) |
+| `capabilities` in the host object lists method names | A map from each capability to `granted`, `not_declared` or `unsupported` (D6) |
 | `RequestMethods`, `NOTIFY_METHODS` and `GAME_NOTIFY_METHODS` | One method registry (D8) |
 | `game.haptic` | Merged into `haptic.impact` (D8) |
 | `game.revive`, and `revives` and `revivesLeft` in `GameOver` | `Ads.showRewarded()`, and the reward ids redeemed in a run (D1) |
-| `GAME_PROTOCOL` and the `old-host:<version>` presets | One protocol version, and no version tables (D6) |
+| `GAME_PROTOCOL` in `game.init` | One protocol version, and no version tables (D6) |
 | `@skkuverse/game-contract` and the rules `checkGameContract` names | One runner, and numbered spec rules (D11) |
 
 Some of the design stays unproven:
 
+- How a manifest reaches the registry is not chosen yet. Until it is, nothing shows that the capability declarations in the registry's copy come from a source a page deploy cannot change (D4).
 - The app host is not built against the method registry yet, so the grant model is proven only against the fake host in `./testing`.
 - `Ads.showRewarded()` is proven only against scripted results. The real ad flow belongs to the app, and confirming a reward happens outside this repository.
 - `check` will compare the domains a page's source uses against its declared capabilities. A static scan misses a dynamic access, so the host's refusal at run time stays the boundary.
@@ -160,7 +167,7 @@ Some of the design stays unproven:
 
 **Penpal or Comlink as the transport.** Rejected. Both are RPC libraries for `postMessage` between windows, workers or ports. This channel is `ReactNativeWebView.postMessage` one way and `injectJavaScript` the other, so either library needs an adapter here. Both let one side call any function the other side exposes, while the host must check each message against a declared method, its guard and its byte cap (D8). `./protocol` also imports no package, so the app imports it with nothing else.
 
-**Version tables in the page.** Rejected. A page that maps a host version to its features needs the host's release history, and that table drifts from what a host grants. `GAME_PROTOCOL` and the `old-host:<version>` presets are two such tables today. The host knows what it grants, and D6 has it say so.
+**Version tables in the page.** Rejected. A page that maps a host version to its features needs the host's release history, and that table drifts from what a host grants. Today `game.init` carries such a version, `GAME_PROTOCOL`. The host knows what it grants, and D6 has it say so.
 
 **A tolerant manifest.** Rejected. Today a bad field falls back to its default, so a broken manifest still opens. That was safe while the manifest held presentation only. With capabilities and a backend in it, a dropped field changes what a page may do or where it may call, and nothing says so. `ship` refuses a package that fails `check`, so under a strict parse a broken manifest never deploys.
 
