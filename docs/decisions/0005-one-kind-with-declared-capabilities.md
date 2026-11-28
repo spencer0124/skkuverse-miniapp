@@ -128,9 +128,9 @@ The states in between are not a coherent API, so none of them is published. A `0
 
 The page draws every screen. The host draws only its top bar with the close button. Everything else the host does is a function the page calls or an event the page subscribes to, such as ads, haptic, share, backend, the leaderboard, back, visibility and the safe area. For the leaderboard, the host opens its native ranking screen.
 
-`presentation` stays, and it picks the host bar. A `shell` page gets the full bar. A `game` page gets a transparent bar with only the close button. The manifest's `game` block goes away, and `title` and `icon` move to the top level for every presentation. The host's start, pause and result overlays become shared UI components that the page renders. A later change deletes the wire parts that exist only to drive a host overlay: `game.phase`, the reported rect in `game.ready` and `game.layout`, and the parts of `game.over` that only fill the host's result panel. Another change removes the `game` block that `@skkuverse/miniapp/manifest` ships today.
+`presentation` stays, and it only picks the host bar. A `shell` page gets the full bar. A `game` page gets a transparent bar with only the close button. The manifest's `game` block goes away. Display identity, such as the name and the logos, lives in the registry, outside the manifest, because a second copy in the manifest would drift from the registry's. The host's start, pause and result overlays become shared UI components that the page renders. A later change deletes the wire parts that exist only to drive a host overlay: `game.phase`, the reported rect in `game.ready` and `game.layout`, and the parts of `game.over` that only fill the host's result panel. Another change removes the `game` block that `@skkuverse/miniapp/manifest` ships today.
 
-A host-drawn overlay keeps each game's look in the app, so a new look waits for an app release. A page-drawn screen ships with the page. Apps in Toss divides the work the same way. A game there gets a navigation bar with only the more button and the close button, and it draws its own start and result screens. Its `appType` picks that bar, and its `brand` block carries the name and the icon for every type of app. Its leaderboard's sort order and unit are set in its console, not in the app's config. Here, too, the sort order and the unit leave the manifest with the `game` block, and where the leaderboard is configured is decided outside this repository.
+A host-drawn overlay keeps each game's look in the app, so a new look waits for an app release. A page-drawn screen ships with the page. Apps in Toss divides the work the same way. A game there gets a navigation bar with only the more button and the close button, and it draws its own start and result screens. Its `appType` picks that bar. Its leaderboard's sort order and unit are set in its console, not in the app's config. Here, too, the sort order and the unit leave the manifest with the `game` block, and where the leaderboard is configured is decided outside this repository.
 
 ## Consequences
 
@@ -162,7 +162,7 @@ These rules and parts of the protocol change:
 | `@skkuverse/game-contract` and the rules `checkGameContract` names | One runner, and numbered spec rules (D11) |
 | The host draws a game's start, pause and result overlays | The page draws them with shared UI components, and the host draws only its bar (D14) |
 | `game.phase`, the reported rect, and the result-panel parts of `game.over` | Deleted (D14) |
-| The manifest's `game` block | Removed. `title` and `icon` sit at the top level for every presentation (D14) |
+| The manifest's `game` block | Removed. Display identity stays in the registry, outside the manifest (D14) |
 
 Some of the design stays unproven:
 
