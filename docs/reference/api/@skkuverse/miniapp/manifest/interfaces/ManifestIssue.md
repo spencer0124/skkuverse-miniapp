@@ -21,4 +21,4 @@ audience: public
 
 > `readonly` **path**: `string`
 
-Where in the manifest, as `game.overlay.controls[0].key`. `(root)` for the whole value.
+Where in the manifest, as `backend.functions[0]`. `(root)` for the whole value.
