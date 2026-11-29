@@ -45,7 +45,7 @@ App.ready().then(
 
 - `@skkuverse/miniapp` is the SDK.
 - `@skkuverse/miniapp/protocol` is the contract with the app, with no DOM, React or dependencies.
-- `@skkuverse/miniapp/manifest` holds the manifest schema and `parseManifest`, which throws one error that lists every problem. It is the only entry that imports a package, `zod`. `@skkuverse/miniapp/schema/skkuverse.schema.json` is the same schema as JSON Schema, for an editor.
+- `@skkuverse/miniapp/manifest` holds the manifest schema and `parseManifest`, which throws one error that lists every problem. It is the only entry that imports a package, `zod`, and it is for tools and tests, not for page code: zod 4 probes `new Function` when it loads, the production CSP blocks that, and `miniapp-contract` exits 2 for a page whose bundle does it. `@skkuverse/miniapp/schema/skkuverse.schema.json` is the same schema as JSON Schema, for an editor.
 - `@skkuverse/miniapp/react` holds `MiniappRoot`, which blocks plain browsers unless `browser="allow"`, and the hooks.
 - `@skkuverse/miniapp/react/ui` holds `MapButton`, which needs `@skkuverse/ui`.
 - `@skkuverse/miniapp/game` holds `bootGame`, which a game page boots through, and the page guard.

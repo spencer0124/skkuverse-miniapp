@@ -3,7 +3,7 @@ title: Release The Packages
 type: how-to
 status: accepted
 owner: zoyoong124@gmail.com
-last-updated: 2026-11-14
+last-updated: 2026-11-29
 audience: internal
 ---
 
@@ -38,6 +38,7 @@ feat/<topic> + changeset ──PR──▶ main
    - `patch` is for fixes.
    - `minor` is for anything new, and for breaking changes while the packages are 0.x.
    - A protocol change is at least a `minor` of `@skkuverse/miniapp`.
+   - The example packages under `examples/` are private workspace members that depend on the workspace SDK. `.changeset/config.json` lists them in `ignore`, so they take no changeset and no version. A new example goes in that list.
 2. **Version on a branch.** When the pending changesets should ship, cut `chore/version-packages` from the current `main` and version there. `-C` resets a local `chore/version-packages` that the last release left behind:
 
    ```sh
