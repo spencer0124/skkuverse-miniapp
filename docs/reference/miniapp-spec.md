@@ -22,13 +22,24 @@ Each rule has an ID, a kind and the packages it applies to. The kind says who en
 
 The **For** column says which packages a rule applies to: `shell` for a package whose manifest says `presentation: "shell"`, `game` for one that says `"game"`, `both` for either. A rule for one is never checked against the other.
 
-<!-- docs-gen:begin spec-rule-count -->The spec holds 38 rules: 31 are checked and 7 are for review.<!-- docs-gen:end spec-rule-count -->
+<!-- docs-gen:begin spec-rule-count -->The spec holds 41 rules: 31 are checked and 10 are for review.<!-- docs-gen:end spec-rule-count -->
 
 Numeric limits are not repeated here. Each rule names the file that owns its value.
 
 ## Presentations
 
 There is one kind of package. Its manifest names a `presentation`, `shell` or `game`, and the presentation picks the bar the app draws over the page, the host the build is served at, and the rules whose For column names it. It grants nothing: the host grants a page the capabilities its manifest declares and nothing else. Every package lives under `apps/<id>/`, so a folder name keeps an id unique ([ADR 0005](../decisions/0005-one-kind-with-declared-capabilities.md)). The Pages project is `miniapp-<id>` for a shell page and `game-<id>` for a game.
+
+## What the app serves
+
+The app draws one thing, its bar with the close button, and serves the methods in the registry (`METHODS` in `packages/miniapp/src/protocol/methods.ts`). The page draws every screen, a game's start, pause and result screens included. A page and the app trade notifications, requests, cancellations, acks, responses and events, in the envelope that [protocol.md](protocol.md#messages) defines.
+
+- **Capabilities have three states.** The app reports each capability as `granted`, `not_declared` or `unsupported`. `not_declared` wins when both apply, because a page that asked for nothing is not told what the app lacks. A domain's `isSupported()` is true only for `granted`, and only once `App.ready()` has resolved.
+- **The SDK refuses first.** A call the app would not grant throws a `MiniappError` before any message leaves the page, outside the app too. An expected outcome, such as a declined ad, is a result and never an error.
+- **A request is acked, then answered once.** The app acks a request it accepts within `ACK_TIMEOUT_MS`, and a request with no ack rejects with `internal`. A page may cancel a request, which abandons the wait and never rolls back work the app already started.
+- **Error codes** are <!-- docs-gen:begin error-codes -->`unsupported`, `not_declared`, `not_ready`, `invalid_params`, `timeout`, `cancelled`, `busy`, `rate_limited`, `backend` and `internal`<!-- docs-gen:end error-codes -->.
+
+[protocol.md](protocol.md) holds the method tables, the clocks and the events.
 
 ## Identity
 
@@ -89,6 +100,7 @@ apps/<id>/
 | P1 | checked | both | Every message the page posts to the app is one the app accepts: a notification or request of a method in the registry whose params that method's guard keeps, or a cancellation. The app drops the rest without a word. `miniapp-contract` records every message the page posts in each load with the host present, and fails on one that does not parse. For a game it also delivers, after the first load and through the host's own `receive`, what the app sends a running game: `app.visibility` hidden, then visible, then `app.back`, so a message a pause, resume or back handler posts is seen. The SDK builds only messages that parse, so a page breaks it by posting to `window.ReactNativeWebView` itself, which G2 also forbids in the source. A message the page posts only after the runner stops watching is not seen, and neither is one on a path only long play reaches, because the runner fakes no clock and plays no game |
 | P2 | checked | game | The page sends `app.ready` once it has loaded with the host present, which `bootGame` does, because the app holds every event it has for a page until it hears it. `miniapp-contract` loads `/` with the host installed before the page and fails when the page has posted no `app.ready` once that first load settles, before the runner delivers an event or clicks, so a game that sends it only from a click handler fails. It does not install the host late, so how the page waits for a host that is slow is not judged, and it does not hold a shell page to this |
 | G2 | checked | game | The page boots through `bootGame` from `@skkuverse/miniapp/game`, which installs the page guard and sends `app.ready`. Its source never posts to `window.ReactNativeWebView` itself and never reads, defines or replaces the host global (`window.skkuverse`) |
+| G6 | review | game | The game silences its audio when the page is hidden and plays it again when the page is visible, whether or not the run resumes. A page hides when the app goes to the background and while a screen the app opened covers it, such as an ad or the ranking. `bootGame` turns `app.visibility` into `onSilence(true)` and `onSilence(false)`, and the game wires its sound bank to it. The runner delivers the hiding (P1) and cannot hear a game, so the operator reviews that the sound stops |
 
 ## Manifest
 
@@ -118,6 +130,22 @@ A package declares where its server side lives in `backend.kind`: `none`, `fireb
 | N4 | checked | both | The backend URL is absolute and comes from a `VITE_*` variable in a committed `.env.production`, which holds public values only. The backend allows the miniapp's origin through CORS. Authentication uses a token, not a cookie, because the iOS web view blocks third-party cookies. `miniapp-contract` records each `fetch`, XHR, EventSource and WebSocket to another origin in every load it makes, and fails on an origin that no `VITE_*` value names, on a request that asks to send cookies, and on a backend whose answer to the CORS preflight a browser on the miniapp's origin sends (or to a simple `GET` or `HEAD` itself) does not allow the request. A connection the production CSP refuses, which a game's headers do for any origin its manifest's `backend` does not declare, is a finding too, and a resource another directive refuses, such as an image from another origin, is a warning. It sends no `POST`, `PUT`, `PATCH` or `DELETE`, and warns about a simple `POST` instead. It does not read the code, so that the URL comes from a `VITE_*` variable, that `.env.production` is committed and that it holds public values only are the operator's to review: the runner takes the origins from that file when it exists. It judges a `fetch` or XHR a Worker makes, but its cookie check runs only in the top window, so it misses a Worker's request that asks for cookies, and it refuses and warns about a WebSocket a Worker opens without judging it. It does not judge a beacon or an image, and it reaches a backend over the network |
 | B1 | checked | both | **First-party only.** A package whose manifest says `backend.kind` is `pages` keeps a Pages Functions backend in `functions/` with its `wrangler.toml`, served on its own origin under `/api/*` and deployed in the same `ship`. A `functions/` directory under any other `backend.kind` fails the check |
 | B2 | checked | both | With `backend.kind` `firebase`, no script under `src/` imports `firebase`, `firebase/*` or `@firebase/*`. The host calls the callables that `backend.functions` lists for the page, through `Backend.call`, so the page holds no Firebase credential. `check` reads an `import`, an `export … from`, an `import()` and a `require` with a literal specifier, types included, and does not see a specifier the code computes |
+
+## Storage
+
+The app serves no storage method. A page that keeps something between runs uses the browser's `localStorage`.
+
+| Rule | Kind | For | Requirement |
+| --- | --- | --- | --- |
+| L1 | review | both | `localStorage` holds non-sensitive display state only, such as a best score, a sound switch or a UI preference. It is local to one device, is never synced and may vanish, so the page never depends on it being there. The score that counts stays on the server, which the page reaches with `Backend.call`. A draft that belongs to a person, such as a note or a form in progress, goes through `Backend.call` too, because a device that loses its storage would lose it. No tool reads what a page writes, so the operator reviews it |
+
+## Layout
+
+The app's bar sits over the page. A shell page's bar is full width. A game's bar is transparent and holds the close button, so it covers part of the page without hiding it.
+
+| Rule | Kind | For | Requirement |
+| --- | --- | --- | --- |
+| V1 | review | both | The page keeps interactive UI out of the area under the app's bar, the close button's area included. It pads by the viewport: `--sv-inset-*` in CSS, or `Viewport.get()` and `Viewport.subscribe()` where a layout runs in script, as a canvas does. Those insets sum the device's own (`safeArea`) and the bar's (`contentSafeArea`). The screens in `@skkuverse/miniapp/game/ui` already pad by them. What the app puts in `contentSafeArea` for a game's bar is the app's to report, and this repository's fake host reports zero, so the run in a browser does not show the zone: the operator checks a layout under a fake host given `IPHONE_VIEWPORT` (`@skkuverse/miniapp/testing`), or in the app. No tool judges where a control sits |
 
 ## Ads
 
