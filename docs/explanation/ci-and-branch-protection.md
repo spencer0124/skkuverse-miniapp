@@ -23,7 +23,6 @@ This repository is public and publishes <!-- docs-gen:begin package-count -->six
  pull request, any base ───┐
  push to main ─────────────┴──▶ ci.yml: build, test (node floor), ci / *
           │                          + CodeQL
-          │                          + owner-gate.yml: gate (pull requests to main)
           ▼
  main ruleset: required checks, merge commit only, threads resolved
           │
@@ -40,12 +39,11 @@ This repository is public and publishes <!-- docs-gen:begin package-count -->six
 | [`ci.yml`](../../.github/workflows/ci.yml) | Every pull request, and pushes to `main` | `contents: read` | None | Jobs `build`, <!-- docs-gen:begin node-floor form=job -->`test (node 22.13.0)`<!-- docs-gen:end node-floor --> and `ci`, below |
 | [`claude.yml`](../../.github/workflows/claude.yml) | An issue or pull request comment that mentions `@claude` from an owner, member or collaborator | `contents: read`, `pull-requests: write`, `issues: write`, `actions: read` | `CLAUDE_CODE_OAUTH_TOKEN`, in the `claude` environment | Answers in the thread, read-only |
 | [`drift.yml`](../../.github/workflows/drift.yml) | Daily, on dispatch, and on pull requests that change `.github/rulesets/` or the workflow | `contents: read` | None | Job `rulesets`, which fails when a live ruleset differs from its file, below |
-| [`owner-gate.yml`](../../.github/workflows/owner-gate.yml) | Pull requests to `main` (`pull_request_target`) | `contents`, `pull-requests`, `issues` and `actions`, all `read` | None | Job `gate`, which fails when a listed file changed without an owner's approval of the current head |
 | [`pages.yml`](../../.github/workflows/pages.yml) | Pushes to `main`, and on dispatch | `build`: `contents: read`, `pages: read`. `deploy`: `pages: write`, `id-token: write` | None | Job `build` builds the docs site and its `llms.txt` and uploads the artifact, then job `deploy` publishes it in the `github-pages` environment |
 
 `ci.yml` has these jobs:
 
-- `build` runs [`scripts/check-ci.sh`](../../scripts/check-ci.sh), which `pnpm check:ci` also runs. The steps, in order, are <!-- docs-gen:begin ci-steps -->`install`, `build`, `typecheck`, `test`, `lint`, `lint-md`, `knip` and `owner-gate`<!-- docs-gen:end ci-steps -->. `install` is `pnpm install --frozen-lockfile`, `lint` is publint, and are-the-types-wrong on the <!-- docs-gen:begin typed-package-count -->four<!-- docs-gen:end typed-package-count --> packages that ship types, and `owner-gate` plays the owner gate's decision script through recorded pull request histories against a fake `gh`. `--skip <step>` leaves one step out, for a local run that cannot wait for the tests. CI never passes it.
+- `build` runs [`scripts/check-ci.sh`](../../scripts/check-ci.sh), which `pnpm check:ci` also runs. The steps, in order, are <!-- docs-gen:begin ci-steps -->`install`, `build`, `typecheck`, `test`, `lint`, `lint-md` and `knip`<!-- docs-gen:end ci-steps -->. `install` is `pnpm install --frozen-lockfile`, `lint` is publint, and are-the-types-wrong on the <!-- docs-gen:begin typed-package-count -->four<!-- docs-gen:end typed-package-count --> packages that ship types, and `owner-gate` plays the owner gate's decision script through recorded pull request histories against a fake `gh`. `--skip <step>` leaves one step out, for a local run that cannot wait for the tests. CI never passes it.
 - <!-- docs-gen:begin node-floor form=job -->`test (node 22.13.0)`<!-- docs-gen:end node-floor --> runs `pnpm test` on Node <!-- docs-gen:begin node-floor -->22.13.0<!-- docs-gen:end node-floor --> and the npm it bundles. That is the lowest Node any package's `engines.node` admits, so the game contract's installed-package test runs with the oldest npm a user can have.
 - `ci` calls [`checks.yml`](../../.github/workflows/checks.yml), a copy of skkuverse/.github's `checks.yml` at <!-- docs-gen:begin checks-version -->v1.0.1<!-- docs-gen:end checks-version -->, with the files it reads from that repository in [`.github/checks/`](../../.github/checks). Its node toolchain runs `npm ci`, which a pnpm workspace cannot, so this repository passes `toolchain: none` and `check-cmd: "exit 0"`. `ci / check` therefore checks out the code and runs nothing else. `ci / workflows` runs actionlint and zizmor over `.github/`, after checking each downloaded archive against a pinned sha256. zizmor runs online, so it also checks that each pinned commit belongs to its action and matches its version comment. `ci / dependency-review` fails a pull request that adds a dependency with a known vulnerability of high severity or worse. `ci / gate` passes only when each of the other three succeeded or was skipped.
 
@@ -59,7 +57,7 @@ Each ruleset is recorded in [`.github/rulesets/`](../../.github/rulesets) as `<n
 
 | Ruleset | Applies to | Rules |
 | --- | --- | --- |
-| `main` | `main` | No deletion, no force push. A pull request is required, merged with a merge commit only, with every review thread resolved. It needs no approving review. Required checks are `build`, `ci / gate`, `GitGuardian Security Checks`, `CodeRabbit`, `gate` and `test (node 22.13.0)`, and the branch must be up to date with `main`. CodeQL results gate the merge: an error alert, or a security alert of high severity or worse. Nobody bypasses it |
+| `main` | `main` | No deletion, no force push. A pull request is required, merged with a merge commit only, with every review thread resolved. It needs no approving review. Required checks are `build`, `ci / gate`, `GitGuardian Security Checks`, `CodeRabbit` and `test (node 22.13.0)`, and the branch must be up to date with `main`. CodeQL results gate the merge: an error alert, or a security alert of high severity or worse. Nobody bypasses it |
 | `owner-updates` | `main` | Blocks every update. The repository admin role bypasses it, so only an admin merges into `main` |
 | `release-tags` | Tags matching `refs/tags/@skkuverse/**` | No update, no deletion. Nobody bypasses it, so a tag it matches never moves |
 
@@ -80,26 +78,7 @@ After changing a ruleset, an admin writes the live rulesets into the files with 
 - **Secrets.** Secret scanning is on, with push protection. The repository holds no Actions secret of its own. The one secret lives in the `claude` environment, which admits only `main`.
 - **Vulnerabilities.** Private vulnerability reporting is on ([SECURITY.md](../../SECURITY.md)). Dependabot alerts and Dependabot security updates are on.
 - **Branches.** GitHub deletes a pull request's branch when the pull request merges (`delete_branch_on_merge`).
-- **Owners.** `.github/CODEOWNERS` names the maintainer for every path. The `main` ruleset requires no approving review, so the required checks, the owner gate's `gate` among them, and the resolved threads are what gate a merge.
-
-### The owner gate
-
-A pull request to `main` that changes a file listed in [`.github/owner-gate-paths`](../../.github/owner-gate-paths) needs the approval of a login listed in [`.github/owner-gate-owners`](../../.github/owner-gate-owners). An owner approves by adding the `owner-approved` label, and the approval covers the head the pull request had at that moment. `gate` is a required check on `main`, so such a pull request cannot merge before the approval.
-
-The list holds three groups: the gate itself (the list, the owners file, `.github/owner-gate/` and `owner-gate.yml`), the Claude Code settings files, which can switch an agent's guards off, and `scripts/publish.mjs`, the one script the maintainer runs outside a container with the npm login. Every other workflow, `scripts/check-ci.sh`, `pnpm-workspace.yaml` and the changeset config are off it, so they merge on the required checks and the resolved review threads alone.
-
-[`owner-gate.yml`](../../.github/workflows/owner-gate.yml) runs its `gate` job when a pull request is opened, edited, reopened, labeled or unlabeled, and on each push to it. The job runs [`gate.sh`](../../.github/owner-gate/gate.sh), which judges the head its check attaches to from the pull request's current state:
-
-- If the pull request changes no listed file, the check passes.
-- Otherwise the latest `owner-approved` label event must be an add by a listed login.
-- The run that GitHub started for that label event must record the head the label was added at. The record is the run's name, which GitHub writes from the event payload. No API edits a run name.
-- The compare from that approved head to the current head must be a fast-forward that changes no listed file.
-
-So a push that changes a listed file after the approval fails every later run, and so does a force-push that drops the approved head. Nothing removes the label. To approve a new head, the owner removes the label and adds it again. A pull request that targets another pull request's branch gets its first `gate` run once it targets `main`.
-
-The workflow runs on `pull_request_target`, so GitHub runs the definition from `main`, and the pull request cannot change the check that judges it. A change to the gate takes effect only after it merges into `main`. The job checks out `main`, runs only `main`'s copy of the script and holds a read-only token. A pull request's changed copy of the script never runs there, so CI's `build` job runs the script's cases, and a change to the script is tested before it reaches `main`.
-
-The gate has three known limits. The approved head is the head GitHub had when it applied the label, so a push that lands just before the click is approved with it. A merge of `main` into the pull request that brings in a listed file fails the check until the owner approves again. A compare that lists 300 files or more fails the check, because GitHub lists no more.
+- **Owners.** `.github/CODEOWNERS` names the maintainer for every path. The `main` ruleset requires no approving review, so the required checks and the resolved threads are what gate a merge.
 
 ## Supply chain
 
@@ -132,8 +111,6 @@ Publishing stays with a person for two reasons. npm trusted publishing rejects t
 **CI runs on every pull request, whatever its base.** A pull request stacked on another one's branch gets the same checks before its parent merges. A push to `main` runs CI once more on the merged tree, so `main` carries its own result, and the README's badge shows that result.
 
 **The drift job reads with the workflow token.** A stored token with administration read would let the job compare the bypass lists too. It was rejected, because it would be the repository's first Actions secret, only so a scheduled job could see what the admin's `--keep-bypass` run already checks.
-
-**`pull_request_target` is used once, and it runs no pull request code.** The trigger runs the base repository's definition with the base repository's token, so a workflow that checks out and runs a pull request's code under it hands that code the token. The owner gate checks out only `main`, and its token can only read. The gate needs the trigger because no pull request can start a run of it with a forged name, so the run name can hold the approval. A comment by `github-actions[bot]` was rejected as the record, because any workflow a writer pushes to a branch, and the `@claude` job, post as that bot. zizmor flags the trigger, and the workflow records why it is suppressed.
 
 **The checks workflow is a copy, not a call.** The organization's repositories are not reachable from here, and a workflow in this repository cannot call a workflow in a repository it cannot reach. So `checks.yml` and the two files it reads live here, at the <!-- docs-gen:begin checks-version -->v1.0.1<!-- docs-gen:end checks-version --> content. `ci.yml` calls it by path, so the required check is still named `ci / gate`. Updating the copy is a manual edit.
 
