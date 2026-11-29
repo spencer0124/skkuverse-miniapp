@@ -221,11 +221,10 @@ export function checkApp(target: CheckTarget): Finding[] {
  */
 function checkSources(dir: string, manifest: Manifest | undefined, add: Add): void {
   const src = join(dir, 'src');
-  if (!existsSync(src)) return;
   const domains = domainCapabilities();
   const names = new Set(domains.keys());
   const uses: DomainUses[] = [];
-  for (const path of walk(src)) {
+  for (const path of existsSync(src) ? walk(src) : []) {
     const file = relative(dir, path);
     if (!SOURCE_FILE.test(path) || NOT_PAGE_CODE.test(file)) continue;
     const text = readText(path);

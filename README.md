@@ -105,7 +105,7 @@ Each command below exits with a non-zero code and names what broke. Run the one 
 | A miniapp or a game package | `miniapp-cli check --json` | The package breaks a rule that the [miniapp spec](docs/reference/miniapp-spec.md) marks `checked`. Each finding names its rule ID |
 | What a page sends to the app | A test that installs `createFakeHost()` from `@skkuverse/miniapp/testing` | The test's assertions on `host.log` fail. `checkGameContract(host.log)` names each protocol rule the page broke |
 | A built miniapp's runtime behavior: leaving the app, debug switches, `<MiniappRoot>`, backend calls | `pnpm exec miniapp-contract` after the build, once `pnpm exec miniapp-contract install` has fetched Chromium | The page breaks rule N1, N2, N3, N4, N6, P1 or P2 of the spec. [The package README](packages/miniapp-contract/README.md) says what it cannot see |
-| This repository | `pnpm check:ci` | A step that CI runs fails: <!-- docs-gen:begin ci-steps -->`install`, `build`, `typecheck`, `test`, `lint`, `lint-md`, `knip` and `owner-gate`<!-- docs-gen:end ci-steps --> |
+| This repository | `pnpm check:ci` | A step that CI runs fails: <!-- docs-gen:begin ci-steps -->`install`, `build`, `typecheck`, `test`, `lint`, `lint-md` and `knip`<!-- docs-gen:end ci-steps --> |
 
 ## AI Integration
 

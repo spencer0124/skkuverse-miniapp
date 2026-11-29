@@ -41,7 +41,7 @@ pnpm --filter repo-checks test   # the repository checks, including the docs con
 pnpm docs:gen       # rewrite every generated part of the docs and the API reference; run it after changing code a doc states
 ```
 
-`pnpm check:ci` runs these steps, in this order: <!-- docs-gen:begin ci-steps -->`install`, `build`, `typecheck`, `test`, `lint`, `lint-md`, `knip` and `owner-gate`<!-- docs-gen:end ci-steps -->.
+`pnpm check:ci` runs these steps, in this order: <!-- docs-gen:begin ci-steps -->`install`, `build`, `typecheck`, `test`, `lint`, `lint-md` and `knip`<!-- docs-gen:end ci-steps -->.
 
 ## Constraints
 

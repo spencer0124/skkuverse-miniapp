@@ -197,7 +197,7 @@ describe('M1: the manifest parses strictly', () => {
     assert.deepEqual(rules(m({ ...shellManifest('a'), backend: { kind: 'firebase', functions: ['submit'] } })), ['M1']);
   });
 
-  it('reports a manifest it cannot read, and goes on to the next package', () => {
+  it('reports a manifest it cannot read', () => {
     const unreadable = target('a', { 'public/skkuverse.json': null, 'public/skkuverse.json/x': '' });
     const found = checkApp(unreadable).filter((f) => f.rule === 'M1').map((f) => f.message);
     assert.equal(found.length, 1);
@@ -295,6 +295,7 @@ describe('C1, C2: the capabilities a page needs are the ones it declares', () =>
       "import * as sdk from '@skkuverse/miniapp';\nsdk['Share'].open({ url: 'https://example.com' });\n",
       "export { Share } from '@skkuverse/miniapp';\n",
       "import { Share } from '@skkuverse/miniapp';\nexport { Share };\n",
+      "import { Share } from '@skkuverse/miniapp';\nexport { Share as Other };\n",
     ];
     for (const source of cases) assert.deepEqual(rules(withShare([], source)), ['C1'], source);
   });
@@ -308,6 +309,8 @@ describe('C1, C2: the capabilities a page needs are the ones it declares', () =>
       "import { Share } from '@skkuverse/miniapp';\nexport type { Share };\n",
       "import { Share } from '@skkuverse/miniapp';\nexport { type Share };\n",
       "import { Share } from './share';\nShare.open();\n",
+      "import { Share } from '@skkuverse/miniapp';\nconst value = 1;\nexport { value as Share };\n",
+      "import { Share } from '@skkuverse/miniapp';\nexport { Share as Other } from './other';\n",
       "const handler = { Share: 1 };\nobject.Share = handler;\n",
     ];
     for (const source of cases) assert.deepEqual(checkApp(withShare([], source)), [], source);
@@ -328,6 +331,8 @@ describe('C1, C2: the capabilities a page needs are the ones it declares', () =>
   it('C1, C2: a package with no src/ states every declared capability unused', () => {
     const t = target('a', { 'src/main.tsx': null }, undefined, shellManifest('a', { capabilities: ['haptic'] }));
     assert.deepEqual(rules(t), ['S1']);
+    assert.deepEqual(checkApp(t).filter((f) => f.level === 'warn').map((f) => f.rule), ['C2']);
+    assert.match(checkApp(t).find((f) => f.rule === 'C2')!.message, /capabilities lists "haptic"/);
   });
 });
 
@@ -383,6 +388,8 @@ describe('T1 to T3: what a page may not do', () => {
       "eval('1');",
       "window.eval('1');",
       "(0, eval)('1');",
+      "(eval)('1');",
+      "((window.eval))('1');",
       "new Function('return 1');",
       "Function('return 1')();",
       "globalThis.Function('a', 'return a');",
