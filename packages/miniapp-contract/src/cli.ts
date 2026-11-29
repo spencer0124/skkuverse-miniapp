@@ -44,12 +44,35 @@ interface Target {
 
 class UsageError extends RunnerError {}
 
+/** The manifest copies a package may hold. The built one comes first, because it is the page the runner judges. */
+const MANIFEST_FILES = [join('dist', 'skkuverse.json'), join('public', 'skkuverse.json')];
+
+/**
+ * Whether the package's manifest says `presentation: "game"`. The runner judges shell pages only, and a game now lives under `apps/` too.
+ * A folder with no readable manifest is judged as a shell page, as a folder of any build always was: `check` is what requires the manifest.
+ */
+function isGame(dir: string): boolean {
+  for (const file of MANIFEST_FILES) {
+    try {
+      const manifest: unknown = JSON.parse(readFileSync(join(dir, file), 'utf8'));
+      return typeof manifest === 'object' && manifest !== null && (manifest as { presentation?: unknown }).presentation === 'game';
+    } catch {
+      continue;
+    }
+  }
+  return false;
+}
+
 function repositoryTargets(root: string, ids: string[]): Target[] {
   const config = loadConfig(root);
   const folder = join(root, 'apps');
-  const named = ids.length > 0 ? ids : existsSync(folder) ? readdirSync(folder, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort() : [];
+  const all = existsSync(folder) ? readdirSync(folder, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort() : [];
+  for (const id of ids) {
+    if (isGame(join(folder, id))) throw new UsageError(`${id} is a game, and miniapp-contract judges shell pages`);
+  }
+  const named = ids.length > 0 ? ids : all.filter((id) => !isGame(join(folder, id)));
   return named.map((id) => {
-    const entry = entryOf(config, 'app', id);
+    const entry = entryOf(config, id);
     if (!entry) throw new UsageError(`${id} is not under "apps" in ${CONFIG_FILE}`);
     return {
       id,
@@ -71,6 +94,7 @@ function rootOf(root: string | undefined): string {
 }
 
 function folderTarget(dir: string, id = basename(resolve(dir))): Target {
+  if (isGame(dir)) throw new UsageError(`${id} is a game, and miniapp-contract judges shell pages`);
   return { id, dir: resolve(dir), productionOrigin: `https://${hostFor(id, undefined)}`, operatorPaths: [], queryParams: [] };
 }
 

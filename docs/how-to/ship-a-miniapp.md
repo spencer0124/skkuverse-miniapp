@@ -22,26 +22,32 @@ audience: public
 
 ## Steps
 
-1. **Start the folder.** `pnpm exec miniapp-cli new <id>` writes `apps/<id>` from the miniapp template, with a `public/skkuverse.json`. Add `--kind game` for a game under `games/<id>`.
-2. **Add it to `deploy.config.json`.** Every command needs the entry, and `check` fails rule R4 without it. A miniapp goes under `apps` and deploys to the Pages project `miniapp-<id>`. A game goes under `games` with the project `game-<id>`:
+1. **Start the folder.** `pnpm exec miniapp-cli new <id> --presentation shell` writes `apps/<id>` from the shell template, with a `public/skkuverse.json`. Use `--presentation game` for a game, and add `--backend firebase` for a package whose server side is Firebase callables the host calls for the page.
+2. **Add it to `deploy.config.json`.** Every command needs the entry, and `check` fails rule R4 without it. Every package goes under `apps`. A shell page deploys to the Pages project `miniapp-<id>`, and a game to `game-<id>`:
 
    ```json
-   { "apps": { "<id>": { "project": "miniapp-<id>" } }, "games": {} }
+   { "apps": { "<id>": { "project": "miniapp-<id>" } } }
    ```
 
    Add `host` and `hostReason` only for a host that is an exception to rule R4.
 3. **Install it.** `pnpm install` links the new package and installs `@skkuverse/miniapp`, which rule S4 needs.
-4. **Declare the shell.** `public/skkuverse.json` says how the app frames the page. It holds one key, `shell`, with all four fields:
+4. **Declare the manifest.** `public/skkuverse.json` says what the package is: its presentation, the capabilities the app may grant it, its backend and, for a shell page, how the app frames it:
 
    ```json
-   { "shell": { "bar": "top", "header": "opaque", "statusBar": "dark", "background": "#FFFFFF" } }
+   {
+     "id": "<id>",
+     "presentation": "shell",
+     "capabilities": ["haptic"],
+     "backend": { "kind": "none" },
+     "shell": { "bar": "top", "header": "opaque", "statusBar": "dark", "background": "#FFFFFF" }
+   }
    ```
 
-   The fields and their values are in [protocol.md](../reference/protocol.md#shell).
+   List a capability for each SDK domain the page calls, such as `haptic` for `Haptic`, and `check` fails (C1) when one is missing. The shell fields and their values are in [protocol.md](../reference/protocol.md#shell).
 5. **Check it against the spec.** Build the page, then run `check`:
 
    ```sh
-   pnpm --filter ./apps/<id> build                          # write apps/<id>/dist, or ./games/<id> for a game
+   pnpm --filter ./apps/<id> build                          # write apps/<id>/dist
    pnpm exec miniapp-cli check <id>                         # one package in the repository
    pnpm exec miniapp-cli check                              # every package in the repository
    npx @skkuverse/miniapp-cli check --dir <path> --id <id>  # one miniapp folder, no deploy.config.json needed

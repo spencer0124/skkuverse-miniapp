@@ -18,8 +18,6 @@ export function report(id: string, findings: Finding[]): boolean {
 export interface JsonFinding {
   /** The package the finding is about. */
   id: string;
-  /** Whether it is the miniapp under apps/ or the game under games/, which can share an id (G1). */
-  kind: PackageReport['kind'];
   rule: RuleId;
   level: Finding['level'];
   message: string;
@@ -27,8 +25,8 @@ export interface JsonFinding {
   spec: string;
 }
 
-export function toJson({ id, kind, findings }: PackageReport): JsonFinding[] {
-  return findings.map(({ rule, level, message }) => ({ id, kind, rule, level, message, spec: `${SPEC_FILE}#${RULE_SECTIONS[rule]}` }));
+export function toJson({ id, findings }: PackageReport): JsonFinding[] {
+  return findings.map(({ rule, level, message }) => ({ id, rule, level, message, spec: `${SPEC_FILE}#${RULE_SECTIONS[rule]}` }));
 }
 
 /**

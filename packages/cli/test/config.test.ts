@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
-import { entryOf, findRoot, loadConfig } from '../src/config.ts';
+import { entryOf, findRoot, hostFor, loadConfig } from '../src/config.ts';
 
 const scratch = mkdtempSync(join(tmpdir(), 'miniapp-cli-config-test-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -25,7 +25,7 @@ describe('findRoot', () => {
   });
 
   it('returns the nearest folder when two nest', () => {
-    const outer = repo('games');
+    const outer = repo('apps');
     const inner = join(outer.start, 'sub');
     mkdirSync(inner);
     writeFileSync(join(inner, 'deploy.config.json'), '{"apps":{}}');
@@ -51,19 +51,17 @@ describe('loadConfig', () => {
 
   it('finds only the entries the file lists, none that every object inherits', () => {
     const config = load({ apps: { constructor: { project: 'miniapp-constructor' } } });
-    assert.equal(entryOf(config, 'app', 'constructor')?.project, 'miniapp-constructor');
-    assert.equal(entryOf(config, 'game', 'constructor'), undefined);
-    assert.equal(entryOf(config, 'app', 'toString'), undefined);
+    assert.equal(entryOf(config, 'constructor')?.project, 'miniapp-constructor');
+    assert.equal(entryOf(config, 'toString'), undefined);
   });
 
-  it("accepts a Pages project named for its section, the id aside", () => {
-    const config = load({ apps: { 'eskara-2026': { project: 'miniapp-eskara' } }, games: { apple: { project: 'game-apple' } } });
+  it('keeps one section of packages, whatever their presentation', () => {
+    const config = load({ apps: { 'eskara-2026': { project: 'miniapp-eskara' }, apple: { project: 'game-apple' } } });
     assert.equal(config.apps['eskara-2026']?.project, 'miniapp-eskara');
+    assert.equal(config.apps.apple?.project, 'game-apple');
   });
 
-  it("refuses a Pages project outside its section's prefix, or one two entries deploy to", () => {
-    assert.throws(() => load({ apps: { foo: { project: 'game-bar' } } }), /apps\.foo deploys to "game-bar"; a miniapp's Pages project starts with "miniapp-"/);
-    assert.throws(() => load({ apps: {}, games: { foo: { project: 'miniapp-foo' } } }), /games\.foo deploys to "miniapp-foo"; a game's Pages project starts with "game-"/);
+  it('refuses an entry with no project, or two entries that deploy to one project', () => {
     assert.throws(() => load({ apps: { foo: {} } }), /apps\.foo has no "project"/);
     assert.throws(
       () => load({ apps: { a: { project: 'miniapp-a' }, b: { project: 'miniapp-a' } } }),
@@ -71,10 +69,22 @@ describe('loadConfig', () => {
     );
   });
 
+  it('refuses the sections the manifest replaced, and names where each went', () => {
+    assert.throws(() => load({ apps: {}, games: {} }), /"games" is gone\. Move each game into "apps"/);
+    assert.throws(() => load({ apps: { inja: { project: 'miniapp-inja', backend: 'functions' } } }), /apps\.inja\.backend is gone\. Set backend\.kind "pages" in public\/skkuverse\.json/);
+  });
+
+  it('serves a shell page at mini.skkuverse.com and a game at game.skkuverse.com, unless the entry names a host', () => {
+    assert.equal(hostFor('a', { project: 'miniapp-a' }), 'a.mini.skkuverse.com');
+    assert.equal(hostFor('a', undefined, 'shell'), 'a.mini.skkuverse.com');
+    assert.equal(hostFor('a', { project: 'game-a' }, 'game'), 'a.game.skkuverse.com');
+    assert.equal(hostFor('a', { project: 'p', host: 'x.example' }, 'game'), 'x.example');
+  });
+
   it('accepts operatorPaths and queryParams on a miniapp, and refuses a path that would skip every route or none', () => {
     const config = load({ apps: { club: { project: 'miniapp-club', operatorPaths: ['/admin', '/staff/'], queryParams: ['tab'] } } });
-    assert.deepEqual(entryOf(config, 'app', 'club')?.operatorPaths, ['/admin', '/staff/']);
-    assert.deepEqual(entryOf(config, 'app', 'club')?.queryParams, ['tab']);
+    assert.deepEqual(entryOf(config, 'club')?.operatorPaths, ['/admin', '/staff/']);
+    assert.deepEqual(entryOf(config, 'club')?.queryParams, ['tab']);
     for (const path of ['', '/', 'settings', '//admin']) {
       assert.throws(
         () => load({ apps: { club: { project: 'miniapp-club', operatorPaths: [path] } } }),

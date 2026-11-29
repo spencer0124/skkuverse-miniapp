@@ -13,7 +13,7 @@
  * cannot tell whether that assertion can fail: `assert.ok(true, 'R3')`, a
  * check that is never reached and a test that no longer exercises the rule all
  * count. That is for the case itself. The spec's For column is compared with
- * one thing: a rule the contract runner enforces must be `app`.
+ * one thing: a rule the contract runner enforces must be `shell`.
  */
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -30,14 +30,14 @@ const SPEC_FILE = resolve(CLI_DIR, '..', '..', 'docs', 'reference', 'miniapp-spe
 interface SpecRule {
   id: string;
   kind: 'checked' | 'review';
-  for: 'app' | 'game' | 'both';
+  for: 'shell' | 'game' | 'both';
   /** The anchor of the heading the rule's table sits under. */
   anchor: string;
 }
 
 const RULES_COLUMNS = ['Rule', 'Kind', 'For', 'Requirement'];
 const RULES_HEADER = `| ${RULES_COLUMNS.join(' | ')} |`;
-const RULE_ROW = /^\|\s*(?<id>[A-Z]\d+)\s*\|\s*(?<kind>checked|review)\s*\|\s*(?<for>app|game|both)\s*\|/;
+const RULE_ROW = /^\|\s*(?<id>[A-Z]\d+)\s*\|\s*(?<kind>checked|review)\s*\|\s*(?<for>shell|game|both)\s*\|/;
 const cellsOf = (line: string) => line.replace(/^\||\|\s*$/g, '').split('|').map((cell) => cell.trim());
 
 /** GitHub's anchor for a heading: lowercase, anything but letters, digits, `_`, `-` and spaces dropped, spaces to hyphens. */
@@ -218,9 +218,9 @@ describe('spec coverage', () => {
     assert.deepEqual(Object.keys(CONTRACT_RULES).filter((id) => id in RULE_SECTIONS), []);
   });
 
-  it('every rule the contract runner enforces is for an app in the spec, since it loads a miniapp only', () => {
+  it('every rule the contract runner enforces is for a shell page in the spec, since it loads a shell page only', () => {
     assert.deepEqual(
-      Object.keys(CONTRACT_RULES).filter((id) => forOf(specText, id) !== 'app'),
+      Object.keys(CONTRACT_RULES).filter((id) => forOf(specText, id) !== 'shell'),
       [],
     );
   });
@@ -241,7 +241,7 @@ describe('spec coverage', () => {
 
   describe('the checks above catch, in a small spec of their own', () => {
     const table = (...rows: string[]) => ['', RULES_HEADER, '| --- | --- | --- | --- |', ...rows, ''].join('\n');
-    const small = ['## Identity', table('| R1 | checked | both | The id matches |', '| N1 | review | app | A page leaves only through the SDK |'), '## Backend', table('| B1 | checked | app | First-party only |')].join('\n');
+    const small = ['## Identity', table('| R1 | checked | both | The id matches |', '| N1 | review | shell | A page leaves only through the SDK |'), '## Backend', table('| B1 | checked | shell | First-party only |')].join('\n');
     const healthy = { markedCheckedButNotDefined: [], definedButNotMarkedChecked: [] };
 
     it('a spec that agrees with the checker', () => {
@@ -249,7 +249,7 @@ describe('spec coverage', () => {
     });
 
     it('a rule row the spec lost', () => {
-      const without = small.replace('| B1 | checked | app | First-party only |\n', '');
+      const without = small.replace('| B1 | checked | shell | First-party only |\n', '');
       assert.deepEqual(disagreements(without, ['R1', 'B1']), { ...healthy, definedButNotMarkedChecked: ['B1'] });
     });
 
@@ -282,7 +282,7 @@ describe('spec coverage', () => {
     });
 
     it('a row that is not a rule, and a rule defined twice', () => {
-      assert.throws(() => parseSpec(small.replace('| B1 | checked | app |', '| B1 | checked | apps |')), /B1/);
+      assert.throws(() => parseSpec(small.replace('| B1 | checked | shell |', '| B1 | checked | shells |')), /B1/);
       assert.throws(() => parseSpec(small + table('| R1 | checked | both | Again |')), /R1 twice/);
     });
 

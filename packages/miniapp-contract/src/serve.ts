@@ -67,7 +67,7 @@ function parseRewrites(text: string): { from: string; to: string }[] {
     .map(([from, to]) => ({ from: from!, to: to! }));
 }
 
-const { _headers, _redirects } = platformFiles('app');
+const { _headers, _redirects } = platformFiles({ presentation: 'shell', backend: { kind: 'none' } });
 const HEADER_RULES = parseHeaders(_headers);
 const REWRITES = parseRewrites(_redirects);
 
