@@ -13,6 +13,12 @@ import {
   type ContractEntry,
 } from '../src/testing';
 
+/** A game page that declares `ads.rewarded`. */
+const ADS_PAGE = { capabilities: ['ads.rewarded'] } as const;
+
+/** A page that declares `backend` and lists the callable `submit`. */
+const FIREBASE_PAGE = { capabilities: ['backend'], backend: { kind: 'firebase', functions: ['submit'] } } as const;
+
 const VIEWPORT: Viewport = {
   safeArea: { top: 47, bottom: 34, left: 0, right: 0 },
   contentSafeArea: { top: 44, bottom: 0, left: 0, right: 0 },
@@ -47,8 +53,8 @@ const post = (message: unknown) =>
   (win.ReactNativeWebView as { postMessage(s: string): void }).postMessage(JSON.stringify(message));
 
 describe('createFakeHost', () => {
-  it('runs the real bootstrap: the host object, the grants and the CSS variables', () => {
-    const host = createFakeHost({ viewport: VIEWPORT, capabilities: ['haptic', 'share'], unsupported: ['share'] });
+  it('defines the host object, the grants and the CSS variables the bootstrap script defines', () => {
+    const host = createFakeHost({ viewport: VIEWPORT, manifest: { capabilities: ['haptic', 'share'] }, unsupported: ['share'] });
     host.install();
     const sk = win.skkuverse as { protocol: number; presentation: string; capabilities: Record<string, string> };
     expect(sk.protocol).toBe(3);
@@ -61,7 +67,7 @@ describe('createFakeHost', () => {
   });
 
   it('completes the handshake and a haptic tap that keep the contract', async () => {
-    const host = createFakeHost({ capabilities: ['haptic'] });
+    const host = createFakeHost({ manifest: { capabilities: ['haptic'] } });
     host.install();
     boot();
     await host.flush();
@@ -104,7 +110,7 @@ describe('the contract', () => {
   const rules = (log: readonly ContractEntry[]) => checkGameContract(log).map((v) => v.rule);
 
   it('allows every message a registered method takes, a request and a cancel too', () => {
-    const host = createFakeHost({ capabilities: ['haptic', 'backend'] });
+    const host = createFakeHost({ manifest: { capabilities: ['haptic', 'backend'], backend: { kind: 'firebase', functions: ['submit'] } } });
     host.install();
     post({ method: 'app.ready', params: {} });
     post({ method: 'app.interceptBack', params: { enabled: true } });
@@ -129,7 +135,7 @@ describe('the contract', () => {
   });
 
   it('fails a request whose params its guard refuses, and one for a method nothing lists', () => {
-    const host = createFakeHost({ capabilities: ['backend'] });
+    const host = createFakeHost({ manifest: FIREBASE_PAGE });
     host.install();
     post({ id: 'r1', method: 'backend.call', params: { fn: 'Not Valid' } });
     post({ id: 'r2', method: 'demo.echo', params: {} });
@@ -148,7 +154,7 @@ describe('a page that still sends game.*', () => {
 
   it('gets nothing: the host logs each as a message it cannot parse, acts on none and sends no event', async () => {
     for (const presentation of ['game', 'shell'] as const) {
-      const host = createFakeHost({ presentation, capabilities: ['haptic'] });
+      const host = createFakeHost({ manifest: { presentation, capabilities: ['haptic'] } });
       host.install();
       post({ method: 'app.ready', params: {} });
       for (const message of GAME_NOTIFICATIONS) post(message);
@@ -162,7 +168,7 @@ describe('a page that still sends game.*', () => {
   });
 
   it('is answered unsupported to a request for a game method, as for any method nothing lists', async () => {
-    const host = createFakeHost({ presentation: 'game', capabilities: ['haptic'] });
+    const host = createFakeHost({ manifest: { presentation: 'game', capabilities: ['haptic'] } });
     host.install();
     post({ id: 'r1', method: 'game.over', params: GAME_NOTIFICATIONS[4]!.params });
     await host.flush();
@@ -183,22 +189,22 @@ describe('the fake host answering a request', () => {
   const backendCall = { id: 'r1', method: 'backend.call', params: { fn: 'submit' } };
 
   it('answers not_declared for a capability the page does not declare', async () => {
-    const response = await answerTo(createFakeHost({ capabilities: ['haptic'] }), backendCall);
+    const response = await answerTo(createFakeHost({ manifest: { capabilities: ['haptic'] } }), backendCall);
     expect(response).toMatchObject({ id: 'r1', ok: false, error: { code: 'not_declared' } });
   });
 
   it('answers unsupported for a capability the page declares and the host lacks', async () => {
-    const response = await answerTo(createFakeHost({ capabilities: ['backend'], unsupported: ['backend'] }), backendCall);
+    const response = await answerTo(createFakeHost({ manifest: FIREBASE_PAGE, unsupported: ['backend'] }), backendCall);
     expect(response).toMatchObject({ ok: false, error: { code: 'unsupported' } });
   });
 
   it('answers not_declared when the capability is both undeclared and unsupported', async () => {
-    const response = await answerTo(createFakeHost({ capabilities: [], unsupported: ['backend'] }), backendCall);
+    const response = await answerTo(createFakeHost({ manifest: { capabilities: [] }, unsupported: ['backend'] }), backendCall);
     expect(response).toMatchObject({ ok: false, error: { code: 'not_declared' } });
   });
 
   it('answers a granted request with its result', async () => {
-    const response = await answerTo(createFakeHost({ capabilities: ['backend'] }), backendCall);
+    const response = await answerTo(createFakeHost({ manifest: FIREBASE_PAGE }), backendCall);
     expect(response).toMatchObject({ id: 'r1', ok: true, result: null });
   });
 
@@ -206,7 +212,7 @@ describe('the fake host answering a request', () => {
   const hostSaid = (host: ReturnType<typeof createFakeHost>) => host.log.flatMap((entry) => (entry.from === 'host' ? [entry.event] : []));
 
   it('acks a granted request with its id before it answers', async () => {
-    const host = createFakeHost({ capabilities: ['backend'] });
+    const host = createFakeHost({ manifest: FIREBASE_PAGE });
     await answerTo(host, backendCall);
 
     expect(hostSaid(host)).toEqual(['ack', 'response']);
@@ -214,11 +220,11 @@ describe('the fake host answering a request', () => {
   });
 
   it.each([
-    ['a capability the page does not declare', { capabilities: ['haptic'] }, backendCall],
-    ['a capability the host lacks', { capabilities: ['backend'], unsupported: ['backend'] }, backendCall],
-    ['params the guard refuses', { capabilities: ['backend'] }, { id: 'r1', method: 'backend.call', params: { fn: 'Not Valid' } }],
-    ['a method nothing lists', { capabilities: ['backend'] }, { id: 'r1', method: 'demo.echo', params: {} }],
-    ['a notify method', { capabilities: ['haptic'] }, { id: 'r1', method: 'haptic.impact', params: { style: 'light' } }],
+    ['a capability the page does not declare', { manifest: { capabilities: ['haptic'] } }, backendCall],
+    ['a capability the host lacks', { manifest: FIREBASE_PAGE, unsupported: ['backend'] }, backendCall],
+    ['params the guard refuses', { manifest: FIREBASE_PAGE }, { id: 'r1', method: 'backend.call', params: { fn: 'Not Valid' } }],
+    ['a method nothing lists', { manifest: FIREBASE_PAGE }, { id: 'r1', method: 'demo.echo', params: {} }],
+    ['a notify method', { manifest: { capabilities: ['haptic'] } }, { id: 'r1', method: 'haptic.impact', params: { style: 'light' } }],
   ] as const)('refuses %s with its response and no ack', async (_label, options, message) => {
     const host = createFakeHost(options);
     await answerTo(host, message);
@@ -227,16 +233,16 @@ describe('the fake host answering a request', () => {
   });
 
   it('answers invalid_params for params the guard refuses, and unsupported for a method it does not know', async () => {
-    const bad = await answerTo(createFakeHost({ capabilities: ['backend'] }), { id: 'r1', method: 'backend.call', params: { fn: 'Not Valid' } });
+    const bad = await answerTo(createFakeHost({ manifest: FIREBASE_PAGE }), { id: 'r1', method: 'backend.call', params: { fn: 'Not Valid' } });
     expect(bad).toMatchObject({ ok: false, error: { code: 'invalid_params' } });
-    const unknown = await answerTo(createFakeHost({ capabilities: ['backend'] }), { id: 'r2', method: 'demo.echo', params: {} });
+    const unknown = await answerTo(createFakeHost({ manifest: FIREBASE_PAGE }), { id: 'r2', method: 'demo.echo', params: {} });
     expect(unknown).toMatchObject({ id: 'r2', ok: false, error: { code: 'unsupported' } });
-    const notify = await answerTo(createFakeHost({ capabilities: ['haptic'] }), { id: 'r3', method: 'haptic.impact', params: { style: 'light' } });
+    const notify = await answerTo(createFakeHost({ manifest: { capabilities: ['haptic'] } }), { id: 'r3', method: 'haptic.impact', params: { style: 'light' } });
     expect(notify).toMatchObject({ id: 'r3', ok: false, error: { code: 'unsupported' } });
   });
 
   it('logs a cancel and answers nothing', async () => {
-    const host = createFakeHost({ capabilities: ['backend'], failureModes: { 'backend.call': 'timeout' } });
+    const host = createFakeHost({ manifest: FIREBASE_PAGE, failures: { 'backend.call': 'timeout' } });
     host.install();
     post(backendCall);
     post({ cancel: { id: 'r1' } });
@@ -257,23 +263,27 @@ describe('the fake host\'s handlers', () => {
   const answers = (host: ReturnType<typeof createFakeHost>) =>
     host.log.flatMap((entry) => (entry.from === 'host' && entry.event === 'response' ? [entry.data] : []));
 
-  it('declares and grants the capability a handler serves, though the page declares nothing', () => {
-    const host = createFakeHost({ capabilities: [], backend: { submit: () => 1 }, ads: {} });
-    host.install();
-    const sk = win.skkuverse as { capabilities: Record<string, string> };
+  it('never grants a capability: a handler for a page that declares nothing is not called, and the request is not_declared', async () => {
+    const backend = vi.fn(() => 1);
+    const showRewarded = vi.fn(() => ({ granted: true, rewardId: 'test-1' }) as const);
+    const host = createFakeHost({ manifest: { capabilities: [] }, handlers: { 'backend.call': backend, 'ads.showRewarded': showRewarded } });
+    await settle(host);
+    expect((win.skkuverse as { capabilities: Record<string, string> }).capabilities).toMatchObject({ backend: 'not_declared', 'ads.rewarded': 'not_declared' });
 
-    expect(sk.capabilities).toMatchObject({ backend: 'granted', 'ads.rewarded': 'granted', leaderboard: 'not_declared' });
+    post({ id: 'r1', method: 'backend.call', params: { fn: 'submit' } });
+    post({ id: 'r2', method: 'ads.showRewarded', params: { placement: 'revive' } });
+    await host.flush();
+
+    expect(backend).not.toHaveBeenCalled();
+    expect(showRewarded).not.toHaveBeenCalled();
+    expect(answers(host)).toEqual([
+      { id: 'r1', ok: false, error: expect.objectContaining({ code: 'not_declared' }) },
+      { id: 'r2', ok: false, error: expect.objectContaining({ code: 'not_declared' }) },
+    ]);
   });
 
-  it('keeps the grant of a handler whose capability the preset lists as unsupported', () => {
-    const host = createFakeHost({ capabilities: ['backend'], unsupported: ['backend'], backend: { submit: () => 1 } });
-    host.install();
-
-    expect((win.skkuverse as { capabilities: Record<string, string> }).capabilities.backend).toBe('granted');
-  });
-
-  it('answers a backend.call with the stub\'s result, and a name no stub has with not_declared and no ack', async () => {
-    const host = createFakeHost({ backend: { submit: (data) => ({ got: data }) } });
+  it('answers a backend.call with the handler\'s result, and a name the manifest does not list with not_declared and no ack', async () => {
+    const host = createFakeHost({ manifest: FIREBASE_PAGE, handlers: { 'backend.call': ({ data }) => ({ got: data }) } });
     await settle(host);
 
     post({ id: 'r1', method: 'backend.call', params: { fn: 'submit', data: { n: 1 } } });
@@ -286,13 +296,12 @@ describe('the fake host\'s handlers', () => {
     ]);
   });
 
-  it('answers a stub that throws CallableError with the backend code, and any other throw with internal', async () => {
+  it('answers a handler that throws CallableError with the backend code, and any other throw with internal', async () => {
     const host = createFakeHost({
-      backend: {
-        denied: () => {
-          throw new CallableError('permission-denied');
-        },
-        broken: () => {
+      manifest: { capabilities: ['backend'], backend: { kind: 'firebase', functions: ['denied', 'broken'] } },
+      handlers: {
+        'backend.call': ({ fn }) => {
+          if (fn === 'denied') throw new CallableError('permission-denied');
           throw new RangeError('boom');
         },
       },
@@ -310,39 +319,39 @@ describe('the fake host\'s handlers', () => {
   });
 
   it('answers ads.showRewarded with the script\'s outcome, which sees the placement', async () => {
-    const host = createFakeHost({ ads: { showRewarded: ({ placement }) => ({ granted: true, rewardId: `test-${placement}` }) } });
+    const host = createFakeHost({ manifest: ADS_PAGE, handlers: { 'ads.showRewarded': ({ placement }) => ({ granted: true, rewardId: `test-${placement}` }) } });
     await settle(host);
     post({ id: 'r1', method: 'ads.showRewarded', params: { placement: 'revive' } });
     await host.flush();
     expect(answers(host)).toEqual([{ id: 'r1', ok: true, result: { granted: true, rewardId: 'test-revive' } }]);
   });
 
-  it('delivers ads.available as availability events once the page is ready, and not before', async () => {
-    const host = createFakeHost({ ads: { available: { revive: true, 'double-coins': false } } });
+  it('delivers adsAvailable as availability events once the page is ready, and not before', async () => {
+    const host = createFakeHost({ manifest: ADS_PAGE, adsAvailable: { revive: true, 'double-coins': false } });
     host.install();
     expect(host.log).toEqual([]);
 
     post({ method: 'app.ready', params: {} });
 
     expect(host.log.filter((entry) => entry.from === 'host')).toEqual([
-      { from: 'host', event: 'ads.availability', data: { placement: 'revive', available: true } },
-      { from: 'host', event: 'ads.availability', data: { placement: 'double-coins', available: false } },
+      { from: 'host', event: 'ads.availability', data: { placement: 'revive', available: true }, raw: '{"event":"ads.availability","data":{"placement":"revive","available":true}}' },
+      { from: 'host', event: 'ads.availability', data: { placement: 'double-coins', available: false }, raw: '{"event":"ads.availability","data":{"placement":"double-coins","available":false}}' },
     ]);
   });
 
-  it('refuses an ads.available key that is no placement, at creation', () => {
-    expect(() => createFakeHost({ ads: { available: { Revive: true } } })).toThrow(/Revive/);
-    expect(() => createFakeHost({ ads: { available: { 'ad unit 3': true } } })).toThrow(/no placement/);
+  it('refuses an adsAvailable key that is no placement, at creation', () => {
+    expect(() => createFakeHost({ adsAvailable: { Revive: true } })).toThrow(/Revive/);
+    expect(() => createFakeHost({ adsAvailable: { 'ad unit 3': true } })).toThrow(/no placement/);
   });
 
   it.each([-1, Number.NaN, 2 ** 31, 1.5e10])('refuses a lateMs of %s, as it does a slowMs', (lateMs) => {
-    expect(() => createFakeHost({ failureModes: { 'backend.call': { lateMs } } })).toThrow(/lateMs/);
+    expect(() => createFakeHost({ failures: { 'backend.call': { lateMs } } })).toThrow(/lateMs/);
   });
 
   it('takes a late request when the page has not cancelled, and drops it when it has', async () => {
     vi.useFakeTimers();
     const submit = vi.fn(() => 'ok');
-    const host = createFakeHost({ backend: { submit }, failureModes: { 'backend.call': { lateMs: 3_000 } } });
+    const host = createFakeHost({ manifest: FIREBASE_PAGE, handlers: { 'backend.call': submit }, failures: { 'backend.call': { lateMs: 3_000 } } });
     await settle(host);
 
     post({ id: 'r1', method: 'backend.call', params: { fn: 'submit' } });
@@ -360,7 +369,7 @@ describe('the fake host\'s handlers', () => {
   it('remembers a cancel for an id it has not seen, and drops the request that comes for it', async () => {
     vi.useFakeTimers();
     const submit = vi.fn(() => 'ok');
-    const host = createFakeHost({ backend: { submit }, failureModes: { 'backend.call': { lateMs: 100 } } });
+    const host = createFakeHost({ manifest: FIREBASE_PAGE, handlers: { 'backend.call': submit }, failures: { 'backend.call': { lateMs: 100 } } });
     await settle(host);
 
     post({ cancel: { id: 'r9' } });
@@ -378,7 +387,7 @@ describe('the fake host\'s handlers', () => {
     it('refuses a concurrent show with busy and no ack, and grants one ad', async () => {
       let finish!: (outcome: typeof GRANTED) => void;
       const showRewarded = vi.fn(() => new Promise<typeof GRANTED>((resolve) => (finish = resolve)));
-      const host = createFakeHost({ ads: { showRewarded } });
+      const host = createFakeHost({ manifest: ADS_PAGE, handlers: { 'ads.showRewarded': showRewarded } });
       await settle(host);
 
       show('r1');
@@ -400,7 +409,7 @@ describe('the fake host\'s handlers', () => {
 
     it('shows the next ad once the last one ended', async () => {
       const showRewarded = vi.fn(() => GRANTED);
-      const host = createFakeHost({ ads: { showRewarded } });
+      const host = createFakeHost({ manifest: ADS_PAGE, handlers: { 'ads.showRewarded': showRewarded } });
       await settle(host);
 
       show('r1');
@@ -414,7 +423,7 @@ describe('the fake host\'s handlers', () => {
 
     it('is not held by a script that throws', async () => {
       const showRewarded = vi.fn().mockRejectedValueOnce(new Error('no ad')).mockReturnValueOnce(GRANTED);
-      const host = createFakeHost({ ads: { showRewarded } });
+      const host = createFakeHost({ manifest: ADS_PAGE, handlers: { 'ads.showRewarded': showRewarded } });
       await settle(host);
 
       show('r1');
@@ -431,7 +440,7 @@ describe('the fake host\'s handlers', () => {
     it('frees the slot at once when a request is cancelled before its ad started: a show right after is not busy', async () => {
       vi.useFakeTimers();
       const showRewarded = vi.fn(() => GRANTED);
-      const host = createFakeHost({ ads: { showRewarded }, failureModes: { 'ads.showRewarded': { slowMs: 1_000 } } });
+      const host = createFakeHost({ manifest: ADS_PAGE, handlers: { 'ads.showRewarded': showRewarded }, failures: { 'ads.showRewarded': { slowMs: 1_000 } } });
       await settle(host);
 
       show('r1');
@@ -448,7 +457,7 @@ describe('the fake host\'s handlers', () => {
       vi.useFakeTimers();
       let finish!: (outcome: typeof GRANTED) => void;
       const showRewarded = vi.fn(() => new Promise<typeof GRANTED>((resolve) => (finish = resolve)));
-      const host = createFakeHost({ ads: { showRewarded }, failureModes: { 'ads.showRewarded': { slowMs: 1_000 } } });
+      const host = createFakeHost({ manifest: ADS_PAGE, handlers: { 'ads.showRewarded': showRewarded }, failures: { 'ads.showRewarded': { slowMs: 1_000 } } });
       await settle(host);
 
       show('r1');
@@ -469,7 +478,7 @@ describe('the fake host\'s handlers', () => {
     it('keeps the slot of an ad that started, whatever a cancel says: a show during it is busy', async () => {
       let finish!: (outcome: typeof GRANTED) => void;
       const showRewarded = vi.fn(() => new Promise<typeof GRANTED>((resolve) => (finish = resolve)));
-      const host = createFakeHost({ ads: { showRewarded } });
+      const host = createFakeHost({ manifest: ADS_PAGE, handlers: { 'ads.showRewarded': showRewarded } });
       await settle(host);
 
       show('r1');
@@ -488,7 +497,7 @@ describe('the fake host\'s handlers', () => {
     it('is not held by a request cancelled before its ad started', async () => {
       vi.useFakeTimers();
       const showRewarded = vi.fn(() => GRANTED);
-      const host = createFakeHost({ ads: { showRewarded }, failureModes: { 'ads.showRewarded': { slowMs: 1_000 } } });
+      const host = createFakeHost({ manifest: ADS_PAGE, handlers: { 'ads.showRewarded': showRewarded }, failures: { 'ads.showRewarded': { slowMs: 1_000 } } });
       await settle(host);
 
       show('r1');
@@ -504,7 +513,7 @@ describe('the fake host\'s handlers', () => {
 
   it('records a cancel for an id it never saw and does nothing else with it: the next request still works', async () => {
     const showRewarded = vi.fn(() => ({ granted: true, rewardId: 'test-1' }) as const);
-    const host = createFakeHost({ ads: { showRewarded } });
+    const host = createFakeHost({ manifest: ADS_PAGE, handlers: { 'ads.showRewarded': showRewarded } });
     await settle(host);
 
     post({ cancel: { id: 'never-seen' } });
@@ -516,24 +525,24 @@ describe('the fake host\'s handlers', () => {
   });
 
   it.each([
-    ['at creation', () => createFakeHost({ failureModes: { 'ads.showRewarded': 'rate_limited' } })],
-    ['in use()', () => createFakeHost({ ads: {} }).use({ 'ads.showRewarded': 'rate_limited' })],
+    ['at creation', () => createFakeHost({ failures: { 'ads.showRewarded': 'rate_limited' } })],
+    ['in fail()', () => createFakeHost({ manifest: ADS_PAGE }).fail({ 'ads.showRewarded': 'rate_limited' })],
   ])('refuses the rate_limited error code for ads.showRewarded %s: pacing is the decline reason', (_where, make) => {
     expect(make).toThrow(/decline/);
   });
 
   it('still lets another request method fail with the rate_limited error code', () => {
-    expect(() => createFakeHost({ failureModes: { 'backend.call': 'rate_limited' } })).not.toThrow();
+    expect(() => createFakeHost({ failures: { 'backend.call': 'rate_limited' } })).not.toThrow();
   });
 
   it('opens a ranking on leaderboard.open only for a page that is granted it', async () => {
-    const granted = createFakeHost({ capabilities: ['leaderboard'] });
+    const granted = createFakeHost({ manifest: { capabilities: ['leaderboard'] } });
     await settle(granted);
     post({ method: 'leaderboard.open', params: {} });
     expect(granted.leaderboardOpen).toBe(true);
     granted.dispose();
 
-    const refused = createFakeHost({ capabilities: ['haptic'] });
+    const refused = createFakeHost({ manifest: { capabilities: ['haptic'] } });
     await settle(refused);
     post({ method: 'leaderboard.open', params: {} });
     expect(refused.leaderboardOpen).toBe(false);

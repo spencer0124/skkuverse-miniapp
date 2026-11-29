@@ -21,6 +21,10 @@ Once it has mounted it calls `App.ready()`, the handshake that turns on every
 other call, so a page under it need not. A failure is logged with
 `console.warn`, never thrown into React, and `ready()` can be called again.
 
+A host that arrives late, as Android's can after a slow load, lifts the gate
+and the dev banner without a reload: the root follows the handshake, not a
+single read of `window.skkuverse`.
+
 ## Parameters
 
 ### \_\_namedParameters

@@ -6,7 +6,7 @@ skkuverse-miniapp is the SDK, the design system and the tools for skkuverse mini
 
 - `@skkuverse/miniapp` gives a page typed calls to the app, such as `Haptic.impact()` and `Share.open()`, over the [bridge protocol](https://spencer0124.github.io/skkuverse-miniapp/docs/reference/protocol). Each domain has an `isSupported()`, and a call the app does not serve throws a `MiniappError`, outside the app too.
 - `miniapp-cli check` reads a package's files, and `miniapp-contract` loads the built miniapp in Chromium and watches what it does. Together they hold a package to every rule the [miniapp spec](https://spencer0124.github.io/skkuverse-miniapp/docs/reference/miniapp-spec) marks `checked`, and each names a broken rule by its ID. `check` alone does not hold N1 to N4.
-- A fake host from `@skkuverse/miniapp/testing` runs the app's real bootstrap script in a test or a browser, as the live demos do.
+- A fake host from `@skkuverse/miniapp/testing` stands in for the app in a test or a browser, as the live demos do. It is built from one manifest and speaks the app's JSON wire, and `@skkuverse/miniapp/testing/firebase` points its backend at a Firebase Functions emulator.
 - Six miniapps built on these packages ran at Sungkyunkwan University's ESKARA 2026 festival, where the festival shuttle alone was used on 1,070 devices in two days ([case study](docs/explanation/case-study-eskara-2026.md)).
 - CI compiles every TypeScript example in the docs and fails when a generated count drifts from the code ([what CI checks](docs/explanation/ci-and-branch-protection.md#workflows)).
 

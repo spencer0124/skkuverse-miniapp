@@ -1,8 +1,8 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, type CSSProperties, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { CssTypo, SdsColors } from '@skkuverse/tokens';
 import { viewportCssVars, type Viewport } from '../protocol/viewport';
 import { App } from '../sdk/app';
-import { isInApp } from '../transport';
+import { isInApp, onReadyChange } from '../transport';
 
 export interface MiniappRootProps {
   /** The miniapp's registry id, as in `skkuverse://m/<id>`. */
@@ -33,6 +33,15 @@ interface RootState {
 }
 
 const RootContext = createContext<RootState | null>(null);
+
+/**
+ * Whether the host is there, read again when the page becomes ready. Android can inject the host after the page has
+ * rendered, and the handshake that follows is the one signal that says so.
+ */
+export function useHostPresent(): boolean {
+  // WHY: a miniapp renders on the client only, so the server snapshot is the same read.
+  return useSyncExternalStore(onReadyChange, isInApp, isInApp);
+}
 
 /** The enclosing root. Every SDK hook calls it, so none works outside `MiniappRoot`. */
 export function useMiniappRoot(): RootState {
@@ -90,9 +99,13 @@ function reportReadyFailure(error: unknown): void {
  * Once it has mounted it calls `App.ready()`, the handshake that turns on every
  * other call, so a page under it need not. A failure is logged with
  * `console.warn`, never thrown into React, and `ready()` can be called again.
+ *
+ * A host that arrives late, as Android's can after a slow load, lifts the gate
+ * and the dev banner without a reload: the root follows the handshake, not a
+ * single read of `window.skkuverse`.
  */
 export function MiniappRoot({ id, browser = 'block', dev, mockViewport, children }: MiniappRootProps) {
-  const inApp = isInApp();
+  const inApp = useHostPresent();
   const devMode = dev ?? isLocal();
   const state = useMemo(() => ({ id }), [id]);
 

@@ -19,5 +19,6 @@ audience: public
 - [@skkuverse/miniapp/react](@skkuverse/miniapp/react/README.md)
 - [@skkuverse/miniapp/react/ui](@skkuverse/miniapp/react/ui/README.md)
 - [@skkuverse/miniapp/testing](@skkuverse/miniapp/testing/README.md)
+- [@skkuverse/miniapp/testing/firebase](@skkuverse/miniapp/testing/firebase/README.md)
 - [@skkuverse/tokens](@skkuverse/tokens/README.md)
 - [@skkuverse/ui](@skkuverse/ui/README.md)

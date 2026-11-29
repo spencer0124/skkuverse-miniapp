@@ -3,7 +3,7 @@ title: Test A Miniapp Without The App
 type: how-to
 status: accepted
 owner: zoyoong124@gmail.com
-last-updated: 2026-11-18
+last-updated: 2026-11-29
 audience: public
 ---
 
@@ -13,16 +13,17 @@ audience: public
 
 ## Overview
 
-`@skkuverse/miniapp/testing` stands in for the app. `createFakeHost()` runs the app's real `hostBootstrapScript` in the test's window and records every message both ways. `checkGameContract()` reads that record and names each rule of the protocol the page broke.
+`@skkuverse/miniapp/testing` stands in for the app. `createFakeHost()` is built from the page's manifest, the handlers for the requests it answers and the failures it plays. It speaks the app's JSON wire in both directions and records every message, so a test asserts on the envelope the page sends and receives. It defines `window.skkuverse` by a call, so the same host runs in a browser under `default-src 'self'` with no `unsafe-eval`. `checkGameContract()` reads the record and names each rule of the protocol the page broke.
 
 ## Prerequisites
 
 - `@skkuverse/miniapp` and `vitest` installed in the package under test.
 - For the command-line check, a built game under `games/<id>`.
+- For the emulator step, Node 22 or later and the Firebase CLI's Functions emulator, with a callable named `mini_<id>_<function>`.
 
 ## Steps
 
-1. **Write a test that installs the fake host.** In this test, the calls to `bootGame` and `Haptic.impact` stand in for a game page's own code. Replace them with the code that starts your page, so that `host.log` records what the page sends:
+1. **Write a test that installs the fake host.** In this test, the calls to `bootGame` and `Haptic.impact` stand in for a game page's own code. Replace them with the code that starts your page, so that `host.log` records what the page sends. The `manifest` is what the registry holds for the page: the host grants only the capabilities it declares.
 
    ```ts
    import { afterEach, expect, it, vi } from 'vitest';
@@ -34,7 +35,7 @@ audience: public
 
    it('keeps the game contract and pauses when the page is hidden', async () => {
      vi.stubGlobal('window', new EventTarget());
-     const host = createFakeHost({ capabilities: ['haptic'] });
+     const host = createFakeHost({ manifest: { presentation: 'game', capabilities: ['haptic'] } });
      host.install();
      const onPause = vi.fn();
      const stop = bootGame({ onPause });
@@ -49,8 +50,52 @@ audience: public
    });
    ```
 
-   The example stubs `window` because the page guard pins the clock and the timers on `window` for good, and the test's node environment has no `window` to pin them on. A miniapp test asserts on `host.log` the same way.
-2. **Hold a built game to the contract without a test.** Run `@skkuverse/game-contract` from the repository root after the build:
+   The example stubs `window` because the page guard pins the clock and the timers on `window` for good, and the test's node environment has no `window` to pin them on. A miniapp test asserts on `host.log` the same way: each entry holds the JSON that crossed, in `raw`.
+2. **Script what the host answers and does.** A page that calls its backend or offers a rewarded ad needs the capability in its manifest and a handler for the request. `failures` plays what a host does when the work goes wrong, and `hostDelayMs` makes the host appear after the page booted, as Android's WebView can:
+
+   ```ts
+   import { CallableError, createFakeHost } from '@skkuverse/miniapp/testing';
+
+   const host = createFakeHost({
+     manifest: {
+       id: 'wave-run',
+       presentation: 'game',
+       capabilities: ['backend', 'ads.rewarded'],
+       backend: { kind: 'firebase', functions: ['submit'] },
+     },
+     handlers: {
+       'backend.call': ({ data }) => {
+         if (typeof data !== 'object' || data === null) throw new CallableError('invalid-argument');
+         return { accepted: true };
+       },
+       'ads.showRewarded': () => ({ granted: false, reason: 'dismissed' }),
+     },
+     failures: { 'backend.call': { slowMs: 2_000 } },
+     hostDelayMs: 500,
+   });
+   host.install();
+   ```
+
+   A handler is typed by its method: it takes the request's params and returns the response's result. [protocol.md](../reference/protocol.md#what-a-fake-host-is-built-from) lists every option and every failure.
+3. **Run the page in a browser, with its backend and no app.** Install the fake host before the page's own script runs, in the development entry, and point `backend.call` at the Functions emulator. The handler POSTs the page's data to the callable `mini_<id>_<function>` and gives the page its result, or the callable's own error code. Start the emulator in the project that holds the functions, with a project id that starts with `demo-`, which needs no login:
+
+   ```sh
+   firebase emulators:start --only functions --project demo-skkuverse
+   ```
+
+   ```ts
+   import { createFakeHost } from '@skkuverse/miniapp/testing';
+   import { firebaseEmulatorBackend } from '@skkuverse/miniapp/testing/firebase';
+
+   const host = createFakeHost({
+     manifest: { id: 'wave-run', presentation: 'game', capabilities: ['backend'], backend: { kind: 'firebase', functions: ['submit'] } },
+     handlers: { 'backend.call': firebaseEmulatorBackend({ projectId: 'demo-skkuverse', region: 'us-central1' }) },
+   });
+   host.install();
+   ```
+
+   The entry uses `fetch` and the callable HTTP protocol, so it adds no dependency to the page. A page that boots in a browser with this host calls `Backend.call('submit', { score: 1 })` and meets the emulator's answer.
+4. **Hold a built game to the contract without a test.** Run `@skkuverse/game-contract` from the repository root after the build:
 
    ```sh
    pnpm add -Dw @skkuverse/game-contract

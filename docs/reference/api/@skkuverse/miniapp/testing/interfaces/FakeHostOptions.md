@@ -9,69 +9,52 @@ audience: public
 
 # Interface: FakeHostOptions
 
-Without a `preset`, the host presents the page as a game that declares no
-capability, on `ZERO_VIEWPORT`. The presentation picks the host's bar and grants
-nothing. A field passed here wins over the same field of the preset.
+The one shape a fake host is built from.
 
-A capability is `granted` when the page declares it and the host supports it,
-`unsupported` when it declares it and `unsupported` names it, and
-`not_declared` otherwise. A request for a method the host does not grant is
-answered with that state as its error code, and a notification for one is
-dropped: it is logged, and nothing follows from it.
+A capability is `granted` when the manifest declares it and the host supports it, `unsupported` when it declares it
+and `unsupported` names it, and `not_declared` otherwise. A request for a method the host does not grant is answered
+with that state as its error code, and a notification for one is dropped: it is logged, and nothing follows from it.
+Handlers and failures never grant a capability: a page that did not declare `backend` meets `not_declared` whatever
+`handlers['backend.call']` does.
 
-Like the app, the host holds every event until the page sends `app.ready`
-and delivers them then, in order, so an early `app.back` is not lost.
+Like the app, the host holds every event until the page sends `app.ready` and delivers them then, in order, so an
+early `app.back` is not lost.
 
-A request the host accepts gets an ack before its answer: it parsed, the page is granted the
-method and the guard passed its params. A refusal gets its error response and no ack.
+A request the host accepts gets an ack before its answer: it parsed, the page is granted the method and the guard
+passed its params. A refusal gets its error response and no ack.
 
 A request the page cancels is dropped: the host answers nothing for it, and starts nothing for it. This holds for a
 request still on its way (`{ lateMs }`) and for an ad that has not started showing (`{ slowMs }`). An ad that has
 started is kept: its grant is recorded in `grants` though the page, which stopped waiting, hears nothing.
 
-## Extends
-
-- [`HostPreset`](HostPreset.md)
-
 ## Properties
 
-### ads?
+### adsAvailable?
 
-> `optional` **ads?**: [`FakeAds`](FakeAds.md)
+> `optional` **adsAvailable?**: `Readonly`\<`Record`\<`string`, `boolean`\>\>
 
-What the host's ads do. Giving it declares and grants `ads.rewarded`.
-
-***
-
-### backend?
-
-> `optional` **backend?**: `Readonly`\<`Record`\<`string`, [`CallableStub`](../README.md#callablestub)\>\>
-
-The manifest's `backend.functions`, each with the stub that stands in for its callable. Giving it declares and
-grants `backend`. A `backend.call` for a name that is not a key is refused with `not_declared`. Without it, the
-host lists no function and answers every `backend.call` with `null`.
+The placements the host has an ad loaded for when the page is ready, and those it has not, for a page that
+declares `ads.rewarded`. The host sends each as `ads.availability`, held until `app.ready` like any event. Later
+changes go through `send('ads.availability', …)`. For a placement named `true`, the host also sends
+`available: false` as its ad starts showing, and `true` once the ad ended, as the app does when the next one has
+loaded. After an ad that ended `no_fill` it sends no `true`, because none was ready. A placement named `false`, or
+not named, gets no event from an ad.
 
 ***
 
-### capabilities?
+### failures?
 
-> `optional` **capabilities?**: readonly (`"haptic"` \| `"link"` \| `"map"` \| `"miniapp"` \| `"share"` \| `"analytics"` \| `"shell"` \| `"backend"` \| `"ads.rewarded"` \| `"leaderboard"`)[]
+> `optional` **failures?**: [`FakeFailures`](../README.md#fakefailures)
 
-What the page's manifest declares. The host grants each one it supports.
-
-#### Inherited from
-
-[`HostPreset`](HostPreset.md).[`capabilities`](HostPreset.md#capabilities)
+What the host does to the request methods it names, instead of answering them.
 
 ***
 
-### failureModes?
+### handlers?
 
-> `optional` **failureModes?**: `Readonly`\<`Record`\<`string`, [`FailureMode`](../README.md#failuremode)\>\>
+> `optional` **handlers?**: [`FakeHandlers`](../README.md#fakehandlers)
 
-What the host does to the request methods it names. A named method joins the
-host's grants: its capability is declared and supported, so the request meets
-the mode and not the grant check.
+How the host answers each request method.
 
 ***
 
@@ -79,32 +62,15 @@ the mode and not the grant check.
 
 > `optional` **hostDelayMs?**: `number`
 
-Milliseconds before `install()` takes effect: the page boots first and the
-host appears later. `Infinity` is a host that never appears.
-
-#### Inherited from
-
-[`HostPreset`](HostPreset.md).[`hostDelayMs`](HostPreset.md#hostdelayms)
+Milliseconds before `install()` takes effect: the page boots first and the host appears later, as Android injects
+it after a slow load. `Infinity` is a host that never appears, as in a plain browser. A delay is `Infinity` or 0 to
+2147483647 ms, and `createFakeHost` throws a `RangeError` for any other value.
 
 ***
 
-### presentation?
+### manifest?
 
-> `optional` **presentation?**: [`Presentation`](../../protocol/README.md#presentation)
-
-Which bar the host draws over the page. It grants nothing.
-
-#### Inherited from
-
-[`HostPreset`](HostPreset.md).[`presentation`](HostPreset.md#presentation)
-
-***
-
-### preset?
-
-> `optional` **preset?**: `"granted"` \| `"nothing-granted"` \| `"no-host"` \| `"late-host"`
-
-A named host state: `granted`, `nothing-granted`, `no-host` or `late-host`.
+> `optional` **manifest?**: [`FakeManifest`](FakeManifest.md)
 
 ***
 
@@ -114,16 +80,8 @@ A named host state: `granted`, `nothing-granted`, `no-host` or `late-host`.
 
 Declared capabilities this host cannot serve, which a page meets as `unsupported`.
 
-#### Inherited from
-
-[`HostPreset`](HostPreset.md).[`unsupported`](HostPreset.md#unsupported)
-
 ***
 
 ### viewport?
 
 > `optional` **viewport?**: [`Viewport`](../../protocol/interfaces/Viewport.md)
-
-#### Inherited from
-
-[`HostPreset`](HostPreset.md).[`viewport`](HostPreset.md#viewport)

@@ -50,8 +50,9 @@ needs none, and a browser judges CORS on the answer to the write itself, so the 
 does not send it. It prints a `warn` line for that backend instead.
 
 The clock is pinned and `Math.random` is seeded in every load, so two loads of one URL
-render the same. The host is the app's real `hostBootstrapScript` with the `granted` preset
-of `@skkuverse/miniapp/testing`. It answers every request with `null`.
+render the same. The host is the app's real `hostBootstrapScript`, presenting the page as a game
+that declares every capability, on `IPHONE_VIEWPORT` of `@skkuverse/miniapp/testing`. It answers
+every request with `null`.
 
 ## What it does not see
 

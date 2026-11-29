@@ -18,6 +18,7 @@ export default defineConfig({
     'game/ui/index': 'src/game/ui/index.ts',
     'manifest/index': 'src/manifest/index.ts',
     'testing/index': 'src/testing/index.ts',
+    'testing/firebase': 'src/testing/firebase.ts',
     'react/index': 'src/react/index.ts',
     'react/ui/index': 'src/react/ui/index.ts',
   },

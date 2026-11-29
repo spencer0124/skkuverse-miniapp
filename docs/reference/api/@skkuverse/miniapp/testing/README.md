@@ -18,39 +18,19 @@ audience: public
 
 - [BoundFixtures](interfaces/BoundFixtures.md)
 - [ContractViolation](interfaces/ContractViolation.md)
-- [FakeAds](interfaces/FakeAds.md)
 - [FakeHost](interfaces/FakeHost.md)
 - [FakeHostOptions](interfaces/FakeHostOptions.md)
-- [HostPreset](interfaces/HostPreset.md)
-- [HostPresetEntry](interfaces/HostPresetEntry.md)
+- [FakeManifest](interfaces/FakeManifest.md)
+- [HandlerContext](interfaces/HandlerContext.md)
 
 ## Type Aliases
 
-### CallableStub
-
-> **CallableStub** = (`data`) => `unknown`
-
-What a callable receives, the `data` of the `backend.call`, and returns, which the page gets as the result. It may
-be async. Throw a `CallableError` to fail the way a callable that throws does.
-
-#### Parameters
-
-##### data
-
-`unknown`
-
-#### Returns
-
-`unknown`
-
-***
-
 ### ContractEntry
 
-> **ContractEntry** = \{ `from`: `"page"`; `message`: [`PageMessage`](../protocol/README.md#pagemessage) \| `null`; `raw`: `string`; \} \| \{ `data`: `unknown`; `event`: `string`; `from`: `"host"`; \}
+> **ContractEntry** = \{ `from`: `"page"`; `message`: [`PageMessage`](../protocol/README.md#pagemessage) \| `null`; `raw`: `string`; \} \| \{ `data`: `unknown`; `event`: `string`; `from`: `"host"`; `raw`: `string`; \}
 
-One message in either direction, in the order they happened. The host's answer
-to a request is logged as the event `response`, with the response as its data.
+One message in either direction, in the order they happened, with the JSON that crossed. The host's answer to a
+request is logged as the event `response`, with the response as its data.
 
 ***
 
@@ -65,12 +45,20 @@ one every page keeps:
 
 ***
 
-### FailureMode
+### FakeBackend
 
-> **FailureMode** = [`ErrorCode`](../protocol/README.md#errorcode) \| `"dropped"` \| \{ `slowMs`: `number`; \} \| \{ `lateMs`: `number`; \}
+> **FakeBackend** = \{ `kind`: `"none"`; \} \| \{ `functions`: readonly `string`[]; `kind`: `"firebase"`; \} \| \{ `kind`: `"pages"`; \} \| \{ `kind`: `"http"`; `origins`: readonly `string`[]; \}
 
-What a host does to one request method, keyed by method name. It changes only
-the method it names. The host acks every request it accepts, before anything else it does to it.
+Where a page's server side lives, as the manifest says it.
+
+***
+
+### FakeFailure
+
+> **FakeFailure** = [`ErrorCode`](../protocol/README.md#errorcode) \| `"dropped"` \| \{ `slowMs`: `number`; \} \| \{ `lateMs`: `number`; \}
+
+What the host does to one request method, keyed by method name. It changes only the method it names. The host acks
+every request it accepts, before anything else it does to it.
 
 - An `ErrorCode`: answers at once with that error. `unsupported`, `not_declared`, `invalid_params`, `busy` and
   `rate_limited` are refusals, which the host says instead of starting the work, so they carry no ack.
@@ -78,23 +66,33 @@ the method it names. The host acks every request it accepts, before anything els
 - `'timeout'`: acks, then never answers, so the page's own timeout fires, counted from the ack. `ads.showRewarded` has
   none, so a page waits on it until its `signal` aborts.
 - `'dropped'`: never takes the request, so it sends no ack and no answer, and the page's ack window ends.
-- `{ slowMs }`: acks, then answers after that many milliseconds, or never for `Infinity`. The answer is what the
-  request's handler gives (`backend` and `ads` on `createFakeHost`), `null` for `backend.call` with none, and a
-  decline for `ads.showRewarded` with none. An ad starts showing after the delay, so a cancel before then drops it.
+- `{ slowMs }`: acks, then answers after that many milliseconds, or never for `Infinity`. The answer is the
+  request's handler result. An ad starts showing after the delay, so a cancel before then drops it.
 - `{ lateMs }`: takes the request that many milliseconds after it arrives, as a host whose queue is busy does, and
   then acks and answers as it would at once. A request the page cancelled before then is dropped untouched.
 
 ***
 
-### FailureModes
+### FakeFailures
 
-> **FailureModes** = `Readonly`\<`Record`\<`string`, [`FailureMode`](#failuremode)\>\>
+> **FakeFailures** = `{ readonly [M in RequestMethod]?: FakeFailure }`
+
+A failure for each request method it names. Only a request method can be named.
 
 ***
 
-### HostPresetName
+### FakeHandlers
 
-> **HostPresetName** = keyof *typeof* [`HOST_PRESETS`](#host_presets)
+> **FakeHandlers** = \{ readonly \[M in RequestMethod\]?: (params: RequestParams\[M\], context: HandlerContext) =\> RequestResults\[M\] \| Promise\<RequestResults\[M\]\> \}
+
+How the host answers a request: it gets the request's params, as the method's guard rebuilt them, and returns the
+response's `result`, which may be async. Throw a `CallableError` to fail a `backend.call` the way a callable that
+throws does. Any other error is answered `internal`.
+
+A request with no handler is answered `null` for `backend.call`, and `{ granted: false, reason: 'unavailable' }` for
+`ads.showRewarded`: a host with no ad to show. `ads.showRewarded` runs when an ad starts showing, once for each one
+the host takes, and not for one the page cancelled before then. Return `{ granted: true, rewardId }` with a new
+`rewardId` for each grant.
 
 ## Variables
 
@@ -104,17 +102,17 @@ the method it names. The host acks every request it accepts, before anything els
 
 ***
 
-### FAILURE\_MODE\_NOTES
+### FAILURE\_NOTES
 
-> `const` **FAILURE\_MODE\_NOTES**: `object`
+> `const` **FAILURE\_NOTES**: `object`
 
-What a page sees for each failure mode, one line each.
+What a page sees for each kind of failure, one line each.
 
 #### Type Declaration
 
 ##### code
 
-> `readonly` **code**: `` "The request rejects at once with a `MiniappError` whose `code` is the mode. The host acks it first, except for a refusal (`unsupported`, `not_declared`, `invalid_params`, `busy` and `rate_limited`). `timeout` is the exception, below. `ads.showRewarded` paces ads with a `rate_limited` decline and never the error code, so naming it there throws." `` = `` 'The request rejects at once with a `MiniappError` whose `code` is the mode. The host acks it first, except for a refusal (`unsupported`, `not_declared`, `invalid_params`, `busy` and `rate_limited`). `timeout` is the exception, below. `ads.showRewarded` paces ads with a `rate_limited` decline and never the error code, so naming it there throws.' ``
+> `readonly` **code**: `` "The request rejects at once with a `MiniappError` whose `code` is the failure. The host acks it first, except for a refusal (`unsupported`, `not_declared`, `invalid_params`, `busy` and `rate_limited`). `timeout` is the exception, below. `ads.showRewarded` paces ads with a `rate_limited` decline and never the error code, so naming it there throws." `` = `` 'The request rejects at once with a `MiniappError` whose `code` is the failure. The host acks it first, except for a refusal (`unsupported`, `not_declared`, `invalid_params`, `busy` and `rate_limited`). `timeout` is the exception, below. `ads.showRewarded` paces ads with a `rate_limited` decline and never the error code, so naming it there throws.' ``
 
 ##### dropped
 
@@ -126,103 +124,11 @@ What a page sees for each failure mode, one line each.
 
 ##### slowMs
 
-> `readonly` **slowMs**: `` "The host acks the request, then answers after the given milliseconds with the request's handler result, which is `null` for `backend.call` with no `backend` option and a decline for `ads.showRewarded` with no script. An ad starts showing after the delay, so a cancel before then drops it." `` = `` "The host acks the request, then answers after the given milliseconds with the request's handler result, which is `null` for `backend.call` with no `backend` option and a decline for `ads.showRewarded` with no script. An ad starts showing after the delay, so a cancel before then drops it." ``
+> `readonly` **slowMs**: `"The host acks the request, then answers after the given milliseconds with the request's handler result. An ad starts showing after the delay, so a cancel before then drops it."` = `"The host acks the request, then answers after the given milliseconds with the request's handler result. An ad starts showing after the delay, so a cancel before then drops it."`
 
 ##### timeout
 
 > `readonly` **timeout**: `` "The host acks the request and never answers, so it rejects with `timeout` after its own `timeoutMs`, the method's by default, counted from the ack. `ads.showRewarded` has no timeout, so its page waits until its `signal` aborts." `` = `` "The host acks the request and never answers, so it rejects with `timeout` after its own `timeoutMs`, the method's by default, counted from the ack. `ads.showRewarded` has no timeout, so its page waits until its `signal` aborts." ``
-
-***
-
-### HOST\_PRESETS
-
-> `const` **HOST\_PRESETS**: `object`
-
-The fixed presets. A preset presents the page as a game unless it says
-otherwise, which changes only the bar the host draws. Pass
-`presentation: 'shell'` beside a preset to test a page the app's shell hosts.
-
-#### Type Declaration
-
-##### granted
-
-> `readonly` **granted**: `object`
-
-###### granted.capabilities
-
-> `readonly` **capabilities**: readonly \[`"haptic"`, `"link"`, `"map"`, `"miniapp"`, `"share"`, `"analytics"`, `"shell"`, `"backend"`, `"ads.rewarded"`, `"leaderboard"`\] = `CAPABILITIES`
-
-###### granted.note
-
-> `readonly` **note**: `"Presents the page as a game and declares every capability, on the iPhone viewport."` = `'Presents the page as a game and declares every capability, on the iPhone viewport.'`
-
-###### granted.presentation
-
-> `readonly` **presentation**: `"game"` = `'game'`
-
-###### granted.viewport
-
-> `readonly` **viewport**: [`Viewport`](../protocol/interfaces/Viewport.md) = `IPHONE_VIEWPORT`
-
-##### late-host
-
-> `readonly` **late-host**: `object`
-
-###### late-host.capabilities
-
-> `readonly` **capabilities**: readonly \[`"haptic"`, `"link"`, `"map"`, `"miniapp"`, `"share"`, `"analytics"`, `"shell"`, `"backend"`, `"ads.rewarded"`, `"leaderboard"`\] = `CAPABILITIES`
-
-###### late-host.hostDelayMs
-
-> `readonly` **hostDelayMs**: `15000` = `LATE_HOST_MS`
-
-###### late-host.note
-
-> `readonly` **note**: `` "The host appears 15000 ms after `install()`, later than `App.ready()` waits before it rejects with `unsupported`." ``
-
-###### late-host.presentation
-
-> `readonly` **presentation**: `"game"` = `'game'`
-
-###### late-host.viewport
-
-> `readonly` **viewport**: [`Viewport`](../protocol/interfaces/Viewport.md) = `IPHONE_VIEWPORT`
-
-##### no-host
-
-> `readonly` **no-host**: `object`
-
-###### no-host.capabilities
-
-> `readonly` **capabilities**: readonly \[\] = `[]`
-
-###### no-host.hostDelayMs
-
-> `readonly` **hostDelayMs**: `number` = `Infinity`
-
-###### no-host.note
-
-> `readonly` **note**: `` "No host ever appears: `install()` does nothing, as in a plain browser." `` = `` 'No host ever appears: `install()` does nothing, as in a plain browser.' ``
-
-##### nothing-granted
-
-> `readonly` **nothing-granted**: `object`
-
-###### nothing-granted.capabilities
-
-> `readonly` **capabilities**: readonly \[\] = `[]`
-
-###### nothing-granted.note
-
-> `readonly` **note**: `"The host is there and the page declares no capability, so every SDK call takes its fallback."` = `'The host is there and the page declares no capability, so every SDK call takes its fallback.'`
-
-###### nothing-granted.presentation
-
-> `readonly` **presentation**: `"shell"` = `'shell'`
-
-###### nothing-granted.viewport
-
-> `readonly` **viewport**: [`Viewport`](../protocol/interfaces/Viewport.md) = `IPHONE_VIEWPORT`
 
 ***
 
@@ -239,4 +145,3 @@ on the playground prototype, which draws the same overlay header.
 - [assertGameContract](functions/assertGameContract.md)
 - [checkGameContract](functions/checkGameContract.md)
 - [createFakeHost](functions/createFakeHost.md)
-- [resolvePreset](functions/resolvePreset.md)

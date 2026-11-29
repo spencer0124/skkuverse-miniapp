@@ -1,3 +1,4 @@
+import type { RewardOutcome } from './ads';
 import { capabilityState, type Capability, type CapabilityMap, type CapabilityState } from './capability';
 import { guards } from './params';
 
@@ -148,6 +149,15 @@ type ParamsOf<M extends Method> = NonNullable<ReturnType<Extract<MethodEntry, { 
 export type NotifyParams = { [M in NotifyMethod]: ParamsOf<M> };
 /** The params each request carries, keyed by method. */
 export type RequestParams = { [M in RequestMethod]: ParamsOf<M> };
+
+/** What a successful response carries as `result`, for each request method. A new request method fails to compile here until it names its result. */
+interface ResultOf {
+  'backend.call': unknown;
+  'ads.showRewarded': RewardOutcome;
+}
+
+/** The `result` of each request's successful response, keyed by method. */
+export type RequestResults = { [M in RequestMethod]: ResultOf[M] };
 
 const BY_NAME: ReadonlyMap<string, MethodEntry> = new Map(METHODS.map((entry) => [entry.name, entry]));
 

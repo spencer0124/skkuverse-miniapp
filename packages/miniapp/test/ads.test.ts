@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Ads, App, MiniappError, type RewardOutcome } from '../src';
 import { ACK_TIMEOUT_MS, parseRewardOutcome, PLACEMENT_PATTERN, REWARD_DECLINES } from '../src/protocol';
-import { createFakeHost, type FakeAds, type FakeHost, type FakeHostOptions } from '../src/testing';
+import { createFakeHost, type FakeHost, type FakeHostOptions } from '../src/testing';
 
 // The page and the app meet through the fake host, which runs the app's real bootstrap and parses what the page posts.
 // Each case gets a window of its own: the transport keeps its state per window.
@@ -22,9 +22,21 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** How the host's ads behave in a case: the `ads.showRewarded` handler, and the placements with an ad loaded. */
+interface Ads {
+  showRewarded?(params: { placement: string }): RewardOutcome | Promise<RewardOutcome>;
+  available?: Readonly<Record<string, boolean>>;
+}
+
 /** The app hosting a page that declares `ads.rewarded`, and the page past its handshake unless it says not. */
-async function inApp(ads: FakeAds = {}, options: FakeHostOptions = {}, { readied = true }: { readied?: boolean } = {}) {
-  const host = createFakeHost({ presentation: 'game', ads, ...options });
+async function inApp(ads: Ads = {}, options: FakeHostOptions = {}, { readied = true }: { readied?: boolean } = {}) {
+  const { showRewarded } = ads;
+  const host = createFakeHost({
+    manifest: { presentation: 'game', capabilities: ['ads.rewarded'] },
+    handlers: showRewarded ? { 'ads.showRewarded': ({ placement }) => showRewarded({ placement }) } : {},
+    adsAvailable: ads.available,
+    ...options,
+  });
   hosts.push(host);
   host.install();
   if (readied) await App.ready();
@@ -105,7 +117,7 @@ describe('Ads.showRewarded', () => {
 
   it('waits for an ad that takes time', async () => {
     vi.useFakeTimers();
-    await inApp({ showRewarded: async () => GRANT }, { failureModes: { 'ads.showRewarded': { slowMs: 30_000 } } });
+    await inApp({ showRewarded: async () => GRANT }, { failures: { 'ads.showRewarded': { slowMs: 30_000 } } });
     const seen = watch(Ads.showRewarded({ placement: 'revive' }));
 
     await vi.advanceTimersByTimeAsync(29_999);
@@ -117,7 +129,7 @@ describe('Ads.showRewarded', () => {
 
   it('keeps only the two fields of an outcome, so an extra one the host sends reaches no page', async () => {
     const host = await inApp();
-    host.use({ 'ads.showRewarded': 'dropped' });
+    host.fail({ 'ads.showRewarded': 'dropped' });
     const seen = watch(Ads.showRewarded({ placement: 'revive' }));
     const id = (host.messages.at(-1) as { id: string }).id;
 
@@ -145,7 +157,7 @@ describe('Ads.showRewarded', () => {
     ['a reason and no granted', { reason: 'dismissed' }],
   ])('rejects internal, and grants nothing, when the host answers %s', async (_label, result) => {
     const host = await inApp();
-    host.use({ 'ads.showRewarded': 'dropped' });
+    host.fail({ 'ads.showRewarded': 'dropped' });
     const seen = watch(Ads.showRewarded({ placement: 'revive' }));
     const id = (host.messages.at(-1) as { id: string }).id;
 
@@ -188,7 +200,7 @@ describe('Ads.showRewarded', () => {
 
   it.each(['busy', 'internal'] as const)('rejects %s when the host fails the call itself, which is no decline and no grant', async (code) => {
     const showRewarded = vi.fn(() => GRANT);
-    await inApp({ showRewarded }, { failureModes: { 'ads.showRewarded': code } });
+    await inApp({ showRewarded }, { failures: { 'ads.showRewarded': code } });
 
     await expect(Ads.showRewarded({ placement: 'revive' })).rejects.toMatchObject({ name: 'MiniappError', code });
     expect(showRewarded).not.toHaveBeenCalled();
@@ -211,7 +223,7 @@ describe('Ads.showRewarded', () => {
   });
 
   it('rejects not_declared for a page that does not declare ads.rewarded, and sends nothing', async () => {
-    const host = createFakeHost({ presentation: 'game', capabilities: ['haptic'] });
+    const host = createFakeHost({ manifest: { presentation: 'game', capabilities: ['haptic'] } });
     hosts.push(host);
     host.install();
     await App.ready();
@@ -222,7 +234,7 @@ describe('Ads.showRewarded', () => {
   });
 
   it('rejects unsupported for an app that cannot show ads, and not_ready before the handshake', async () => {
-    const host = createFakeHost({ presentation: 'game', capabilities: ['ads.rewarded'], unsupported: ['ads.rewarded'] });
+    const host = createFakeHost({ manifest: { presentation: 'game', capabilities: ['ads.rewarded'] }, unsupported: ['ads.rewarded'] });
     hosts.push(host);
     host.install();
     await expect(Ads.showRewarded({ placement: 'revive' })).rejects.toMatchObject({ code: 'not_ready' });
@@ -320,7 +332,7 @@ describe('Ads.showRewarded, with an ad already waiting', () => {
 
   it.each(['internal', 'busy'] as const)('takes the next call once the host answered the last with %s', async (code) => {
     const host = await inApp({ showRewarded: () => GRANT });
-    host.use({ 'ads.showRewarded': code }, { once: true });
+    host.fail({ 'ads.showRewarded': code }, { once: true });
     await expect(Ads.showRewarded({ placement: 'revive' })).rejects.toMatchObject({ code });
 
     await expect(Ads.showRewarded({ placement: 'revive' })).resolves.toEqual(GRANT);
@@ -378,7 +390,7 @@ describe('Ads.showRewarded, when the page gives up', () => {
   it('shows no ad the host took after the page gave up: the ack window ended, the page cancelled, and the host drops the late request', async () => {
     vi.useFakeTimers();
     const showRewarded = vi.fn(() => GRANT);
-    const host = await inApp({ showRewarded }, { failureModes: { 'ads.showRewarded': { lateMs: ACK_TIMEOUT_MS + 1_500 } } });
+    const host = await inApp({ showRewarded }, { failures: { 'ads.showRewarded': { lateMs: ACK_TIMEOUT_MS + 1_500 } } });
     const seen = watch(Ads.showRewarded({ placement: 'revive' }));
 
     await vi.advanceTimersByTimeAsync(ACK_TIMEOUT_MS);
@@ -395,7 +407,7 @@ describe('Ads.showRewarded, when the page gives up', () => {
   it('shows no ad for a request cancelled before its ad started, and records no grant', async () => {
     vi.useFakeTimers();
     const showRewarded = vi.fn(() => GRANT);
-    const host = await inApp({ showRewarded }, { failureModes: { 'ads.showRewarded': { slowMs: 5_000 } } });
+    const host = await inApp({ showRewarded }, { failures: { 'ads.showRewarded': { slowMs: 5_000 } } });
     const controller = new AbortController();
     const seen = watch(Ads.showRewarded({ placement: 'revive', signal: controller.signal }));
     await vi.advanceTimersByTimeAsync(1_000);
@@ -412,7 +424,7 @@ describe('Ads.showRewarded, when the page gives up', () => {
   it('shows the ad of a request the host took in time, for a page that has not given up', async () => {
     vi.useFakeTimers();
     const showRewarded = vi.fn(() => GRANT);
-    await inApp({ showRewarded }, { failureModes: { 'ads.showRewarded': { lateMs: 500 } } });
+    await inApp({ showRewarded }, { failures: { 'ads.showRewarded': { lateMs: 500 } } });
     const seen = watch(Ads.showRewarded({ placement: 'revive' }));
 
     await vi.advanceTimersByTimeAsync(600);
@@ -441,7 +453,7 @@ describe('Ads.showRewarded, once the host acked', () => {
 
   it('holds no timer once the host acked, so nothing in the page can end the wait', async () => {
     vi.useFakeTimers();
-    const host = await inApp({ showRewarded: () => GRANT }, { failureModes: { 'ads.showRewarded': 'timeout' } });
+    const host = await inApp({ showRewarded: () => GRANT }, { failures: { 'ads.showRewarded': 'timeout' } });
     const seen = watch(Ads.showRewarded({ placement: 'revive' }));
     await host.flush();
     expect(hostSaid(host)).toEqual(['ack']);
@@ -455,7 +467,7 @@ describe('Ads.showRewarded, once the host acked', () => {
 
   it('still waits an hour after the ack, and grants when the host answers', async () => {
     vi.useFakeTimers();
-    await inApp({ showRewarded: () => GRANT }, { failureModes: { 'ads.showRewarded': { slowMs: 3_600_000 } } });
+    await inApp({ showRewarded: () => GRANT }, { failures: { 'ads.showRewarded': { slowMs: 3_600_000 } } });
     const seen = watch(Ads.showRewarded({ placement: 'revive' }));
 
     await vi.advanceTimersByTimeAsync(3_599_999);
@@ -482,7 +494,7 @@ describe('Ads.showRewarded, once the host acked', () => {
 
   it('keeps the ack window: a host that never acks rejects internal at 2 s and is told to drop the request', async () => {
     vi.useFakeTimers();
-    const host = await inApp({ showRewarded: () => GRANT }, { failureModes: { 'ads.showRewarded': 'dropped' } });
+    const host = await inApp({ showRewarded: () => GRANT }, { failures: { 'ads.showRewarded': 'dropped' } });
     const seen = watch(Ads.showRewarded({ placement: 'revive' }));
 
     await vi.advanceTimersByTimeAsync(ACK_TIMEOUT_MS - 1);
@@ -592,7 +604,7 @@ describe('Ads availability', () => {
   });
 
   it('is false for a page that does not declare ads.rewarded, whatever the host sends', async () => {
-    const host = createFakeHost({ presentation: 'game', capabilities: ['haptic'] });
+    const host = createFakeHost({ manifest: { presentation: 'game', capabilities: ['haptic'] } });
     hosts.push(host);
     host.install();
     await App.ready();
@@ -689,7 +701,7 @@ describe('Ads availability, around an ad the host shows', () => {
 
   it('sends nothing for an ad that was cancelled before it started', async () => {
     vi.useFakeTimers();
-    const host = await inApp({ showRewarded: () => GRANT, available: { revive: true } }, { failureModes: { 'ads.showRewarded': { slowMs: 5_000 } } });
+    const host = await inApp({ showRewarded: () => GRANT, available: { revive: true } }, { failures: { 'ads.showRewarded': { slowMs: 5_000 } } });
     const controller = new AbortController();
     watch(Ads.showRewarded({ placement: 'revive', signal: controller.signal }));
     await vi.advanceTimersByTimeAsync(1_000);

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App, Backend, MiniappError } from '../src';
 import { ACK_TIMEOUT_MS } from '../src/protocol';
-import { CallableError, createFakeHost, type CallableStub, type FakeHost, type FakeHostOptions } from '../src/testing';
+import { CallableError, createFakeHost, type FakeHost, type FakeHostOptions } from '../src/testing';
 
 // The page and the app meet through the fake host, which runs the app's real bootstrap and parses what the page posts.
 // Each case gets a window of its own: the transport keeps its state per window.
@@ -22,9 +22,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** The app hosting a page that declares `backend` and has a stub for each of `functions`, and the page past its handshake. */
+/** A callable's stub: what it gets as `data`, and what it returns. */
+type CallableStub = (data: unknown) => unknown;
+
+/** The app hosting a page whose manifest lists each of `functions` as a callable, and the page past its handshake. */
 async function inApp(functions: Record<string, CallableStub>, options: FakeHostOptions = {}) {
-  const host = createFakeHost({ presentation: 'game', capabilities: ['backend'], backend: functions, ...options });
+  const host = createFakeHost({
+    manifest: { presentation: 'game', capabilities: ['backend'], backend: { kind: 'firebase', functions: Object.keys(functions) } },
+    handlers: { 'backend.call': ({ fn, data }) => functions[fn]!(data) },
+    ...options,
+  });
   hosts.push(host);
   host.install();
   await App.ready();
@@ -137,7 +144,7 @@ describe('Backend.call', () => {
 
   it.each(['rate_limited', 'busy', 'internal'] as const)('rejects %s when the host fails the call itself, and never runs the callable', async (code) => {
     const submit = vi.fn(() => 'ok');
-    await inApp({ submit }, { failureModes: { 'backend.call': code } });
+    await inApp({ submit }, { failures: { 'backend.call': code } });
 
     await expect(Backend.call('submit')).rejects.toMatchObject({ code });
     expect(submit).not.toHaveBeenCalled();
@@ -159,7 +166,7 @@ describe('Backend.call', () => {
   });
 
   it('rejects not_declared for a page whose manifest has no backend capability, and sends nothing', async () => {
-    const host = createFakeHost({ presentation: 'game', capabilities: ['haptic'] });
+    const host = createFakeHost({ manifest: { presentation: 'game', capabilities: ['haptic'] } });
     hosts.push(host);
     host.install();
     await App.ready();
@@ -170,7 +177,7 @@ describe('Backend.call', () => {
   });
 
   it('rejects not_ready before the handshake, and is supported once it is done', async () => {
-    const host = createFakeHost({ presentation: 'game', capabilities: ['backend'], backend: { submit: () => 'ok' } });
+    const host = createFakeHost({ manifest: { presentation: 'game', capabilities: ['backend'], backend: { kind: 'firebase', functions: ['submit'] } } });
     hosts.push(host);
     host.install();
     await expect(Backend.call('submit')).rejects.toMatchObject({ code: 'not_ready' });
@@ -193,7 +200,7 @@ describe('Backend.call, when the call cannot complete', () => {
 
   it('rejects timeout when the host takes the call and never answers, then tells the host the page gave up', async () => {
     vi.useFakeTimers();
-    const host = await inApp({ submit: () => 'ok' }, { failureModes: { 'backend.call': 'timeout' } });
+    const host = await inApp({ submit: () => 'ok' }, { failures: { 'backend.call': 'timeout' } });
     const seen = watch(Backend.call('submit', {}, { timeoutMs: 5_000 }));
 
     await vi.advanceTimersByTimeAsync(4_999);
@@ -206,7 +213,7 @@ describe('Backend.call, when the call cannot complete', () => {
 
   it('rejects internal when the host never takes the call, and tells the host the page gave up', async () => {
     vi.useFakeTimers();
-    const host = await inApp({ submit: () => 'ok' }, { failureModes: { 'backend.call': 'dropped' } });
+    const host = await inApp({ submit: () => 'ok' }, { failures: { 'backend.call': 'dropped' } });
     const seen = watch(Backend.call('submit'));
 
     await vi.advanceTimersByTimeAsync(ACK_TIMEOUT_MS);
@@ -218,7 +225,7 @@ describe('Backend.call, when the call cannot complete', () => {
   it('rejects cancelled when the signal aborts, tells the host, and never delivers what the callable returns afterwards', async () => {
     vi.useFakeTimers();
     const submit = vi.fn(() => 'late');
-    const host = await inApp({ submit }, { failureModes: { 'backend.call': { slowMs: 1_000 } } });
+    const host = await inApp({ submit }, { failures: { 'backend.call': { slowMs: 1_000 } } });
     const controller = new AbortController();
     const seen = watch(Backend.call('submit', {}, { signal: controller.signal }));
     await vi.advanceTimersByTimeAsync(500);

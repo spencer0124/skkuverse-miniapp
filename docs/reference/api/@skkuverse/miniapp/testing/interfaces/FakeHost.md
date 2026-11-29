@@ -9,9 +9,9 @@ audience: public
 
 # Interface: FakeHost
 
-For tests, never for a page: a fake host built on the app's real bootstrap,
-the protocol contract every game keeps, and the pinned bound points of the
-ranked games.
+For tests, never for a page: a fake host built from one manifest, with handlers
+for the requests it answers, the protocol contract every game keeps, and the
+pinned bound points of the ranked games.
 
 ## Properties
 
@@ -43,7 +43,7 @@ page `app.visibility { visible: false }`.
 
 > `readonly` **log**: readonly [`ContractEntry`](../README.md#contractentry)[]
 
-Everything sent both ways, in order: what the contract assertions read.
+Everything sent both ways, in order, each with the JSON that crossed: what the contract assertions read.
 
 ***
 
@@ -83,7 +83,7 @@ The player closes the ranking and comes back: the page hears `app.visibility { v
 
 > **cssVar**(`name`): `string` \| `undefined`
 
-A CSS variable as the bootstrap set it on `<html>`, such as `--sv-inset-top`.
+A CSS variable as the host set it on `<html>`, such as `--sv-inset-top`.
 
 #### Parameters
 
@@ -109,6 +109,31 @@ Cancel a delayed install and any answer still on its way.
 
 ***
 
+### fail()
+
+> **fail**(`failures`, `options?`): `void`
+
+Change what the host does to request methods, on top of `failures`. The newest override of a method wins. With
+`once`, an override answers the next request to its method only.
+
+#### Parameters
+
+##### failures
+
+[`FakeFailures`](../README.md#fakefailures)
+
+##### options?
+
+###### once?
+
+`boolean`
+
+#### Returns
+
+`void`
+
+***
+
 ### flush()
 
 > **flush**(): `Promise`\<`void`\>
@@ -125,12 +150,11 @@ Let pending deliveries (the answer to a request) run.
 
 > **install**(): `void`
 
-Become the host: define `window.ReactNativeWebView`, which records what
-the page posts, and run the app's real `hostBootstrapScript`, which
-defines `window.skkuverse` and the CSS variables. Call it before or after
-the page boots: after is the late host the page must wait for. With a
-`hostDelayMs`, the host appears that long after this call, and with
-`Infinity` it never does.
+Become the host: define `window.ReactNativeWebView`, which records what the page posts, and `window.skkuverse`
+with the viewport's CSS variables, as the app's `hostBootstrapScript` does. It makes the same definitions by a
+call instead of running that script, so the host also runs under a CSP with no `unsafe-eval`. Call it before or
+after the page boots: after is the late host the page must wait for. With a `hostDelayMs`, the host appears that
+long after this call, and with `Infinity` it never does.
 
 #### Returns
 
@@ -168,11 +192,11 @@ Called for each page message as it arrives. Returns the unsubscribe function.
 
 ***
 
-### resetHandlers()
+### resetFailures()
 
-> **resetHandlers**(): `void`
+> **resetFailures**(): `void`
 
-Drop every `use()` override. What `failureModes` named at creation stays.
+Drop every `fail()` override. What `failures` named at creation stays.
 
 #### Returns
 
@@ -184,7 +208,7 @@ Drop every `use()` override. What `failureModes` named at creation stays.
 
 > **send**\<`E`\>(`event`, `data`): `void`
 
-Deliver an event, as `hostDeliverScript` would, or hold it until the page
+Deliver an event, the way the app does, as the JSON `window.skkuverse.receive` takes, or hold it until the page
 sends `app.ready`, which is when the app delivers what it held.
 
 #### Type Parameters
@@ -220,34 +244,6 @@ Change the viewport, as the app does on a rotation or a shell change.
 ##### viewport
 
 [`Viewport`](../../protocol/interfaces/Viewport.md)
-
-#### Returns
-
-`void`
-
-***
-
-### use()
-
-> **use**(`overrides`, `options?`): `void`
-
-Change what the host does to request methods, on top of `failureModes`. The
-newest override of a method wins. With `once`, an override answers the next
-request to its method only. A method the host does not grant yet joins the
-grants if the host is not installed, and throws if it is, because the
-bootstrap froze them.
-
-#### Parameters
-
-##### overrides
-
-[`FailureModes`](../README.md#failuremodes)
-
-##### options?
-
-###### once?
-
-`boolean`
 
 #### Returns
 

@@ -26,7 +26,7 @@ const EVERY: readonly Capability[] = ['haptic', 'link', 'map', 'miniapp', 'share
 
 /** The app hosting a shell page that declares `capabilities`, and the page past its handshake unless it says not. */
 async function inApp(options: FakeHostOptions = {}, { readied = true }: { readied?: boolean } = {}) {
-  const host = createFakeHost({ presentation: 'shell', capabilities: EVERY, viewport: IPHONE_VIEWPORT, ...options });
+  const host = createFakeHost({ viewport: IPHONE_VIEWPORT, ...options, manifest: { presentation: 'shell', capabilities: EVERY, ...options.manifest } });
   hosts.push(host);
   host.install();
   if (readied) await App.ready();
@@ -54,20 +54,20 @@ describe('the gate', () => {
   });
 
   it('throws not_declared for a capability the manifest does not declare, and posts nothing', async () => {
-    const host = await inApp({ capabilities: ['haptic'] });
+    const host = await inApp({ manifest: { capabilities: ['haptic'] } });
     expect(error(() => Link.open('https://example.com'))).toMatchObject({ code: 'not_declared' });
     expect(error(() => Share.open({ url: 'https://example.com' }))).toMatchObject({ code: 'not_declared' });
     expect(host.methods()).toEqual(['app.ready']);
   });
 
   it('throws unsupported for a capability the manifest declares and this app cannot serve', async () => {
-    const host = await inApp({ capabilities: ['haptic', 'share'], unsupported: ['share'] });
+    const host = await inApp({ manifest: { capabilities: ['haptic', 'share'] }, unsupported: ['share'] });
     expect(error(() => Share.open({ url: 'https://example.com' }))).toMatchObject({ code: 'unsupported' });
     expect(host.methods()).toEqual(['app.ready']);
   });
 
   it('says not_declared when the capability is both undeclared and unsupported', async () => {
-    await inApp({ capabilities: [], unsupported: ['share'] });
+    await inApp({ manifest: { capabilities: [] }, unsupported: ['share'] });
     expect(error(() => Share.open({ url: 'https://example.com' }))).toMatchObject({ code: 'not_declared' });
   });
 
@@ -248,7 +248,7 @@ describe('a host older than the SDK', () => {
 
 describe('isSupported', () => {
   it('is true only for a capability whose state is granted', async () => {
-    await inApp({ capabilities: ['haptic', 'share', 'map'], unsupported: ['share'] });
+    await inApp({ manifest: { capabilities: ['haptic', 'share', 'map'] }, unsupported: ['share'] });
     expect(Haptic.isSupported()).toBe(true);
     expect(CampusMap.isSupported()).toBe(true);
     expect(Share.isSupported()).toBe(false);
@@ -259,13 +259,13 @@ describe('isSupported', () => {
   });
 
   it('is true for App and Viewport inside the app, whatever the manifest declares', async () => {
-    await inApp({ capabilities: [] });
+    await inApp({ manifest: { capabilities: [] } });
     expect(App.isSupported()).toBe(true);
     expect(Viewport.isSupported()).toBe(true);
   });
 
   it('means callable now: false for every gated domain until ready() resolves, then the capability state', async () => {
-    const host = await inApp({ capabilities: ['haptic', 'share', 'map'], unsupported: ['share'] }, { readied: false });
+    const host = await inApp({ manifest: { capabilities: ['haptic', 'share', 'map'] }, unsupported: ['share'] }, { readied: false });
     const gated = [Haptic, Link, CampusMap, Miniapp, Share, Analytics, Shell];
     for (const domain of gated) expect(domain.isSupported()).toBe(false);
     expect(error(() => Haptic.impact('light'))).toMatchObject({ code: 'not_ready' });
@@ -279,13 +279,13 @@ describe('isSupported', () => {
   });
 
   it('stays false for a page that never calls ready(), though the host is there and grants the capability', async () => {
-    await inApp({ capabilities: ['haptic'] }, { readied: false });
+    await inApp({ manifest: { capabilities: ['haptic'] } }, { readied: false });
     expect(Haptic.isSupported()).toBe(false);
     expect(error(() => Haptic.impact('light'))).toMatchObject({ code: 'not_ready' });
   });
 
   it('is true for App and Viewport as soon as the host is there, which is what ready() and the viewport read need', async () => {
-    await inApp({ capabilities: [] }, { readied: false });
+    await inApp({ manifest: { capabilities: [] } }, { readied: false });
     expect(App.isSupported()).toBe(true);
     expect(Viewport.isSupported()).toBe(true);
     expect(Viewport.get()).toEqual(IPHONE_VIEWPORT);
@@ -302,7 +302,7 @@ describe('Link.handleClick', () => {
   });
 
   it("leaves the anchor to the browser when the app does not open links for the page", async () => {
-    const host = await inApp({ capabilities: ['haptic'] });
+    const host = await inApp({ manifest: { capabilities: ['haptic'] } });
     const preventDefault = vi.fn();
     Link.handleClick({ preventDefault }, 'https://example.com');
     expect(preventDefault).not.toHaveBeenCalled();
