@@ -1,0 +1,10 @@
+{
+  "id": "game-p1-bad",
+  "presentation": "game",
+  "capabilities": [
+    "haptic"
+  ],
+  "backend": {
+    "kind": "none"
+  }
+}

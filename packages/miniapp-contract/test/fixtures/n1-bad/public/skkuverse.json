@@ -1,0 +1,17 @@
+{
+  "id": "n1-bad",
+  "presentation": "shell",
+  "capabilities": [
+    "haptic",
+    "link"
+  ],
+  "backend": {
+    "kind": "none"
+  },
+  "shell": {
+    "bar": "top",
+    "header": "opaque",
+    "statusBar": "dark",
+    "background": "#FFFFFF"
+  }
+}

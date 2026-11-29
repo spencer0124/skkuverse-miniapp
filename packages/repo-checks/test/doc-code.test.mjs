@@ -6,7 +6,7 @@
  * package it runs in for that package's `exports` entry. It reads the package it runs in from the working
  * directory, and that package needs an `exports` field and a tsconfig. packages/miniapp has both and holds
  * @skkuverse/ui and @skkuverse/tokens as dependencies, so one run there covers every document that imports them.
- * packages/ui gets its own run, because its README imports its own entry. packages/cli and packages/game-contract
+ * packages/ui gets its own run, because its README imports its own entry. packages/cli and packages/miniapp-contract
  * have no `exports`, so the verifier cannot run there, and the coverage case holds every document no run covers,
  * those two packages' and the generated changelogs and changesets among them, to no such fence. A third case finds
  * openers the verifier skips, such as `ts{2}` or `~~~ts`, with a scan written separately from the verifier's own.
@@ -138,7 +138,7 @@ describe('every TypeScript fence in the docs compiles', () => {
     assert.deepEqual(
       uncovered,
       [],
-      'no run compiles these documents (packages/cli and packages/game-contract have no `exports`, and changelogs and changesets are generated); use another fence language or move the example into a covered document',
+      'no run compiles these documents (packages/cli and packages/miniapp-contract have no `exports`, and changelogs and changesets are generated); use another fence language or move the example into a covered document',
     );
   });
 });

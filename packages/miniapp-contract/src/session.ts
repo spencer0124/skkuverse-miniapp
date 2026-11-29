@@ -15,12 +15,18 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, type Browser, type BrowserContext, type Locator, type Page, type Request } from 'playwright';
 import { CAPABILITIES, hostBootstrapScript, parseMessage, resolveCapabilities } from '@skkuverse/miniapp/protocol';
 import { IPHONE_VIEWPORT } from '@skkuverse/miniapp/testing';
+import type { PageKind } from '@skkuverse/miniapp-cli/platform';
 import { serve } from './serve.ts';
 
-/** A message the page posted to the host, its request id left out so two loads compare. */
+/**
+ * A message the page posted to the host, its request id left out so two loads compare. `method` is `?` for text the
+ * app cannot read, with that text as `params`, and `parses` is false for it and for a request the app answers with
+ * `invalid_params`: a method the registry does not list, or params its guard refuses.
+ */
 export interface Posted {
   method: string;
   params: unknown;
+  parses: boolean;
 }
 
 type Trigger = string;
@@ -80,6 +86,8 @@ const QUIET_MS = 150;
 const SETTLE_MAX_MS = 3_000;
 const CLICK_TIMEOUT_MS = 1_500;
 const LOAD_TIMEOUT_MS = 15_000;
+/** How long a page may leave a question of the runner's unanswered before the runner gives up on it. */
+const RESPONSE_TIMEOUT_MS = 10_000;
 /** The pinned clock: any fixed instant works, as long as every load sees the same one. */
 const FIXED_TIME = Date.UTC(2026, 2, 2, 3, 0, 0);
 /** The iPhone the `granted` preset's viewport was measured on. */
@@ -169,8 +177,7 @@ const INSTRUMENT = `(function () {
   report('ready', '');
 })();`;
 
-function hostScript(): string {
-  const presentation = 'game';
+function hostScript({ presentation }: PageKind): string {
   const viewport = IPHONE_VIEWPORT;
   const capabilities = resolveCapabilities(CAPABILITIES, CAPABILITIES);
   return `if (window.top === window) {
@@ -244,27 +251,29 @@ async function launch(proxy: string): Promise<Browser> {
 export class Session {
   private readonly browser: Browser;
   private readonly servers: Server[];
+  private readonly kind: PageKind;
   readonly origin: string;
   /** Everything stopped and not judged, by every visit of this session, N2's and N3's included. */
   readonly unjudged: Unjudged[];
   /** Every visit of this session, in order, N2's and N3's included. */
   readonly visits: Visit[] = [];
 
-  private constructor(browser: Browser, servers: Server[], origin: string, unjudged: Unjudged[]) {
+  private constructor(browser: Browser, servers: Server[], origin: string, unjudged: Unjudged[], kind: PageKind) {
     this.browser = browser;
+    this.kind = kind;
     this.servers = servers;
     this.origin = origin;
     this.unjudged = unjudged;
   }
 
-  static async open(dist: string): Promise<Session> {
-    const { server, origin } = await serve(dist);
+  static async open(dist: string, kind: PageKind): Promise<Session> {
+    const { server, origin } = await serve(dist, kind);
     const servers = [server];
     const unjudged: Unjudged[] = [];
     try {
       const proxy = await guard((target) => unjudged.push({ kind: 'refused', target, trigger: 'the browser itself' }));
       servers.push(proxy.server);
-      return new Session(await launch(proxy.url), servers, origin, unjudged);
+      return new Session(await launch(proxy.url), servers, origin, unjudged, kind);
     } catch (error) {
       await Promise.all(servers.map(close));
       throw error;
@@ -313,7 +322,7 @@ export class Session {
         if (kind === 'webrtc') unjudged.push({ kind: 'webrtc', iceServers: JSON.parse(payload) as string[], trigger });
       });
       await context.addInitScript(INSTRUMENT);
-      if (host) await context.addInitScript(hostScript());
+      if (host) await context.addInitScript(hostScript(this.kind));
       await context.clock.setFixedTime(FIXED_TIME);
       await context.route('**/*', async (route) => {
         const request = route.request();
@@ -345,6 +354,18 @@ export class Session {
           return socket.close({ code: 1008, reason: 'miniapp-contract connects no WebSocket' });
         },
       );
+
+      /**
+       * Whatever asks the page a question waits on its main thread, so a page stuck in a loop would hold the runner
+       * for ever. The runner gives up on it with an error instead.
+       */
+      const responsive = <T>(question: Promise<T>): Promise<T> => {
+        const cancel = new AbortController();
+        const stalled = delay(RESPONSE_TIMEOUT_MS, undefined, { ref: false, signal: cancel.signal }).then(() => {
+          throw new RunnerError(`${path} did not answer the runner for ${RESPONSE_TIMEOUT_MS / 1000} s, so it is stuck or too busy to judge`);
+        });
+        return Promise.race([question, stalled]).finally(() => cancel.abort());
+      };
 
       /** True when the page ran out of queued work with no new signal before `deadline`. */
       const idle = async (deadline: number) => {
@@ -381,21 +402,21 @@ export class Session {
       page = await context.newPage();
       await load();
       if (!ready) throw new RunnerError(`the runner's instrumentation did not start in ${path}`);
-      visit.text = await page.evaluate(() => document.body?.innerText ?? '');
-      if (!host) visit.rootMarked = await page.evaluate(() => document.documentElement.hasAttribute('data-sv-chrome'));
+      visit.text = await responsive(page.evaluate(() => document.body?.innerText ?? ''));
+      if (!host) visit.rootMarked = await responsive(page.evaluate(() => document.documentElement.hasAttribute('data-sv-chrome')));
       if (click) {
         for (let index = 0; ; index++) {
           const targets = page.locator(CLICKABLE);
-          const count = await targets.count();
+          const count = await responsive(targets.count());
           if (index >= count) break;
           if (index >= MAX_CLICKS) {
             visit.unclicked = count - index;
             break;
           }
-          await linkedRoutes(page, origin, addRoute);
+          await responsive(linkedRoutes(page, origin, addRoute));
           const target = targets.nth(index);
-          if (!(await target.isVisible()) || !(await target.isEnabled())) continue;
-          trigger = `a click on ${await describe(target)} in ${path}`;
+          if (!(await responsive(target.isVisible())) || !(await responsive(target.isEnabled()))) continue;
+          trigger = `a click on ${await responsive(describe(target))} in ${path}`;
           quietSince = Date.now();
           await target.click({ timeout: CLICK_TIMEOUT_MS }).catch(() => {});
           await settle();
@@ -408,7 +429,7 @@ export class Session {
           }
         }
       }
-      await linkedRoutes(page, origin, addRoute);
+      await responsive(linkedRoutes(page, origin, addRoute));
       visit.routes = [...routes];
       this.visits.push(visit);
       return visit;
@@ -440,8 +461,9 @@ async function untilIdle(): Promise<string | undefined> {
 
 function posted(raw: string): Posted {
   const message = parseMessage(raw);
-  if (message === null) return { method: '?', params: raw };
-  return 'cancel' in message ? { method: 'cancel', params: message.cancel } : { method: message.method, params: message.params };
+  if (message === null) return { method: '?', params: raw, parses: false };
+  if ('cancel' in message) return { method: 'cancel', params: message.cancel, parses: true };
+  return { method: message.method, params: message.params, parses: message.params !== null };
 }
 
 /** Playwright's `request.frame()` throws for a popup's first navigation, which is issued before the popup's frame exists. */
@@ -492,8 +514,8 @@ async function describe(target: Locator): Promise<string> {
   });
 }
 
-export async function withSession<T>(dist: string, work: (session: Session) => Promise<T>): Promise<T> {
-  const session = await Session.open(dist);
+export async function withSession<T>(dist: string, kind: PageKind, work: (session: Session) => Promise<T>): Promise<T> {
+  const session = await Session.open(dist, kind);
   try {
     return await work(session);
   } finally {

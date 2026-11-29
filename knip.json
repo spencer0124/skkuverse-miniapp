@@ -7,7 +7,7 @@
   ],
   "ignoreIssues": {
     "pnpm-workspace.yaml": ["catalog"],
-    "packages/{cli,game-contract,miniapp-contract,repo-checks,site,tokens,ui}/**": ["exports", "types"]
+    "packages/{cli,miniapp-contract,repo-checks,site,tokens,ui}/**": ["exports", "types"]
   },
   "workspaces": {
     "packages/site": {
@@ -25,11 +25,7 @@
     },
     "packages/miniapp-contract": {
       "vitest": false,
-      "entry": ["vitest.config.ts", "test/**/*.test.ts", "test/global-setup.ts", "test/fixtures/*/src/main.tsx"]
-    },
-    "packages/game-contract": {
-      "vitest": false,
-      "entry": ["vitest.config.ts", "test/**/*.test.ts", "test/global-setup.ts", "test/fixtures/*.ts"]
+      "entry": ["vitest.config.ts", "test/**/*.test.ts", "test/global-setup.ts", "test/fixtures/*/src/main.{ts,tsx}"]
     }
   },
   "rules": {

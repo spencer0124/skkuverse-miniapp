@@ -85,6 +85,6 @@ pnpm exec miniapp-cli check club --json
 
 The README that `new` writes runs `pnpm check`, `pnpm ship` and, in a game,
 `pnpm contract`. Define them as scripts in the root `package.json`, such as
-`"check": "miniapp-cli check"` and `"contract": "game-contract"`. A scaffolded package has a
+`"check": "miniapp-cli check"` and `"contract": "miniapp-contract"`. A scaffolded package has a
 `test` script that runs vitest, and its page calls the domains of `@skkuverse/miniapp`, so
 the package needs the SDK release that has them.

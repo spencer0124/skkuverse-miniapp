@@ -22,8 +22,7 @@ The shared code every skkuverse miniapp imports, and the tools that check and sh
   - `src/react/` holds `MiniappRoot` and the hooks. It must never import `@skkuverse/ui`.
   - `src/react/ui/` holds the SDS-styled components.
 - `packages/cli` → `@skkuverse/miniapp-cli`: `check`, `new` and `ship`. `src/check.ts` enforces the file-based `checked` rules of `docs/reference/miniapp-spec.md` (not N1 to N4), and `templates/` holds what `new` scaffolds. It ships as built JavaScript, with the templates beside it.
-- `packages/miniapp-contract` → `@skkuverse/miniapp-contract`: loads a built miniapp in Chromium and enforces the runtime rules N1 to N4 of the spec, which `check` cannot see. Its rules live in `src/rules.ts` (`CONTRACT_RULES`).
-- `packages/game-contract` → `@skkuverse/game-contract`: plays a built game against the fake host from `./testing` and holds it to the protocol contract. It installs vitest and happy-dom, which is why it is not part of the CLI.
+- `packages/miniapp-contract` → `@skkuverse/miniapp-contract`: loads a built package, shell page or game, in Chromium under its presentation's production headers and enforces the runtime rules of the spec that `check` cannot see (N1 to N4, N6, P1 and P2). Its rules live in `src/rules.ts` (`CONTRACT_RULES`).
 
 Read `docs/explanation/architecture.md` for how these meet the app's mini-app shell and the server registry.
 
@@ -33,7 +32,7 @@ Read `docs/explanation/architecture.md` for how these meet the app's mini-app sh
 pnpm install
 pnpm build          # tsup, every package (turbo)
 pnpm typecheck
-pnpm test           # vitest in miniapp and game-contract, node --test in cli; game-contract also installs its packed tarball with pnpm and npm, so it needs the registry
+pnpm test           # vitest in miniapp and miniapp-contract, node --test in cli
 pnpm lint           # publint per package, and are-the-types-wrong for the libraries
 pnpm lint:md        # markdownlint
 pnpm knip           # files nothing imports, dependencies nothing uses, imports of packages no manifest lists, and unused exports in packages/miniapp

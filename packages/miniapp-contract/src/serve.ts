@@ -2,7 +2,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, normalize, sep } from 'node:path';
-import { platformFiles } from '@skkuverse/miniapp-cli/platform';
+import { platformFiles, type PageKind } from '@skkuverse/miniapp-cli/platform';
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -67,9 +67,11 @@ function parseRewrites(text: string): { from: string; to: string }[] {
     .map(([from, to]) => ({ from: from!, to: to! }));
 }
 
-const { _headers, _redirects } = platformFiles({ presentation: 'shell', backend: { kind: 'none' } });
-const HEADER_RULES = parseHeaders(_headers);
-const REWRITES = parseRewrites(_redirects);
+/** The headers and rewrites `ship` writes for a package of this presentation and backend. */
+function platformRules(kind: PageKind): { headers: HeaderRule[]; rewrites: { from: string; to: string }[] } {
+  const { _headers, _redirects } = platformFiles(kind);
+  return { headers: parseHeaders(_headers), rewrites: parseRewrites(_redirects) };
+}
 
 function fileFor(dist: string, path: string): string | undefined {
   let decoded: string;
@@ -86,14 +88,14 @@ function fileFor(dist: string, path: string): string | undefined {
   return undefined;
 }
 
-function answerFor(dist: string, path: string): { file: string; headers: Record<string, string> } | undefined {
+function answerFor(dist: string, path: string, { headers: headerRules, rewrites }: ReturnType<typeof platformRules>): { file: string; headers: Record<string, string> } | undefined {
   let file = fileFor(dist, path);
-  for (const { from, to } of REWRITES) {
+  for (const { from, to } of rewrites) {
     if (file === undefined && matches(from, path)) file = fileFor(dist, to);
   }
   if (file === undefined) return undefined;
   const headers: Record<string, string> = { 'Content-Type': TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream' };
-  for (const rule of HEADER_RULES) {
+  for (const rule of headerRules) {
     if (matches(rule.pattern, path)) for (const [name, value] of rule.headers) headers[name] = value;
   }
   return { file, headers };
@@ -104,15 +106,16 @@ export interface Served {
   origin: string;
 }
 
-export function serve(dist: string, port = 0): Promise<Served> {
+export function serve(dist: string, kind: PageKind, port = 0): Promise<Served> {
   const root = normalize(dist);
+  const rules = platformRules(kind);
   const server = createServer((request, response) => {
     const path = URL.parse(`http://localhost${request.url ?? '/'}`)?.pathname;
     if (path === undefined) {
       response.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' }).end('bad request target');
       return;
     }
-    const found = request.method === 'GET' || request.method === 'HEAD' ? answerFor(root, path) : undefined;
+    const found = request.method === 'GET' || request.method === 'HEAD' ? answerFor(root, path, rules) : undefined;
     if (found === undefined) {
       response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('not found');
       return;

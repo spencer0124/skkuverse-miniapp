@@ -13,14 +13,15 @@
  * cannot tell whether that assertion can fail: `assert.ok(true, 'R3')`, a
  * check that is never reached and a test that no longer exercises the rule all
  * count. That is for the case itself. The spec's For column is compared with
- * one thing: a rule the contract runner enforces must be `shell`.
+ * one thing: the presentation `CONTRACT_APPLIES` names for each rule the
+ * contract runner enforces.
  */
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import ts from 'typescript';
-import { CONTRACT_RULES } from '../../miniapp-contract/src/rules.ts';
+import { CONTRACT_APPLIES, CONTRACT_RULES } from '../../miniapp-contract/src/rules.ts';
 import { RULE_SECTIONS } from '../src/check.ts';
 
 const CLI_DIR = resolve(import.meta.dirname, '..');
@@ -218,9 +219,9 @@ describe('spec coverage', () => {
     assert.deepEqual(Object.keys(CONTRACT_RULES).filter((id) => id in RULE_SECTIONS), []);
   });
 
-  it('every rule the contract runner enforces is for a shell page in the spec, since it loads a shell page only', () => {
+  it('every rule the contract runner enforces is for the presentation it holds the rule against', () => {
     assert.deepEqual(
-      Object.keys(CONTRACT_RULES).filter((id) => forOf(specText, id) !== 'shell'),
+      Object.entries(CONTRACT_APPLIES).filter(([id, appliesTo]) => forOf(specText, id) !== appliesTo),
       [],
     );
   });

@@ -95,19 +95,20 @@ audience: public
    ```
 
    The entry uses `fetch` and the callable HTTP protocol, so it adds no dependency to the page. A page that boots in a browser with this host calls `Backend.call('submit', { score: 1 })` and meets the emulator's answer.
-4. **Hold a built game to the contract without a test.** Run `@skkuverse/game-contract` from the repository root after the build:
+4. **Hold a built package to the contract without a test.** Run `@skkuverse/miniapp-contract` from the repository root after the build. It reads each package's manifest, so a shell page and a game run together:
 
    ```sh
-   pnpm add -Dw @skkuverse/game-contract
-   pnpm exec game-contract            # every game under games/
-   pnpm exec game-contract <id>       # one game
+   pnpm add -Dw @skkuverse/miniapp-contract
+   pnpm exec miniapp-contract install   # once: the headless Chromium it drives
+   pnpm exec miniapp-contract           # every package under apps/
+   pnpm exec miniapp-contract <id>      # one package
    ```
 
-   It plays each page once. The host appears a moment after the page loads, the runner presses the button of the first screen and plays for a minute of page time, and it hides the page, shows it again and presses Android's back button along the way. It exits 1 and names each rule a page broke, so a games repository can run it in CI to keep every game to the contract.
+   It opens each page in Chromium under the production headers with the app's host installed before the page loads, clicks every link and button, and exits 1 naming each rule a page broke. It holds every page to P1, that each message it posts is one the app accepts, and a game to P2, that it sends `app.ready`. A games repository can run it in CI to keep every game to the contract.
 
 ## Related
 
 - [Wave run demo](https://spencer0124.github.io/skkuverse-miniapp/examples/wave-run/), a playable game on the fake host, with a live panel of every message the page and the app trade
-- [game-contract README](../../packages/game-contract/README.md), for the rules and the exit codes of `game-contract`
+- [miniapp-contract README](../../packages/miniapp-contract/README.md), for the rules and the exit codes of `miniapp-contract`
 - [protocol.md](../reference/protocol.md), for the protocol the contract checks
 - [Ship a miniapp](ship-a-miniapp.md), for where a test sits on a miniapp's way to the app
