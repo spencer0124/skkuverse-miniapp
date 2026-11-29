@@ -3,7 +3,7 @@ title: Ship A Miniapp
 type: how-to
 status: accepted
 owner: zoyoong124@gmail.com
-last-updated: 2026-11-15
+last-updated: 2026-11-29
 audience: public
 ---
 
@@ -43,7 +43,7 @@ audience: public
    }
    ```
 
-   List a capability for each SDK domain the page calls, such as `haptic` for `Haptic`, and `check` fails (C1) when one is missing. The shell fields and their values are in [protocol.md](../reference/protocol.md#shell).
+   List a capability for each SDK domain the page calls, such as `haptic` for `Haptic`, and `check` fails (C1) when one is missing. The shell fields and their values are in [protocol.md](../reference/protocol.md#shell). A game declares `"presentation": "game"` and no `shell` block, and M1 fails a manifest that has one. Add `ads.rewarded`, `backend` or `leaderboard` when the page offers an ad, calls its backend or opens the ranking, and `backend` goes with `"backend": { "kind": "firebase", "functions": ["submit"] }`.
 5. **Check it against the spec.** Build the page, then run `check`:
 
    ```sh
@@ -53,7 +53,7 @@ audience: public
    npx @skkuverse/miniapp-cli check --dir <path> --id <id>  # one miniapp folder, no deploy.config.json needed
    ```
 
-   `check` reads files, and enforces the `checked` rules of the [miniapp spec](../reference/miniapp-spec.md) that are about files. The rules are in `packages/cli/src/check.ts`. N1 to N4, N6, P1 and P2 are about what the page does, so `check` does not hold them. `pnpm exec miniapp-contract <id>` does, in Chromium, against the built `dist/` (see `packages/miniapp-contract/README.md`). Run both before you ship. Each failure prints its rule ID, and the command exits 1.
+   `check` reads files, and enforces the `checked` rules of the [miniapp spec](../reference/miniapp-spec.md) that are about files. The rules are in `packages/cli/src/check.ts`. N1 to N4, N6, P1 and P2 are about what the page does, so `check` does not hold them. `pnpm exec miniapp-contract <id>` does, in Chromium, against the built `dist/` (see `packages/miniapp-contract/README.md`). Run both before you ship. Each failure prints its rule ID, and the command exits 1. The `review` rules, such as the ad placement rules A1 to A6, the storage rule L1 and the layout rule V1, have no tool. Read them against the page before a first release.
 6. **Ship it.** `pnpm exec miniapp-cli ship <id>` builds the package, checks it again and deploys it with the repository's `wrangler`. `--preview` deploys a preview. A production deploy needs a clean `main` that matches `origin/main`.
 7. **Register it.** A maintainer adds the id to the server's registry. The server then fetches the page's `skkuverse.json` and merges its shell into `GET /miniapps/:id`, so the app knows the frame before it opens the page. The server is CommonJS, and `@skkuverse/miniapp/protocol` can be `require`d, but the server does not import it yet. It keeps a hand-copied manifest parser and copies this repository's test vectors by hand. Nothing compares the two copies automatically (skkuverse-server's `docs/reference/miniapps-api.md`, section 3.3).
 8. **Talk to the app.** The app injects `window.skkuverse` before the page's script runs. The SDK talks to it over the bridge protocol in `@skkuverse/miniapp/protocol`, described in [protocol.md](../reference/protocol.md). The app imports that same module. `./protocol` imports no package, and `packages/miniapp/test/entry-boundaries.test.ts` fails CI if it ever does.

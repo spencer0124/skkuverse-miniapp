@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { best, keep } from '../src/best';
 
-// The tests run in node, which has no localStorage, so this is a device that keeps nothing.
+// The tests run in node, which has no localStorage, so every read and write fails like a device that blocks storage.
 it('keeps the best score of the page when the device keeps none', () => {
   expect(best()).toBe(0);
   expect(keep(10)).toBe(10);

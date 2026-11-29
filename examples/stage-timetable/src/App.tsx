@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { haptic, isInApp, ready, share } from '@skkuverse/miniapp';
+import { Haptic, Share } from '@skkuverse/miniapp';
+import { useIsInApp, useSupported } from '@skkuverse/miniapp/react';
 import type { FakeHost } from '@skkuverse/miniapp/testing';
 import { Button, ListRow, SegmentedControl } from '@skkuverse/ui';
 import { DAYS, SLOTS, type Day, type Slot } from './timetable';
@@ -9,10 +10,11 @@ export default function App({ host }: { host: FakeHost | null }) {
   const [starred, setStarred] = useState<ReadonlySet<string>>(new Set());
   const [note, setNote] = useState('');
 
-  useEffect(() => ready(), []);
+  const canHaptic = useSupported(Haptic);
+  const canShare = useSupported(Share);
 
   const toggle = (slot: Slot) => {
-    haptic('light');
+    if (canHaptic) Haptic.impact('light');
     setStarred((prev) => {
       const next = new Set(prev);
       if (!next.delete(slot.id)) next.add(slot.id);
@@ -20,9 +22,9 @@ export default function App({ host }: { host: FakeHost | null }) {
     });
   };
 
-  const shareSlot = async (slot: Slot) => {
-    const result = await share({ url: `https://example.com/timetable#${slot.id}`, text: `${slot.act}, ${slot.start}` });
-    setNote(`share() returned "${result}"`);
+  const shareSlot = (slot: Slot) => {
+    Share.open({ url: `https://example.com/timetable#${slot.id}`, text: `${slot.act}, ${slot.start}` });
+    setNote('share.open sent');
   };
 
   return (
@@ -58,9 +60,11 @@ export default function App({ host }: { host: FakeHost | null }) {
               <Button size="small" variant="weak" aria-pressed={starred.has(slot.id)} onClick={() => toggle(slot)}>
                 {starred.has(slot.id) ? 'Starred' : 'Star'}
               </Button>
-              <Button size="small" variant="weak" color="dark" onClick={() => void shareSlot(slot)}>
-                Share
-              </Button>
+              {canShare ? (
+                <Button size="small" variant="weak" color="dark" onClick={() => shareSlot(slot)}>
+                  Share
+                </Button>
+              ) : null}
             </div>
           }
         />
@@ -71,11 +75,12 @@ export default function App({ host }: { host: FakeHost | null }) {
 }
 
 function BridgeLog({ host, note }: { host: FakeHost | null; note: string }) {
+  const inApp = useIsInApp();
   const [lines, setLines] = useState<string[]>([]);
 
   useEffect(() => {
     if (!host) return;
-    const read = () => setLines(host.messages.map((m) => (m ? `${m.method} ${JSON.stringify(m.params)}` : '(unparsed message)')));
+    const read = () => setLines(host.messages.map((m) => (m === null ? '(unparsed message)' : 'cancel' in m ? 'cancel' : `${m.method} ${JSON.stringify(m.params)}`)));
     read();
     return host.onMessage(read);
   }, [host]);
@@ -84,12 +89,12 @@ function BridgeLog({ host, note }: { host: FakeHost | null; note: string }) {
     <section aria-label="Bridge log" style={{ margin: '24px 20px 0', padding: 12, borderRadius: 12, background: '#F2F4F6', fontSize: 13 }}>
       <strong>{host ? 'Messages the page sent to the fake host' : 'No host: a plain browser'}</strong>
       <p style={{ margin: '4px 0 8px', color: '#6B7684' }}>
-        isInApp() is {String(isInApp())}.{' '}
+        useIsInApp() is {String(inApp)}.{' '}
         {host ? (
           <a href="?host=none">Open as a plain browser</a>
         ) : (
           <>
-            haptic() does nothing and share() falls back to the browser. <a href="?">Open with the fake host</a>
+            The page draws no Share button and sends no haptic, because the app grants neither. <a href="?">Open with the fake host</a>
           </>
         )}
       </p>

@@ -1,8 +1,8 @@
 name: Pages
 
 # WHY: the docs site and its llms.txt are built from the Markdown in this repository and published on every push to
-# main. A pull request builds the same site through `pnpm test` in ci.yml, so a broken link or a page that drops out
-# fails before the merge. The build job only reads the Pages settings, which configure-pages needs, and the deploy
+# main. A pull request builds the pages through `pnpm test` in ci.yml, so a broken link or a page that drops out
+# fails before the merge. The embedded examples are built only here, by the site's `build` script. The build job only reads the Pages settings, which configure-pages needs, and the deploy
 # job holds the write permission and no repository code.
 on:
   push:
@@ -39,7 +39,9 @@ jobs:
 
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
-      - run: pnpm --filter site build
+      # WHY: the examples resolve `workspace:*`, and the SDK, ui and tokens exports point at `dist/`. Only turbo builds
+      # those packages first (`dependsOn` in packages/site/turbo.json), so `pnpm --filter site build` alone fails.
+      - run: pnpm turbo run build --filter=site...
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

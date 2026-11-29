@@ -14,7 +14,7 @@ describe('the ESKARA home in a plain browser', () => {
     document.body.append(container);
     await act(async () => {
       createRoot(container).render(
-        <MiniappRoot id="eskara-2026" browser="allow">
+        <MiniappRoot id="eskara-home" browser="allow">
           <SDSProvider>
             <Home />
           </SDSProvider>

@@ -3,7 +3,7 @@ title: Release The Packages
 type: how-to
 status: accepted
 owner: zoyoong124@gmail.com
-last-updated: 2026-11-14
+last-updated: 2026-11-29
 audience: internal
 ---
 
@@ -38,6 +38,7 @@ feat/<topic> + changeset ──PR──▶ main
    - `patch` is for fixes.
    - `minor` is for anything new, and for breaking changes while the packages are 0.x.
    - A protocol change is at least a `minor` of `@skkuverse/miniapp`.
+   - The example packages under `examples/`, `examples-shared` included, are private workspace members that depend on the workspace SDK. `.changeset/config.json` lists them in `ignore`, so they take no changeset and no version. A new example goes in that list.
 2. **Version on a branch.** When the pending changesets should ship, cut `chore/version-packages` from the current `main` and version there. `-C` resets a local `chore/version-packages` that the last release left behind:
 
    ```sh
@@ -62,7 +63,13 @@ feat/<topic> + changeset ──PR──▶ main
    curl -s https://registry.npmjs.org/@skkuverse%2Fminiapp | grep -o '"latest":"[^"]*"'
    ```
 
-6. **Bump the miniapps.** In skkuverse-mini, raise the range in the catalog (`pnpm-workspace.yaml`) once for every miniapp, run `pnpm install`, then `pnpm typecheck && pnpm test && pnpm build && pnpm check`, and push `dev`. The workspace excludes `@skkuverse/*` from pnpm's release-age delay, so the new version installs at once. A new minor needs the catalog bump: a `0.x` caret never crosses one. Ship each miniapp that should pick it up.
+6. **Deprecate `@skkuverse/game-contract` (once, for the release that adds `@skkuverse/miniapp-contract`).** The old package is still on npm and not deprecated. Run this in your own terminal, after the check in step 5 shows the new versions:
+
+   ```sh
+   npm deprecate @skkuverse/game-contract "replaced by @skkuverse/miniapp-contract"
+   ```
+
+7. **Bump the miniapps.** In skkuverse-mini, raise the range in the catalog (`pnpm-workspace.yaml`) once for every miniapp, run `pnpm install`, then `pnpm typecheck && pnpm test && pnpm build && pnpm check`, and push `dev`. The workspace excludes `@skkuverse/*` from pnpm's release-age delay, so the new version installs at once. A new minor needs the catalog bump: a `0.x` caret never crosses one. Ship each miniapp that should pick it up.
 
 ## Troubleshooting
 

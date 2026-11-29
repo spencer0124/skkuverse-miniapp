@@ -30,8 +30,8 @@ export interface Cue<ToneName extends string = string> {
 export interface SoundBank<CueName extends string> {
   /** Open audio. Call from inside a tap; calling again is harmless. */
   unlockSound(): void;
-  /** The player's setting, from the host. */
-  setSoundOn(value: boolean): void;
+  /** Silence every cue while the page is hidden, and play again when it is visible. Called from `bootGame`'s `onSilence`. */
+  silence(silent: boolean): void;
   /** Play a cue, shifted by `semitones`. */
   playSound(name: CueName, semitones?: number): void;
 }
@@ -56,7 +56,7 @@ export function createSoundBank<
   type ToneName = Extract<keyof Tones, string>;
   let ctx: AudioContext | null = null;
   let out: GainNode | null = null;
-  let on = true;
+  let silent = false;
   const buffers = new Map<ToneName, AudioBuffer>();
 
   return {
@@ -82,12 +82,15 @@ export function createSoundBank<
       }
     },
 
-    setSoundOn(value: boolean): void {
-      on = value;
+    silence(value: boolean): void {
+      silent = value;
+      // A cue already scheduled stops with the context, so nothing sounds from a hidden page.
+      if (!ctx) return;
+      void (value ? ctx.suspend() : ctx.resume()).catch(() => {});
     },
 
     playSound(name: Extract<keyof Cues, string>, semitones = 0): void {
-      if (!on || !ctx || !out) return;
+      if (silent || !ctx || !out) return;
       // iOS suspends the context when the app goes to the background.
       if (ctx.state !== 'running') void ctx.resume().catch(() => {});
       const cue: Cue<ToneName> | undefined = cues[name];

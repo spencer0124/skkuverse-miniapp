@@ -3,7 +3,7 @@ title: One Kind of Miniapp With Declared Capabilities
 type: adr
 status: accepted
 owner: zoyoong124@gmail.com
-last-updated: 2026-11-28
+last-updated: 2026-11-29
 audience: public
 ---
 
@@ -186,6 +186,22 @@ Some of the design stays unproven:
 
 **A tolerant manifest.** Rejected. Today a bad field falls back to its default, so a broken manifest still opens. That was safe while the manifest held presentation only. With capabilities and a backend in it, a dropped field changes what a page may do or where it may call, and nothing says so. `ship` refuses a package that fails `check`, so under a strict parse a broken manifest never deploys.
 
+## Amendment 2026-11-29: what the code shipped changes in D1, D3, D5 and D10
+
+The code that carries out this record differs from it in four places. The decisions above stay as written, and each paragraph says what holds now.
+
+### D1. A reward is a `rewardId`, not a field of `GameOver`
+
+D1 says `GameOver` reports the reward ids the page redeemed during the run. That no longer holds. D14 deleted `game.over` along with the rest of the host-overlay protocol, so there is no `GameOver` and no field on it. The reward is the `rewardId` in the outcome of `Ads.showRewarded()`, `{ granted: true, rewardId }`. The page passes that id to a callable of its own through `Backend.call`, and the backend accepts it only after it checks it against the app's record of the grant. The app writes that record before it answers `granted: true`, and a `rewardId` is single-use and bound to the user, the miniapp id and the placement. The record and the check live outside this repository. The rest of D1 stands: the page draws the offer, the host runs the ad and decides the grant, and the host event `game.revive` is gone.
+
+### D3. `isSupported()` means callable now
+
+D3 says each domain has `isSupported()`, and D5 says it answers before the first message. It answers a narrower question now. A domain's `isSupported()` is true when a call of its method would pass the SDK's gate at this moment, which takes two things: `App.ready()` has resolved, and the host reports the capability `granted` (D6). Before `App.ready()` resolves it is false, so a button drawn on it is a button whose call works, and a call before the handshake throws `not_ready`. Two functions answer earlier, because they need no handshake: `App.isSupported()` is true once the host object exists, and `Viewport.isSupported()` is true inside the app. A page that draws a control from `isSupported()` redraws it when the page becomes ready. `bootGame` calls its `onReady` for that, and the React hooks follow it.
+
+### D5. A request carries an `ack`
+
+D5 keeps the envelope's four kinds and adds `cancel`. A sixth message, `ack`, joined it with the request ack. The app answers a request it accepts with `{ ack: { id } }` before its response. Accepted means the message parsed, the page is granted the method and the params passed the guard. An app that refuses a request answers with an error response and no ack. The page waits in two stages. The ack must arrive within `ACK_TIMEOUT_MS`, 2000 ms, counted from the send. A request with no ack in that window rejects with `internal`, and the SDK posts `cancel { id }`, so the app drops a request it has not started. After the ack the method's own `timeoutMs` runs, counted from the ack, and a request that outlasts it rejects with `timeout` and posts `cancel` too. A response settles the request at either stage. A method whose `timeoutMs` is null, such as `ads.showRewarded`, keeps the ack window and then waits for its response or for the page's `signal`. Without the ack, a dropped `backend.call` would look like a hang for its whole 75 s timeout. The window is short because the bridge is local. `cancel` abandons the page's wait and never rolls back work the app already started.
+
 ## Related
 
 - [miniapp-spec](../reference/miniapp-spec.md): the rules this record changes
@@ -194,3 +210,7 @@ Some of the design stays unproven:
 - [0003-spec-checker-in-this-repository](0003-spec-checker-in-this-repository.md): the checker and the game contract as two packages, superseded in part
 - [0004-run-miniapp-contracts-in-a-browser](0004-run-miniapp-contracts-in-a-browser.md): the browser runner, superseded in part
 - `skkuverse-app/docs/decisions/0021-host-games-and-check-their-scores-on-the-server.md`: trust per kind, and the rejected kind flag
+
+### D10. The manifest parser checks the callable length
+
+D10 says the manifest schema does not check the callable name's length yet, and that a later change adds the check. The check exists. `parseManifest` rejects a `firebase` backend when `callableName(id, fn)` is longer than 63 characters, the Cloud Functions limit, and the issue names the callable, its path in `backend.functions` and its length. The JSON Schema cannot express the sum of an id and a function name, so only `parseManifest` carries the check, and `miniapp-cli check` reports it as M1. The rest of D10 stands.

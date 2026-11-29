@@ -8,9 +8,6 @@ import { newSeed } from './rng';
 export type { Phase };
 
 export interface LoopCallbacks {
-  onPhase(phase: Phase): void;
-  /** A new run begins: the first one or a restart, not a resume. */
-  onRunStart(): void;
   /** Every crash passes through here. */
   onCrash(result: GameResult): void;
   onHaptic(style: HapticStyle): void;
@@ -23,8 +20,9 @@ export interface LoopCallbacks {
  * its seed and inputs; drawing at the display rate is what keeps a 120 Hz phone
  * smooth.
  *
- * The page is hosted by the app, which owns everything after a crash: the loop
- * never restarts on a tap, it waits for the host to say so.
+ * The page draws its own screens: the loop starts a run only when `startRun()`
+ * is called, from the start screen's button, and restarts only from a crash when
+ * `restart()` is called, from the result screen's.
  *
  * The phases are the kit's `PhaseMachine` and the fixed step its `FixedStep`
  * (at most `MAX_FRAME_MS` simulated after a stall, so a hitch does not
@@ -48,7 +46,7 @@ export class GameLoop {
     this.state = createGame(newSeed());
     this.overlay = { crashedAt: null, doubleJump: null };
     this.machine = new PhaseMachine({
-      onPhase: (phase) => this.callbacks.onPhase(phase),
+      onPhase: () => {},
       begin: () => this.begin(),
       fresh: () => this.fresh(),
       pause: () => {
@@ -63,6 +61,11 @@ export class GameLoop {
 
   private get phase(): Phase {
     return this.machine.phase;
+  }
+
+  /** Whether a run is in progress: not on the title, not paused, not over. */
+  get running(): boolean {
+    return this.phase === 'running';
   }
 
   start(): void {
@@ -81,21 +84,16 @@ export class GameLoop {
 
   /** Every press and release from the player comes through here. */
   input(i: Input): void {
-    const pressed = i === 'jump' || i === 'duck';
     if (this.phase === 'crashed') return;
     if (this.phase === 'paused') return;
-    if (this.phase === 'ready') {
-      // The first press starts the run and also counts, so a jump press jumps.
-      if (!pressed) return;
-      this.machine.start();
-    }
+    // The start screen covers the page in `ready`, and its button starts the run.
+    if (this.phase === 'ready') return;
     this.queue.push(i);
   }
 
   /** A run begins, the first or a restart; the machine turns the phase to running after. */
   private begin(): void {
     beginRun(this.state);
-    this.callbacks.onRunStart();
     this.clock.restart();
   }
 
@@ -108,17 +106,17 @@ export class GameLoop {
     this.queue = [];
   }
 
-  /** Start a fresh run straight away, as the original does after a crash. Only from a crash. */
+  /** The first run, from the start screen. Only from the title. */
+  startRun(): void {
+    this.machine.start();
+  }
+
+  /** A fresh run after a crash, from the result screen. */
   restart(): void {
     this.machine.restart();
   }
 
-  /** Back to the title after a crash: a fresh game, waiting for the first tap. */
-  reset(): void {
-    this.machine.reset();
-  }
-
-  /** The app went to the background mid-run, or a screen came over it. */
+  /** The page was hidden mid-run. */
   pause(): void {
     this.machine.pause();
   }

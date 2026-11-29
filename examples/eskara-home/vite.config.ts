@@ -5,6 +5,6 @@ export default defineConfig({
   plugins: [react()],
   test: {
     environment: 'happy-dom',
-    include: ['src/**/*.test.tsx', '../shared/**/*.test.ts'],
+    include: ['src/**/*.test.tsx', '../shared/*.test.ts'],
   },
 });

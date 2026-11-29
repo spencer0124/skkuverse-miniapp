@@ -6,23 +6,23 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
-  },
-  "devDependencies": {
-    "@types/react": "19.3.0",
-    "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "5.2.0",
-    "happy-dom": "21.0.4",
-    "typescript": "5.9.3",
-    "vite": "7.3.7",
-    "vitest": "5.1.0"
+    "preview": "vite preview",
+    "test": "vitest run"
   },
   "dependencies": {
-    "@skkuverse/miniapp": "0.4.2",
-    "@skkuverse/ui": "0.1.2",
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "@skkuverse/miniapp": "workspace:*",
+    "@skkuverse/ui": "workspace:*",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "5.2.0",
+    "happy-dom": "catalog:",
+    "typescript": "catalog:",
+    "vite": "7.3.7",
+    "vitest": "catalog:"
   }
 }

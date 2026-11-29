@@ -3,7 +3,7 @@ title: Miniapp Platform Architecture
 type: explanation
 status: accepted
 owner: zoyoong124@gmail.com
-last-updated: 2026-11-10
+last-updated: 2026-11-29
 audience: public
 ---
 
@@ -13,7 +13,7 @@ audience: public
 
 ## Context
 
-A miniapp is a small web app, built with Vite and React, that runs inside the skkuverse app. First-party miniapps live together in skkuverse-mini, one package each, and deploy to Cloudflare Pages at `https://<name>.mini.skkuverse.com`, only after passing the [miniapp spec](../reference/miniapp-spec.md) check. That check is `miniapp-cli check`, which this repository publishes as `@skkuverse/miniapp-cli` and which `ship` runs first. The app opens it in a `react-native-webview` screen called the mini-app shell.
+A miniapp is a small web app, built with Vite and React, that runs inside the skkuverse app. First-party miniapps live together in skkuverse-mini, one package each, and deploy to Cloudflare Pages at `https://<name>.mini.skkuverse.com`, only after passing the [miniapp spec](../reference/miniapp-spec.md) check. That check is `miniapp-cli check`, which this repository publishes as `@skkuverse/miniapp-cli` and which `ship` runs first. The app opens it in a `react-native-webview` screen called the mini-app shell. A game is the same kind of package. Its manifest says `presentation: "game"`, so the app draws a transparent bar with the close button instead of the full bar, and the game deploys to `https://<name>.game.skkuverse.com`. Either way the page draws every screen.
 
 Three things used to be copied into every miniapp: the design system, the bridge message types and a file of bridge helpers. By the sixth miniapp the copies had drifted. This repository replaced them with three npm packages ([ADR 0001](../decisions/0001-sdk-distribution.md)). It then gave the channel a proper contract: request/response messages, a declared shell and injected safe areas ([ADR 0002](../decisions/0002-miniapp-protocol-shell-viewport.md)).
 
@@ -68,7 +68,7 @@ Three things used to be copied into every miniapp: the design system, the bridge
 
 ### Outside the app
 
-Opened in a plain browser, the page finds no `window.skkuverse`. `MiniappRoot` renders a full-screen "open in the skkuverse app" page linking to the universal link `https://skkuverse.com/p/m/<id>`, unless the miniapp declares `browser="allow"`. SDK functions still work: each one becomes a no-op or a browser fallback.
+Opened in a plain browser, the page finds no `window.skkuverse`. `MiniappRoot` renders a full-screen "open in the skkuverse app" page linking to the universal link `https://skkuverse.com/p/m/<id>`, unless the miniapp declares `browser="allow"`. A call that sends a message throws a `MiniappError` there, so a page draws a control from its domain's `isSupported()` and keeps its own browser fallback, such as a link instead of a share sheet.
 
 ## Rationale and trade-offs
 
@@ -82,7 +82,9 @@ Opened in a plain browser, the page finds no `window.skkuverse`. `MiniappRoot` r
 
 **Blocking browsers is the default, and it is presentation.** A miniapp is shared outside the app only when someone decided it should be, so the default is to block. The gate does not protect anything, because the page's HTML and JavaScript are public by nature. Anything that must not be reachable from a browser needs a server check.
 
-**Grants follow the origin of each message.** A page can navigate. Checking the sender's origin per message, rather than once at open, keeps a grant from following the WebView to another site. On Android an embedded iframe reports the top document's URL, so miniapps must not embed third-party iframes.
+**Grants follow the manifest, and the origin of each message.** The app grants a method only from the capabilities in the registry's copy of the page's manifest, never from the page's own copy ([ADR 0005](../decisions/0005-one-kind-with-declared-capabilities.md), D4).
+
+**Origin checks are per message.** A page can navigate. Checking the sender's origin per message, rather than once at open, keeps a grant from following the WebView to another site. On Android an embedded iframe reports the top document's URL, so miniapps must not embed third-party iframes.
 
 ## Related
 
