@@ -11,7 +11,7 @@ describe('host panel', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     log = [];
-    host = { log, pause: vi.fn(), resume: vi.fn() };
+    host = { log, visibility: vi.fn() };
     frame = document.createElement('div');
     panel = document.createElement('div');
     handle = mountHostPanel({ frame, panel, host });
@@ -62,12 +62,16 @@ describe('host panel', () => {
     expect(panel.querySelectorAll('.hp-entry')).toHaveLength(2);
   });
 
-  it('calls the host from the pause and resume buttons', () => {
-    const [pause, resume] = panel.querySelectorAll<HTMLButtonElement>('.hp-button');
-    pause!.click();
-    resume!.click();
-    expect(host.pause).toHaveBeenCalledTimes(1);
-    expect(host.resume).toHaveBeenCalledTimes(1);
+  it('hides and shows the page from its buttons', () => {
+    const [hide, show] = panel.querySelectorAll<HTMLButtonElement>('.hp-button');
+    hide!.click();
+    show!.click();
+    expect(host.visibility).toHaveBeenNthCalledWith(1, false);
+    expect(host.visibility).toHaveBeenNthCalledWith(2, true);
+  });
+
+  it('lists a cancellation under its own name', () => {
+    expect(toPanelEntry({ from: 'page', raw: '{}', message: { cancel: { id: 'r1' } } }, 0)).toMatchObject({ method: 'cancel', params: { id: 'r1' } });
   });
 
   it('draws the sheet an effect asks for, and closes it on the named method', () => {

@@ -1,0 +1,10 @@
+{
+  "name": "examples-shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The demo panel and fake-host helper that the examples share. It has no build.",
+  "dependencies": {
+    "@skkuverse/miniapp": "workspace:*"
+  }
+}

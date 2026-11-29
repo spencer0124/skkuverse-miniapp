@@ -1,8 +1,7 @@
 {
-  "shell": {
-    "bar": "top",
-    "header": "opaque",
-    "statusBar": "dark",
-    "background": "#073E32"
-  }
+  "$schema": "https://unpkg.com/@skkuverse/miniapp/schema/skkuverse.schema.json",
+  "id": "wave-run",
+  "presentation": "game",
+  "capabilities": ["haptic"],
+  "backend": { "kind": "none" }
 }

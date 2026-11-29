@@ -2,9 +2,9 @@
  * The parts of a game loop a first-party game repeats:
  *
  * - `PhaseMachine`: ready → running ⇄ paused, running → crashed, and back from
- *   crashed by restart or reset. The page is hosted by the app, which owns
- *   everything after a crash: a loop never restarts on a tap, it waits for the
- *   host to say so.
+ *   crashed by restart or reset. The page draws its own start and result
+ *   screens: a loop never starts or restarts on a tap in the game, it waits for
+ *   the screen's button.
  * - `FixedStep`: the simulation at a fixed tick whatever the display rate,
  *   drawn in between with interpolation.
  * - `strongerHaptic`: one tap of feedback a tick at most, the strongest felt.
@@ -61,7 +61,7 @@ export class PhaseMachine {
     return this.current;
   }
 
-  /** The first press on the title starts a run. Only from ready. */
+  /** The start screen's button starts a run. Only from ready. */
   start(): boolean {
     if (this.current !== 'ready') return false;
     this.run();
@@ -75,14 +75,14 @@ export class PhaseMachine {
     this.run();
   }
 
-  /** Back to the title after a crash, waiting for the first press. */
+  /** Back to the title after a crash, waiting for the start screen's button. */
   reset(): void {
     if (this.current !== 'crashed') return;
     this.steps.fresh();
     this.set('ready');
   }
 
-  /** The app went to the background mid-run, or a screen came over it. */
+  /** The page was hidden mid-run. */
   pause(): void {
     if (this.current !== 'running') return;
     this.steps.pause?.();

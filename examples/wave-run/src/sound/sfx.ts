@@ -64,7 +64,7 @@ const bank = createSoundBank(TONES, CUES);
 /** Open audio. Call from inside a tap; calling again is harmless. */
 export const unlockSound = (): void => bank.unlockSound();
 
-/** The setting from the host's `game.init`. */
-export const setSoundOn = (value: boolean): void => bank.setSoundOn(value);
+/** Silence while the page is hidden: `bootGame`'s `onSilence`. */
+export const silenceSound = (silent: boolean): void => bank.silence(silent);
 
 export const playSound = (name: CueName): void => bank.playSound(name);

@@ -6,8 +6,6 @@ export const FESTIVAL = {
 
 export const ARCHIVE_NOTICE = '2026년 ESKARA가 끝난 뒤 보관한 안내예요. 데모용으로 다시 만든 화면이에요.'; // conventions:allow-korean
 
-export const MINIAPP_ID = 'eskara-2026';
-
 export type RowAction = { kind: 'page'; url: string } | { kind: 'map'; place: string };
 
 export interface Row {
@@ -17,7 +15,7 @@ export interface Row {
   action: RowAction;
 }
 
-const inApp = (path: string) => `https://skkuverse.com/p/m/${MINIAPP_ID}${path}`;
+const inApp = (path: string) => `https://skkuverse.com/p/m/eskara-home${path}`;
 
 export const ROWS: Row[] = [
   {

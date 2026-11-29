@@ -1,4 +1,9 @@
 {
+  "$schema": "https://unpkg.com/@skkuverse/miniapp/schema/skkuverse.schema.json",
+  "id": "eskara-home",
+  "presentation": "shell",
+  "capabilities": ["haptic", "link", "map"],
+  "backend": { "kind": "none" },
   "shell": {
     "bar": "top",
     "header": "opaque",

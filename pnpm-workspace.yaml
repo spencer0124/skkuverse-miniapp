@@ -1,5 +1,6 @@
 packages:
   - "packages/*"
+  - "examples/*"
 
 # pnpm blocks dependency install scripts until each is named here. esbuild is
 # tsup's bundler and its script links the platform binary. Approve additions one

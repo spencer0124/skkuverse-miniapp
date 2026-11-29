@@ -1,22 +1,24 @@
-import { useEffect } from 'react';
-import { canOpenMap, haptic, isInApp, openMapPlace, openUrl, ready } from '@skkuverse/miniapp';
+import { CampusMap, Haptic, Link } from '@skkuverse/miniapp';
+import { useSupported } from '@skkuverse/miniapp/react';
 import { ListRow, Paragraph, useAdaptive } from '@skkuverse/ui';
 import { ARCHIVE_NOTICE, FESTIVAL, LINEUP, ROWS, type Row } from './festival';
 import { Marquee } from './marquee';
 import { ArchiveNotice, Card, Page } from './page';
 
-/** A tap is a haptic tick, then the row's action. A plain browser has no app to hand an in-app address to, so it stops after the tick. */
+/** A tap is a haptic tick, then the row's action. A call the app does not serve is skipped: a plain browser has no app to hand an address to. */
 export function tapRow(row: Row): void {
-  haptic('light');
-  if (!isInApp()) return;
-  if (row.action.kind === 'map') openMapPlace(row.action.place);
-  else openUrl(row.action.url);
+  if (Haptic.isSupported()) Haptic.impact('light');
+  if (row.action.kind === 'map') {
+    if (CampusMap.isSupported()) CampusMap.openPlace(row.action.place);
+  } else if (Link.isSupported()) {
+    Link.open(row.action.url);
+  }
 }
 
 export default function Home() {
-  useEffect(() => ready(), []);
   // The map row renders only where the app grants a map.
-  const rows = ROWS.filter((row) => row.action.kind !== 'map' || canOpenMap());
+  const canMap = useSupported(CampusMap);
+  const rows = ROWS.filter((row) => row.action.kind !== 'map' || canMap);
 
   return (
     <Page>

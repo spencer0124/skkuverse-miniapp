@@ -1,21 +1,21 @@
 import { createRoot } from 'react-dom/client';
 import { MiniappRoot } from '@skkuverse/miniapp/react';
-import { NOTIFY_METHODS } from '@skkuverse/miniapp/protocol';
-import { createFakeHost } from '@skkuverse/miniapp/testing';
+import { type FakeManifest } from '@skkuverse/miniapp/testing';
 import { SDSProvider } from '@skkuverse/ui';
 import '../../shared/host-panel.css';
+import { installDemoHost } from '../../shared/demo-host';
 import { mountHostPanel } from '../../shared/host-panel';
 import './style.css';
 import Home from './Home';
-import { MINIAPP_ID } from './festival';
+import manifest from '../public/skkuverse.json';
 import { sheetFor } from './panel';
 
-// The fake host stands in for the app and records every message. It installs before the page renders, as the app's bootstrap would.
-const host = new URLSearchParams(location.search).get('host') === 'none' ? null : createFakeHost({ capabilities: NOTIFY_METHODS });
-host?.install();
+// The fake host reads the manifest the package ships, so the page is granted what it declares and nothing else.
+// WHY: the page does not import `@skkuverse/miniapp/manifest`. Its zod build probes `new Function`, which a page CSP reports as a violation.
+const host = installDemoHost({ manifest: manifest as FakeManifest });
 
 createRoot(document.getElementById('screen')!).render(
-  <MiniappRoot id={MINIAPP_ID} browser="allow">
+  <MiniappRoot id="eskara-home" browser="allow">
     <SDSProvider>
       <Home />
     </SDSProvider>

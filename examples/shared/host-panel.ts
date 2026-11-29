@@ -23,27 +23,31 @@ export interface MethodNote {
 }
 
 export const METHOD_NOTES: Record<string, MethodNote> = {
+  'app.ready': { label: 'The page says it has drawn its first screen. The app then delivers the events it held.' },
+  'app.visibility': { label: 'The app tells the page it was hidden or shown again.' },
+  'share.open': { label: 'The page asks the app to open its share sheet.' },
   'haptic.impact': { label: 'The page asks for a tap of feedback.', effect: 'shake' },
   'link.open': { label: 'The page asks the app to open a link.', effect: 'sheet' },
   'map.openPlace': { label: 'The page asks the app to open the map.', effect: 'map' },
   response: { label: 'The app answers a request.' },
+  ack: { label: 'The app says it took a request and started the work.' },
 };
 
 /** The structural subset of a fake host log entry that the panel reads. */
 export type LogEntry =
-  | { from: 'page'; raw: string; message: { method: string; params?: unknown } | null }
+  | { from: 'page'; raw: string; message: { method: string; params?: unknown } | { cancel: unknown } | null }
   | { from: 'host'; event: string; data: unknown };
 
 /** The structural subset of the fake host that the panel uses. */
 export interface PanelHost {
   readonly log: readonly LogEntry[];
-  pause(): void;
-  resume(): void;
+  visibility(visible: boolean): void;
 }
 
 export function toPanelEntry(entry: LogEntry, at: number): PanelEntry {
   if (entry.from === 'host') return { direction: 'app-to-page', method: entry.event, params: entry.data, at };
   if (entry.message === null) return { direction: 'page-to-app', method: '(unparsed)', params: entry.raw, at };
+  if ('cancel' in entry.message) return { direction: 'page-to-app', method: 'cancel', params: entry.message.cancel, at };
   return { direction: 'page-to-app', method: entry.message.method, params: entry.message.params, at };
 }
 
@@ -130,8 +134,8 @@ export function mountHostPanel(options: PanelOptions): PanelHandle {
   list.setAttribute('aria-live', 'polite');
   const empty = el('p', 'hp-empty', host ? 'No messages yet.' : 'No host is installed, so the page sends nothing.');
   for (const [label, run] of [
-    ['Pause', () => host?.pause()],
-    ['Resume', () => host?.resume()],
+    ['Hide page', () => host?.visibility(false)],
+    ['Show page', () => host?.visibility(true)],
   ] as const) {
     const button = el('button', 'hp-button', label);
     button.type = 'button';

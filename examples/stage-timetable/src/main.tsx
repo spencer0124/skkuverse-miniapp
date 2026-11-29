@@ -1,12 +1,14 @@
 import { createRoot } from 'react-dom/client';
 import { MiniappRoot } from '@skkuverse/miniapp/react';
-import { NOTIFY_METHODS } from '@skkuverse/miniapp/protocol';
-import { createFakeHost } from '@skkuverse/miniapp/testing';
+import { type FakeManifest } from '@skkuverse/miniapp/testing';
 import { SDSProvider } from '@skkuverse/ui';
+import manifest from '../public/skkuverse.json';
+import { installDemoHost } from '../../shared/demo-host';
 import App from './App';
 
-const host = new URLSearchParams(location.search).get('host') === 'none' ? null : createFakeHost({ capabilities: NOTIFY_METHODS });
-host?.install();
+// The fake host reads the manifest the package ships, so the page is granted what it declares and nothing else.
+// WHY: the page does not import `@skkuverse/miniapp/manifest`. Its zod build probes `new Function`, which a page CSP reports as a violation.
+const host = installDemoHost({ manifest: manifest as FakeManifest });
 
 createRoot(document.getElementById('root')!).render(
   <MiniappRoot id="stage-timetable" browser="allow">

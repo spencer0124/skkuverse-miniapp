@@ -48,6 +48,8 @@ body {
   width: min(100%, 390px);
   height: min(720px, 72vh);
   overflow: hidden;
+  /* The shared game screens are position: fixed. Containing layout keeps them inside the frame. */
+  contain: layout;
   background: #073e32;
 }
 
