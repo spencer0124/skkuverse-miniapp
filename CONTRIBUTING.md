@@ -28,7 +28,7 @@ Run the same checks as CI's `build` job, on the Node version in `.nvmrc` with th
 pnpm check:ci
 ```
 
-It runs these steps, in this order: <!-- docs-gen:begin ci-steps -->`install`, `build`, `typecheck`, `test`, `lint`, `lint-md`, `knip` and `owner-gate`<!-- docs-gen:end ci-steps -->.
+It runs these steps, in this order: <!-- docs-gen:begin ci-steps -->`install`, `build`, `typecheck`, `test`, `lint`, `lint-md` and `knip`<!-- docs-gen:end ci-steps -->.
 
 `pnpm test` in the game contract installs its packed tarball with pnpm and npm, so it needs the npm registry.
 

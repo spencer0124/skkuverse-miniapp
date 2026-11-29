@@ -55,6 +55,7 @@ function literalText(node: ts.Node | undefined): string | undefined {
 
 /** `a.b.c` for a chain of plain names, and undefined for anything else. */
 function dotted(node: ts.Node): string | undefined {
+  if (ts.isParenthesizedExpression(node)) return dotted(node.expression);
   if (ts.isIdentifier(node)) return node.text;
   if (ts.isPropertyAccessExpression(node)) {
     const left = dotted(node.expression);
@@ -178,7 +179,9 @@ export function sdkDomainUses(sf: ts.SourceFile, domains: ReadonlySet<string>): 
   const namespaces = new Set<string>();
   const uses = new Map<string, Spot>();
   const use = (domain: string, at: ts.Node) => {
-    if (!uses.has(domain)) uses.set(domain, spotOf(sf, at));
+    const spot = spotOf(sf, at);
+    const first = uses.get(domain);
+    if (first === undefined || spot.line < first.line || (spot.line === first.line && spot.column < first.column)) uses.set(domain, spot);
   };
 
   for (const statement of sf.statements) {
@@ -222,6 +225,12 @@ export function sdkDomainUses(sf: ts.SourceFile, domains: ReadonlySet<string>): 
     if (ts.isImportSpecifier(parent) || ts.isImportClause(parent) || ts.isNamespaceImport(parent)) return false;
     // A type-only export is erased, so it calls nothing.
     if (ts.isExportSpecifier(parent) && (parent.isTypeOnly || parent.parent.parent.isTypeOnly)) return false;
+    if (ts.isExportSpecifier(parent)) {
+      // A module re-export names no local binding, and an SDK one is read above.
+      if (parent.parent.parent.moduleSpecifier !== undefined) return false;
+      return node === (parent.propertyName ?? parent.name);
+    }
+    if (ts.isTypeParameterDeclaration(parent) && parent.name === node) return false;
     if (ts.isQualifiedName(parent) || ts.isTypeQueryNode(parent) || ts.isTypeReferenceNode(parent)) return false;
     if ((ts.isParameter(parent) || ts.isVariableDeclaration(parent) || ts.isBindingElement(parent)) && parent.name === node) return false;
     if (ts.isBindingElement(parent) && parent.propertyName === node) return false;

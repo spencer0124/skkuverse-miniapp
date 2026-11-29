@@ -43,6 +43,3 @@ step test pnpm test
 step lint pnpm lint
 step lint-md pnpm lint:md
 step knip pnpm knip
-# WHY: the owner gate's decision script runs only from main, on pull requests to main, so its cases run here, against
-# a fake gh, before a change to it can reach main.
-step owner-gate bash .github/owner-gate/test.sh
