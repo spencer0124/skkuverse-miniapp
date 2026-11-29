@@ -13,7 +13,7 @@ audience: public
 
 ## Context
 
-This repository is public and publishes <!-- docs-gen:begin package-count -->six<!-- docs-gen:end package-count --> npm packages that every skkuverse miniapp imports or builds with. One person maintains it. So the guards have two jobs. They stop a mistake before it reaches npm, and they keep a stranger's pull request, or a compromised dependency, from reaching a token that can write.
+This repository is public and publishes <!-- docs-gen:begin package-count -->five<!-- docs-gen:end package-count --> npm packages that every skkuverse miniapp imports or builds with. One person maintains it. So the guards have two jobs. They stop a mistake before it reaches npm, and they keep a stranger's pull request, or a compromised dependency, from reaching a token that can write.
 
 `main` is the only long-lived branch. Every change reaches it through a pull request, from a short-lived branch such as `feat/<topic>` or from a fork. A pull request that builds on another one can target that one's branch, and it moves to `main` when its parent merges. No workflow publishes to npm. A maintainer publishes from a local checkout of `main`.
 

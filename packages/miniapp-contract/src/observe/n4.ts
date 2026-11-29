@@ -85,6 +85,20 @@ export async function judgeN4(visits: readonly Visit[], allowed: ReadonlySet<str
   };
   const checked = new Map<string, Outbound>();
   for (const visit of visits) {
+    for (const { directive, blocked, trigger } of visit.csp) {
+      if (directive === 'connect-src') {
+        once(
+          `csp ${directive} ${blocked}`,
+          `${trigger} connected to ${blocked || 'an address'}, which the production CSP refuses (connect-src). Declare its origin in the manifest's backend and name it in a VITE_* value in ${ENV_FILE}`,
+        );
+      } else {
+        once(
+          `csp ${directive} ${blocked}`,
+          `the production CSP blocked ${blocked || 'a resource'} (${directive}) during ${trigger}, so the page does not run as it would in production`,
+          'warn',
+        );
+      }
+    }
     for (const request of visit.outbound) {
       const origin = backendOrigin(request.url);
       if (!allowed.has(origin)) {

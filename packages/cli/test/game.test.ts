@@ -49,7 +49,7 @@ describe('checkApp for a game', () => {
     const findings = checkApp(game('a', {}, { project: 'game-a', host: 'a.example', hostReason: 'legacy' }));
     assert.deepEqual(findings.map((f) => [f.rule, f.level]), [['R4', 'warn']]);
     assert.equal(hostFor('a', { project: 'game-a' }, 'game'), 'a.game.skkuverse.com');
-    assert.equal(hostFor('a', { project: 'miniapp-a' }), 'a.mini.skkuverse.com');
+    assert.equal(hostFor('a', { project: 'miniapp-a' }, 'shell'), 'a.mini.skkuverse.com');
   });
 
   it('G2: posting to the bridge itself fails', () => {

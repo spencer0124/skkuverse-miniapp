@@ -32,9 +32,8 @@ const CLI_CHECK = 'packages/cli/src/check.ts';
 const CONTRACT_RULES = 'packages/miniapp-contract/src/rules.ts';
 const CLI_REPORT = 'packages/cli/src/report.ts';
 const SDK_DIR = 'packages/miniapp/src/sdk/';
-const HARNESS = 'packages/game-contract/src/harness.ts';
 
-const READING_ORDER = ['@skkuverse/miniapp', '@skkuverse/ui', '@skkuverse/tokens', '@skkuverse/miniapp-cli', '@skkuverse/game-contract'];
+const READING_ORDER = ['@skkuverse/miniapp', '@skkuverse/ui', '@skkuverse/tokens', '@skkuverse/miniapp-cli', '@skkuverse/miniapp-contract'];
 
 export const files = [
   'README.md',
@@ -46,7 +45,6 @@ export const files = [
   'docs/reference/miniapp-spec.md',
   'docs/reference/protocol.md',
   'packages/cli/README.md',
-  'packages/game-contract/README.md',
 ];
 
 const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
@@ -154,11 +152,6 @@ function tokenFiles() {
     .map((name) => name.replace(/\.ts$/, ''))
     .filter((name) => name !== 'index' && name !== 'css')
     .sort();
-}
-
-function minutes(ms) {
-  if (ms % 60000 !== 0) throw new Error(`${ms} ms is not a whole number of minutes`);
-  return word(ms / 60000);
 }
 
 const ROLES = { 5: { role: 'repository admin role', who: 'an admin' } };
@@ -377,13 +370,6 @@ export const transforms = {
   },
 
   engines: ({ package: dir }) => enginesPhrase(readJson(`packages/${dir}/package.json`).engines.node),
-
-  'runner-rules': () => sentenceList(literalUnion(HARNESS, 'RunnerRule').map(code)),
-
-  minutes: ({ name, form }) => {
-    const ms = name === 'test-timeout' ? numberConstant('packages/game-contract/vitest.shared.ts', 'testTimeout') : numberConstant('packages/game-contract/src/cli.ts', 'SESSION_TIMEOUT_MS');
-    return form === 'adjective' ? `${minutes(ms)}-minute` : `${minutes(ms)} minutes`;
-  },
 };
 
 /**

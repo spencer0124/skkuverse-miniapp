@@ -1,13 +1,16 @@
 import { spawnSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { build, type Plugin } from 'vite';
 
 const pkg = resolve(import.meta.dirname, '..');
 const fixtures = join(pkg, 'test', 'fixtures');
-const template = resolve(pkg, '../cli/templates/shell');
-/** Where the template's build goes: outside `templates/`, which `new` copies whole. */
-export const TEMPLATE_BUILD = join(pkg, 'node_modules', '.cache', 'miniapp-contract', 'template');
+const templates = resolve(pkg, '../cli/templates');
+/** Where each template's build goes: outside `templates/`, which `new` copies whole. */
+export const TEMPLATE_BUILD = {
+  shell: join(pkg, 'node_modules', '.cache', 'miniapp-contract', 'template'),
+  game: join(pkg, 'node_modules', '.cache', 'miniapp-contract', 'game-template'),
+} as const;
 
 function run(command: string, args: string[]): void {
   const result = spawnSync(command, args, { cwd: pkg, encoding: 'utf8' });
@@ -46,7 +49,17 @@ export default async function setup(): Promise<void> {
     for (const entry of readdirSync(fixtures, { withFileTypes: true })) {
       if (entry.isDirectory()) await buildPage(join(fixtures, entry.name), join(fixtures, entry.name, 'dist'));
     }
-    await buildPage(template, join(TEMPLATE_BUILD, 'dist'));
+    for (const presentation of ['shell', 'game'] as const) {
+      const dist = join(TEMPLATE_BUILD[presentation], 'dist');
+      await buildPage(join(templates, presentation), dist);
+      // `new` writes the id in; the template's own `__ID__` is not one the manifest accepts.
+      const manifest = join(dist, 'skkuverse.json');
+      const text = readFileSync(manifest, 'utf8').replaceAll('__ID__', 'template');
+      writeFileSync(manifest, text);
+      // The runner reads the source's manifest, as `ship` does, so the build's folder holds one in `public/`.
+      mkdirSync(join(TEMPLATE_BUILD[presentation], 'public'), { recursive: true });
+      writeFileSync(join(TEMPLATE_BUILD[presentation], 'public', 'skkuverse.json'), text);
+    }
   } finally {
     if (nodeEnv === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = nodeEnv;

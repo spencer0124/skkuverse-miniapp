@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createSocket } from 'node:dgram';
-import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, get, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -32,8 +32,9 @@ function contract(args: string[], env: NodeJS.ProcessEnv = process.env): Promise
   });
 }
 
+/** `--json` prints one array and nothing else, as `check --json` does; a run with nothing to say prints `[]`. */
 function parsed(run: Run) {
-  const findings = run.stdout.split('\n').filter(Boolean).map((line) => JSON.parse(line) as Record<string, string>);
+  const findings = run.status === 2 ? [] : (JSON.parse(run.stdout) as Record<string, string>[]);
   return { ...run, findings, rules: findings.map((f) => f.rule) };
 }
 
@@ -41,14 +42,23 @@ async function judge(dir: string, id?: string) {
   return parsed(await contract(['--dir', dir, ...(id ? ['--id', id] : []), '--json']));
 }
 
+const SHELL = { presentation: 'shell', capabilities: [], backend: { kind: 'none' }, shell: { bar: 'top', header: 'opaque', statusBar: 'dark', background: '#FFFFFF' } };
+const GAME = { presentation: 'game', capabilities: [], backend: { kind: 'none' } };
+
+/** A manifest the runner accepts, of the presentation `body` names. */
+const manifestOf = (body: Record<string, unknown>) => JSON.stringify({ id: 'page', ...body });
+
 /**
  * A built page with no bundler: `script` runs as its module. It marks `<html>`
- * the way `<MiniappRoot>` does outside the app, so N3 holds.
+ * the way `<MiniappRoot>` does outside the app, so N3 holds. `manifest` is the
+ * package's manifest, a shell page's by default.
  */
-function page(script: string, env?: string, files: Record<string, string> = {}): string {
+function page(script: string, env?: string, files: Record<string, string> = {}, manifest: Record<string, unknown> = SHELL): string {
   const dir = mkdtempSync(join(tmpdir(), 'miniapp-contract-page-'));
   mkdirSync(join(dir, 'dist', 'assets'), { recursive: true });
+  mkdirSync(join(dir, 'public'));
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, 'dist', name), text);
+  writeFileSync(join(dir, 'public', 'skkuverse.json'), manifestOf(manifest));
   writeFileSync(join(dir, 'dist', 'index.html'), '<!doctype html><html lang="en"><body><script type="module" src="/assets/index-a1b2c3d4.js"></script></body></html>');
   writeFileSync(join(dir, 'dist', 'assets', 'index-a1b2c3d4.js'), `document.documentElement.setAttribute('data-sv-chrome', '');\n${script}`);
   if (env !== undefined) writeFileSync(join(dir, '.env.production'), env);
@@ -59,6 +69,7 @@ function page(script: string, env?: string, files: Record<string, string> = {}):
 function repository(dir: string, entry: Record<string, unknown>, id = basename(dir)): string {
   const root = mkdtempSync(join(tmpdir(), 'miniapp-contract-repo-'));
   cpSync(join(dir, 'dist'), join(root, 'apps', id, 'dist'), { recursive: true });
+  cpSync(join(dir, 'public', 'skkuverse.json'), join(root, 'apps', id, 'public', 'skkuverse.json'));
   writeFileSync(join(root, 'deploy.config.json'), JSON.stringify({ apps: { [id]: { project: `miniapp-${id}`, ...entry } } }));
   return root;
 }
@@ -99,7 +110,6 @@ describe('the fixtures', () => {
     assert.deepEqual(run.rules, ['N1']);
     assert.deepEqual(run.findings[0], {
       id: 'n1-bad',
-      kind: 'app',
       rule: 'N1',
       level: 'error',
       message: 'a click on <a> "site" in / navigated to https://example.org/ with no link.open for it. Inside the app, leave the page through Link.open() or Link.handleClick()',
@@ -130,53 +140,259 @@ describe('the fixtures', () => {
     assert.equal(run.findings[1]!.spec, 'docs/reference/miniapp-spec.md#backend');
   });
 
-  test.concurrent('good keeps all four and prints nothing', async () => {
+  test.concurrent('good keeps every rule and has nothing to say', async () => {
     const run = await judge(fixture('good'));
-    assert.deepEqual({ status: run.status, stdout: run.stdout }, { status: 0, stdout: '' }, run.stderr);
+    assert.deepEqual({ status: run.status, stdout: run.stdout }, { status: 0, stdout: '[]\n' }, run.stderr);
   });
 
-  test.concurrent('the miniapp template keeps all four and prints nothing', async () => {
-    const run = await judge(TEMPLATE_BUILD, 'template');
-    assert.deepEqual({ status: run.status, stdout: run.stdout }, { status: 0, stdout: '' }, run.stderr);
+  test.concurrent('the miniapp template keeps every rule and has nothing to say', async () => {
+    const run = await judge(TEMPLATE_BUILD.shell, 'template');
+    assert.deepEqual({ status: run.status, stdout: run.stdout }, { status: 0, stdout: '[]\n' }, run.stderr);
   });
 });
 
-describe('a game under apps/', () => {
-  /** A repository whose apps/<id> holds a built page and the manifest `presentation` names. */
-  function withManifest(presentation: string): string {
-    const root = repository(fixture('good'), {}, 'good');
-    mkdirSync(join(root, 'apps', 'good', 'public'), { recursive: true });
-    writeFileSync(join(root, 'apps', 'good', 'public', 'skkuverse.json'), JSON.stringify({ presentation }));
+describe('a game', () => {
+  test.concurrent('game-good keeps every rule: it boots through bootGame, posts only what the app accepts and has no <MiniappRoot>', async () => {
+    const run = await judge(fixture('game-good'));
+    assert.deepEqual({ status: run.status, stdout: run.stdout }, { status: 0, stdout: '[]\n' }, run.stderr);
+  });
+
+  test.concurrent('the game template keeps every rule', async () => {
+    const run = await judge(TEMPLATE_BUILD.game, 'template');
+    assert.deepEqual({ status: run.status, stdout: run.stdout }, { status: 0, stdout: '[]\n' }, run.stderr);
+  });
+
+  test.concurrent('game-n6-bad breaks N6 and only N6, with the finding of a shell page that leaves with no link.open', async () => {
+    const run = await judge(fixture('game-n6-bad'));
+    assert.equal(run.status, 1, run.stderr);
+    assert.deepEqual(run.rules, ['N6']);
+    assert.deepEqual(run.findings[0], {
+      id: 'game-n6-bad',
+      rule: 'N6',
+      level: 'error',
+      message: 'a click on <a> "site" in / navigated to https://example.org/ with no link.open for it. Inside the app, leave the page through Link.open() or Link.handleClick()',
+      spec: 'docs/reference/miniapp-spec.md#page',
+    });
+  });
+
+  test.concurrent('a debug key a game reads in its production build breaks N6, and queryParams lists it as it does for N2', async () => {
+    const script = `const debug = new URLSearchParams(location.search).get('debug');
+document.body.append(debug ? 'debug on' : 'ready');
+window.ReactNativeWebView.postMessage('{"method":"app.ready","params":{}}');`;
+    const run = await judge(page(script, undefined, {}, GAME));
+    assert.equal(run.status, 1, run.stderr);
+    assert.deepEqual(run.rules, ['N6']);
+    assert.match(run.findings[0]!.message!, /query key "debug": with \?debug=1 the page shows other text \("debug on"\)/);
+  });
+
+  test.concurrent('game-p1-bad breaks P1 and only P1, naming the method the registry does not list', async () => {
+    const run = await judge(fixture('game-p1-bad'));
+    assert.equal(run.status, 1, run.stderr);
+    assert.deepEqual(run.rules, ['P1']);
+    assert.equal(
+      run.findings[0]!.message,
+      '/ posted game.over, which the app refuses: the method is not in the registry, or its params fail the method\'s guard. Send through the SDK, which builds only the messages the registry lists',
+    );
+    assert.equal(run.findings[0]!.spec, 'docs/reference/miniapp-spec.md#page');
+  });
+
+  test.concurrent('game-p2-bad breaks P2 and only P2: the page posts no app.ready', async () => {
+    const run = await judge(fixture('game-p2-bad'));
+    assert.equal(run.status, 1, run.stderr);
+    assert.deepEqual(run.rules, ['P2']);
+    assert.match(run.findings[0]!.message!, /^\/ posted no app\.ready after it loaded with the host present\. Boot through bootGame/);
+  });
+
+  test.concurrent('a shell page is not held to P2: it may post nothing', async () => {
+    const run = await judge(page(`document.body.append('quiet');`));
+    assert.deepEqual({ status: run.status, stdout: run.stdout }, { status: 0, stdout: '[]\n' }, run.stderr);
+  });
+
+  test.concurrent('a shell page that posts text the app cannot read breaks P1 too', async () => {
+    const script = `document.body.append('talks');
+window.ReactNativeWebView?.postMessage('not json');`;
+    const run = await judge(page(script));
+    assert.equal(run.status, 1, run.stderr);
+    assert.deepEqual(run.rules, ['P1']);
+    assert.match(run.findings[0]!.message!, /^\/ posted a message the app cannot read: not json\./);
+  });
+
+  test.concurrent('a game whose backend is http may call that origin, and N4 holds it to .env.production', async () => {
+    const script = `fetch('https://api.example.com/me').catch(() => {});
+document.body.append('me');
+window.ReactNativeWebView.postMessage('{"method":"app.ready","params":{}}');`;
+    const http = { ...GAME, backend: { kind: 'http', origins: ['https://api.example.com'] } };
+    const run = await judge(page(script, undefined, {}, http));
+    assert.equal(run.status, 1, run.stderr);
+    assert.deepEqual(run.rules, ['N4']);
+    assert.match(run.findings[0]!.message!, /^the load of \/ called https:\/\/api\.example\.com\/me, an origin that no VITE_\* value/);
+  });
+
+  test.concurrent('a game is served under the game headers, so a connection they refuse (connect-src) is an N4 finding', async () => {
+    const script = `fetch('https://api.example.com/me').catch(() => {});
+document.body.append('me');
+window.ReactNativeWebView.postMessage('{"method":"app.ready","params":{}}');`;
+    const run = await judge(page(script, undefined, {}, GAME));
+    assert.equal(run.status, 1, run.stderr);
+    assert.deepEqual(run.rules, ['N4']);
+    assert.equal(run.findings[0]!.level, 'error');
+    assert.match(run.findings[0]!.message!, /^the load of \/ connected to https:\/\/api\.example\.com\/me, which the production CSP refuses \(connect-src\)/);
+  });
+
+  test.concurrent('a resource another directive refuses (img-src) is a warning, not a runner error', async () => {
+    const script = `new Image().src = 'https://img.example.com/a.png';
+document.body.append('img');
+window.ReactNativeWebView.postMessage('{"method":"app.ready","params":{}}');`;
+    const run = await judge(page(script, undefined, {}, GAME));
+    assert.equal(run.status, 0, run.stderr);
+    assert.deepEqual(run.findings.map((f) => [f.rule, f.level]), [['N4', 'warn']]);
+    assert.match(run.findings[0]!.message!, /^the production CSP blocked https:\/\/img\.example\.com\/a\.png \(img-src\) during the load of \//);
+  });
+
+  test.concurrent('a script the CSP blocks in a game is still a runner error', async () => {
+    const script = `document.body.append(String(eval('1 + 1')));
+window.ReactNativeWebView.postMessage('{"method":"app.ready","params":{}}');`;
+    const run = await judge(page(script, undefined, {}, GAME));
+    assert.deepEqual({ status: run.status, stdout: run.stdout }, { status: 2, stdout: '' });
+    assert.match(run.stderr, /the production CSP blocked eval \(script-src\) during the load of \//);
+  });
+
+  test.concurrent('a game that sends app.ready only from a click handler breaks P2: the app holds its events until it hears it', async () => {
+    const script = `const start = document.createElement('button');
+start.textContent = 'start';
+start.onclick = () => window.ReactNativeWebView.postMessage('{"method":"app.ready","params":{}}');
+document.body.append(start);`;
+    const run = await judge(page(script, undefined, {}, GAME));
+    assert.equal(run.status, 1, run.stderr);
+    assert.deepEqual(run.rules, ['P2']);
+  });
+
+  /** A game that is ready at load and posts `bad` when the app sends `event`. */
+  const gameThatPostsOn = (event: string, bad = 'not json') => `window.ReactNativeWebView.postMessage('{"method":"app.ready","params":{}}');
+window.addEventListener('skkuverse:message', (e) => { if (e.detail.event === ${JSON.stringify(event)}) window.ReactNativeWebView.postMessage(${JSON.stringify(bad)}); });`;
+
+  test.concurrent('a game whose back handler posts a message the app cannot read breaks P1', async () => {
+    const run = await judge(page(gameThatPostsOn('app.back'), undefined, {}, GAME));
+    assert.equal(run.status, 1, run.stderr);
+    assert.deepEqual(run.rules, ['P1']);
+    assert.match(run.findings[0]!.message!, /^\/ posted a message the app cannot read: not json\./);
+  });
+
+  test.concurrent('a game whose pause handler posts a method the registry does not list breaks P1', async () => {
+    const bad = '{"id":"over-1","method":"game.over","params":{}}';
+    const run = await judge(page(gameThatPostsOn('app.visibility', bad), undefined, {}, GAME));
+    assert.equal(run.status, 1, run.stderr);
+    assert.deepEqual(run.rules, ['P1']);
+    assert.match(run.findings[0]!.message!, /^\/ posted game\.over, which the app refuses/);
+  });
+
+  test.concurrent('a shell page gets no host events, so the same handler is not run', async () => {
+    const run = await judge(page(gameThatPostsOn('app.back')));
+    assert.deepEqual({ status: run.status, stdout: run.stdout }, { status: 0, stdout: '[]\n' }, run.stderr);
+  });
+
+  test.concurrent('a game is not judged on N3: the same build as a shell page leaves <html> unmarked', async () => {
+    const asGame = await judge(fixture('game-good'));
+    assert.deepEqual(asGame.rules, []);
+    const dir = mkdtempSync(join(tmpdir(), 'miniapp-contract-as-shell-'));
+    cpSync(join(fixture('game-good'), 'dist'), join(dir, 'dist'), { recursive: true });
+    mkdirSync(join(dir, 'public'));
+    writeFileSync(join(dir, 'public', 'skkuverse.json'), manifestOf(SHELL));
+    const asShell = await judge(dir, 'as-shell');
+    assert.ok(asShell.rules.includes('N3'), JSON.stringify(asShell.findings));
+  });
+
+  test.concurrent('a page that posts link.open with a url that is not http is a P1 finding, not a runner error', async () => {
+    const run = await judge(page(`window.ReactNativeWebView.postMessage('{"id":"a","method":"link.open","params":{"url":"javascript:alert(1)"}}');
+document.body.append('x');`));
+    assert.equal(run.status, 1, run.stderr);
+    assert.deepEqual(run.rules, ['P1']);
+    assert.match(run.findings[0]!.message!, /^\/ posted link\.open, which the app refuses/);
+  });
+
+  test.concurrent('the same fetch from a shell page is judged, because the shell headers do not refuse it', async () => {
+    const run = await judge(page(`fetch('https://api.example.com/me').catch(() => {}); document.body.append('me');`));
+    assert.equal(run.status, 1, run.stderr);
+    assert.deepEqual(run.rules, ['N4']);
+  });
+
+  test.concurrent('a game that loops for ever on the first press is a runner error, not a hang', async () => {
+    const script = `const start = document.createElement('button');
+start.textContent = 'start';
+start.onclick = () => { for (;;); };
+document.body.append(start);
+window.ReactNativeWebView.postMessage('{"method":"app.ready","params":{}}');`;
+    const started = Date.now();
+    const run = await judge(page(script, undefined, {}, GAME));
+    assert.deepEqual({ status: run.status, stdout: run.stdout }, { status: 2, stdout: '' });
+    assert.match(run.stderr, /did not answer the runner for 10 s, so it is stuck or too busy to judge/);
+    assert.ok(Date.now() - started < 60_000, 'the runner gave up in time');
+  });
+});
+
+describe('one run holds both presentations', () => {
+  /** A repository whose apps/ holds a copy of each build in `builds`, by id. */
+  function repositoryOf(builds: Record<string, string>): string {
+    const root = mkdtempSync(join(tmpdir(), 'miniapp-contract-repo-'));
+    const apps: Record<string, unknown> = {};
+    for (const [id, dir] of Object.entries(builds)) {
+      cpSync(join(dir, 'dist'), join(root, 'apps', id, 'dist'), { recursive: true });
+      cpSync(join(dir, 'public', 'skkuverse.json'), join(root, 'apps', id, 'public', 'skkuverse.json'));
+      apps[id] = { project: `${dir.includes('game') ? 'game' : 'miniapp'}-${id}` };
+    }
+    writeFileSync(join(root, 'deploy.config.json'), JSON.stringify({ apps }));
     return root;
   }
 
-  test('is left out of the packages the runner judges, and refused when named', async () => {
-    const root = withManifest('game');
-    const all = await contract(['--root', root, '--json']);
-    assert.equal(all.status, 0, all.stderr);
-    assert.equal(all.stdout, '');
-    const named = await contract(['--root', root, 'good', '--json']);
-    assert.equal(named.status, 2);
-    assert.match(named.stderr, /good is a game, and miniapp-contract judges shell pages/);
-    const folder = await contract(['--dir', join(root, 'apps', 'good'), '--json']);
-    assert.equal(folder.status, 2);
-    assert.match(folder.stderr, /is a game/);
+  test('a shell page and a game under apps/ are judged together, and one report names each', async () => {
+    const root = repositoryOf({ good: fixture('good'), 'game-good': fixture('game-good') });
+    const run = parsed(await contract(['--root', root, '--json']));
+    assert.deepEqual({ status: run.status, stdout: run.stdout }, { status: 0, stdout: '[]\n' }, run.stderr);
   });
 
-  test('is told from the manifest of its build when it has no public/ folder', async () => {
-    const root = repository(fixture('good'), {}, 'good');
-    writeFileSync(join(root, 'apps', 'good', 'dist', 'skkuverse.json'), JSON.stringify({ presentation: 'game' }));
-    const named = await contract(['--root', root, 'good', '--json']);
-    assert.equal(named.status, 2);
-    assert.match(named.stderr, /good is a game/);
-    const folder = await contract(['--dir', join(root, 'apps', 'good'), '--json']);
-    assert.equal(folder.status, 2);
-    assert.match(folder.stderr, /is a game/);
+  test('every finding of the run is in one array, each with its package id', async () => {
+    const root = repositoryOf({ 'n1-bad': fixture('n1-bad'), 'game-p2-bad': fixture('game-p2-bad'), 'game-n6-bad': fixture('game-n6-bad') });
+    const run = parsed(await contract(['--root', root, '--json']));
+    assert.equal(run.status, 1, run.stderr);
+    assert.deepEqual(run.findings.map((f) => [f.id, f.rule]), [['game-n6-bad', 'N6'], ['game-p2-bad', 'P2'], ['n1-bad', 'N1']]);
   });
 
-  test('is judged when its manifest says shell', async () => {
-    const run = parsed(await contract(['--root', withManifest('shell'), '--json']));
-    assert.equal(run.status, 0, run.stderr);
+  test('the text report names the package and the rule of each finding, and a package that keeps them', async () => {
+    const root = repositoryOf({ good: fixture('good'), 'game-p2-bad': fixture('game-p2-bad') });
+    const run = await contract(['--root', root]);
+    assert.equal(run.status, 1, run.stderr);
+    assert.match(run.stdout, /^✗ game-p2-bad P2 \/ posted no app\.ready/m);
+    assert.match(run.stdout, /^✓ good$/m);
+  });
+
+  test('a game that keeps every rule prints its check mark and nothing else', async () => {
+    const root = repositoryOf({ 'game-good': fixture('game-good') });
+    const run = await contract(['--root', root, 'game-good']);
+    assert.deepEqual({ status: run.status, stdout: run.stdout }, { status: 0, stdout: '✓ game-good\n' }, run.stderr);
+  });
+
+  test('a package with no manifest is not judged: the runner cannot tell which rules apply', async () => {
+    const dir = page(`document.body.append('x');`);
+    rmSync(join(dir, 'public', 'skkuverse.json'));
+    const run = await contract(['--dir', dir, '--id', 'bare', '--json']);
+    assert.deepEqual({ status: run.status, stdout: run.stdout }, { status: 2, stdout: '' });
+    assert.match(run.stderr, /bare has no manifest: public\/skkuverse\.json does not exist/);
+  });
+
+  test('a manifest that does not parse is not judged, and the error names the problem', async () => {
+    const dir = page(`document.body.append('x');`, undefined, {}, { presentation: 'game' });
+    writeFileSync(join(dir, 'public', 'skkuverse.json'), JSON.stringify({ presentation: 'game' }));
+    const run = await contract(['--dir', dir, '--id', 'thin', '--json']);
+    assert.deepEqual({ status: run.status, stdout: run.stdout }, { status: 2, stdout: '' });
+    assert.match(run.stderr, /thin: .*skkuverse\.json does not parse: invalid manifest/);
+  });
+
+  test('the manifest of public/ decides the rules, as it does for ship, and the copy in dist/ is not read', async () => {
+    const dir = page(`document.body.append('x');`, undefined, {}, GAME);
+    writeFileSync(join(dir, 'dist', 'skkuverse.json'), manifestOf(SHELL));
+    const run = parsed(await contract(['--dir', dir, '--id', 'pub', '--json']));
+    assert.equal(run.status, 1, run.stderr);
+    assert.deepEqual(run.rules, ['P2'], 'read as a game, which the app expects app.ready from');
   });
 });
 
@@ -193,6 +409,8 @@ describe('N4 CORS', () => {
   const visitCalling = (url: string, method = 'PUT', preflightHeaders = ['authorization']): Visit => ({
     path: '/',
     posted: [],
+    loaded: [],
+    csp: [],
     departures: [],
     outbound: [{ url, method, preflightHeaders, transport: 'http', trigger: 'the load of /' }],
     requests: [],
@@ -355,7 +573,7 @@ document.body.append('rtc');`;
       const socket = `${backend.origin.replace('http:', 'ws:')}/live`;
       const run = await judge(page(`new WebSocket(${JSON.stringify(socket)}); document.body.append('live');`, `VITE_LIVE_URL=${socket}\n`));
       assert.deepEqual(backend.upgrades, []);
-      assert.deepEqual({ status: run.status, stdout: run.stdout }, { status: 0, stdout: '' }, run.stderr);
+      assert.deepEqual({ status: run.status, stdout: run.stdout }, { status: 0, stdout: '[]\n' }, run.stderr);
     } finally {
       await backend.close();
     }
@@ -381,7 +599,7 @@ describe('N4 judges every load', () => {
 
 describe('the server', () => {
   test('answers a request target it cannot read as a path, and keeps serving', async () => {
-    const { server, origin } = await serve(join(fixture('good'), 'dist'));
+    const { server, origin } = await serve(join(fixture('good'), 'dist'), { presentation: 'shell', backend: { kind: 'none' } });
     const status = (path: string) =>
       new Promise<number | undefined>((done, fail) => get(`${origin}${path}`, (response) => done(response.resume().statusCode)).on('error', fail));
     try {
@@ -431,7 +649,7 @@ afterWork(() => {
   document.body.append('ready');
 });`;
     const run = await judge(page(script));
-    assert.deepEqual({ status: run.status, stdout: run.stdout }, { status: 0, stdout: '' }, run.stderr);
+    assert.deepEqual({ status: run.status, stdout: run.stdout }, { status: 0, stdout: '[]\n' }, run.stderr);
   });
 
   test.concurrent('a change at the end of queued work starts the quiet window over, so a root marked 100 ms later keeps N3', async () => {
@@ -441,7 +659,7 @@ afterWork(() => {
   setTimeout(() => document.documentElement.setAttribute('data-sv-chrome', ''), 100);
 });`;
     const run = await judge(page(script));
-    assert.deepEqual({ status: run.status, stdout: run.stdout }, { status: 0, stdout: '' }, run.stderr);
+    assert.deepEqual({ status: run.status, stdout: run.stdout }, { status: 0, stdout: '[]\n' }, run.stderr);
   });
 
   test.concurrent('a debug key whose text appears after 600 ms of queued work breaks N2', async () => {
@@ -501,6 +719,8 @@ describe('runner errors exit 2', () => {
   test('a page the production CSP blocks is not judged', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'miniapp-contract-csp-'));
     mkdirSync(join(dir, 'dist', 'assets'), { recursive: true });
+    mkdirSync(join(dir, 'public'));
+    writeFileSync(join(dir, 'public', 'skkuverse.json'), manifestOf(SHELL));
     writeFileSync(join(dir, 'dist', 'index.html'), '<!doctype html><html lang="en"><body><script type="module" src="/assets/index-a1b2c3d4.js"></script></body></html>');
     writeFileSync(join(dir, 'dist', 'assets', 'index-a1b2c3d4.js'), "document.body.append(String(eval('1 + 1')));");
     const run = await contract(['--dir', dir, '--id', 'csp', '--json']);

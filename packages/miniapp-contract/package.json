@@ -1,7 +1,7 @@
 {
   "name": "@skkuverse/miniapp-contract",
   "version": "0.0.0",
-  "description": "Opens a built skkuverse miniapp in Chromium under the production headers and judges the spec's runtime rules N1 to N4.",
+  "description": "Opens a built skkuverse miniapp or game in Chromium under the production headers and judges the spec's runtime rules.",
   "license": "Apache-2.0",
   "type": "module",
   "bin": {

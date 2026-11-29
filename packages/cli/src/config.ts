@@ -31,7 +31,7 @@ export interface DeployConfig {
 
 export const CONFIG_FILE = 'deploy.config.json';
 
-export function hostFor(id: string, entry: AppConfig | undefined, presentation: Presentation = 'shell'): string {
+export function hostFor(id: string, entry: AppConfig | undefined, presentation: Presentation): string {
   return entry?.host ?? `${id}.${HOST_SUFFIX[presentation]}`;
 }
 

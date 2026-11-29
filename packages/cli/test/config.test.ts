@@ -75,7 +75,7 @@ describe('loadConfig', () => {
   });
 
   it('serves a shell page at mini.skkuverse.com and a game at game.skkuverse.com, unless the entry names a host', () => {
-    assert.equal(hostFor('a', { project: 'miniapp-a' }), 'a.mini.skkuverse.com');
+    assert.equal(hostFor('a', { project: 'miniapp-a' }, 'shell'), 'a.mini.skkuverse.com');
     assert.equal(hostFor('a', undefined, 'shell'), 'a.mini.skkuverse.com');
     assert.equal(hostFor('a', { project: 'game-a' }, 'game'), 'a.game.skkuverse.com');
     assert.equal(hostFor('a', { project: 'p', host: 'x.example' }, 'game'), 'x.example');

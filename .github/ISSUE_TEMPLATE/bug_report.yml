@@ -15,7 +15,7 @@ body:
         - "@skkuverse/ui"
         - "@skkuverse/tokens"
         - "@skkuverse/miniapp-cli"
-        - "@skkuverse/game-contract"
+        - "@skkuverse/miniapp-contract"
         - Not sure
     validations:
       required: true

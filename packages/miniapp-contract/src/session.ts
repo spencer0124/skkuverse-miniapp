@@ -13,14 +13,20 @@ import type { AddressInfo } from 'node:net';
 import type { Duplex } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, type Browser, type BrowserContext, type Locator, type Page, type Request } from 'playwright';
-import { CAPABILITIES, hostBootstrapScript, parseMessage, resolveCapabilities } from '@skkuverse/miniapp/protocol';
+import { CAPABILITIES, hostBootstrapScript, hostDeliverScript, parseMessage, resolveCapabilities, type HostMessage } from '@skkuverse/miniapp/protocol';
 import { IPHONE_VIEWPORT } from '@skkuverse/miniapp/testing';
+import type { PageKind } from '@skkuverse/miniapp-cli/platform';
 import { serve } from './serve.ts';
 
-/** A message the page posted to the host, its request id left out so two loads compare. */
+/**
+ * A message the page posted to the host, its request id left out so two loads compare. `method` is `?` for text the
+ * app cannot read, with that text as `params`, and `parses` is false for it and for a request the app answers with
+ * `invalid_params`: a method the registry does not list, or params its guard refuses.
+ */
 export interface Posted {
   method: string;
   params: unknown;
+  parses: boolean;
 }
 
 type Trigger = string;
@@ -52,9 +58,21 @@ export type Unjudged =
   /** An `RTCPeerConnection` the page created, whose UDP Chromium does not send under the runner. */
   | { kind: 'webrtc'; iceServers: string[]; trigger: Trigger };
 
+/** A violation of the production CSP the page's document reported, from a directive other than `script-src`. */
+export interface CspViolation {
+  directive: string;
+  /** The URL the policy refused, or empty when the report names none. */
+  blocked: string;
+  trigger: Trigger;
+}
+
 export interface Visit {
   path: string;
+  /** Everything the page posted in this visit: its loads, the host events and the clicks. */
   posted: Posted[];
+  /** What the page had posted by the end of its first load, before the runner delivered an event or clicked. */
+  loaded: Posted[];
+  csp: CspViolation[];
   departures: Departure[];
   outbound: Outbound[];
   /** Every fetch, XHR, EventSource and WebSocket address the page asked for, same-origin ones included, in order. */
@@ -70,7 +88,19 @@ export interface Visit {
 export interface VisitOptions {
   host: boolean;
   click: boolean;
+  /** Deliver the events a game gets from the app after the first load. */
+  events?: boolean;
 }
+
+/**
+ * What the app does to a game that is running: hides it, shows it again and presses Android's back button. The runner
+ * delivers each through the host's own `receive`, as the app does, so a handler that posts a message is judged.
+ */
+const GAME_EVENTS: readonly { label: string; message: HostMessage }[] = [
+  { label: 'the app hiding the page', message: { event: 'app.visibility', data: { visible: false } } },
+  { label: 'the app showing the page', message: { event: 'app.visibility', data: { visible: true } } },
+  { label: "the app's back button", message: { event: 'app.back', data: {} } },
+];
 
 const BINDING = '__miniappContract';
 const CLICKABLE = 'a[href], button, [role="button"], input[type="button"], input[type="submit"]';
@@ -80,6 +110,8 @@ const QUIET_MS = 150;
 const SETTLE_MAX_MS = 3_000;
 const CLICK_TIMEOUT_MS = 1_500;
 const LOAD_TIMEOUT_MS = 15_000;
+/** How long a page may leave a question of the runner's unanswered before the runner gives up on it. */
+const RESPONSE_TIMEOUT_MS = 10_000;
 /** The pinned clock: any fixed instant works, as long as every load sees the same one. */
 const FIXED_TIME = Date.UTC(2026, 2, 2, 3, 0, 0);
 /** The iPhone the `granted` preset's viewport was measured on. */
@@ -169,8 +201,7 @@ const INSTRUMENT = `(function () {
   report('ready', '');
 })();`;
 
-function hostScript(): string {
-  const presentation = 'game';
+function hostScript({ presentation }: PageKind): string {
   const viewport = IPHONE_VIEWPORT;
   const capabilities = resolveCapabilities(CAPABILITIES, CAPABILITIES);
   return `if (window.top === window) {
@@ -244,27 +275,32 @@ async function launch(proxy: string): Promise<Browser> {
 export class Session {
   private readonly browser: Browser;
   private readonly servers: Server[];
+  private readonly kind: PageKind;
   readonly origin: string;
+  get presentation(): PageKind['presentation'] {
+    return this.kind.presentation;
+  }
   /** Everything stopped and not judged, by every visit of this session, N2's and N3's included. */
   readonly unjudged: Unjudged[];
   /** Every visit of this session, in order, N2's and N3's included. */
   readonly visits: Visit[] = [];
 
-  private constructor(browser: Browser, servers: Server[], origin: string, unjudged: Unjudged[]) {
+  private constructor(browser: Browser, servers: Server[], origin: string, unjudged: Unjudged[], kind: PageKind) {
     this.browser = browser;
+    this.kind = kind;
     this.servers = servers;
     this.origin = origin;
     this.unjudged = unjudged;
   }
 
-  static async open(dist: string): Promise<Session> {
-    const { server, origin } = await serve(dist);
+  static async open(dist: string, kind: PageKind): Promise<Session> {
+    const { server, origin } = await serve(dist, kind);
     const servers = [server];
     const unjudged: Unjudged[] = [];
     try {
       const proxy = await guard((target) => unjudged.push({ kind: 'refused', target, trigger: 'the browser itself' }));
       servers.push(proxy.server);
-      return new Session(await launch(proxy.url), servers, origin, unjudged);
+      return new Session(await launch(proxy.url), servers, origin, unjudged, kind);
     } catch (error) {
       await Promise.all(servers.map(close));
       throw error;
@@ -276,9 +312,9 @@ export class Session {
     await Promise.all(this.servers.map(close));
   }
 
-  async visit(path: string, { host, click }: VisitOptions): Promise<Visit> {
+  async visit(path: string, { host, click, events = false }: VisitOptions): Promise<Visit> {
     const { origin, unjudged } = this;
-    const visit: Visit = { path, posted: [], departures: [], outbound: [], requests: [], cookieAsks: [], routes: [], text: '', rootMarked: false, unclicked: 0 };
+    const visit: Visit = { path, posted: [], loaded: [], csp: [], departures: [], outbound: [], requests: [], cookieAsks: [], routes: [], text: '', rootMarked: false, unclicked: 0 };
     const routes = new Set<string>();
     const addRoute = (pathname: string) => {
       if (isPage(pathname)) routes.add(pathname);
@@ -286,7 +322,7 @@ export class Session {
     let trigger: Trigger = `the load of ${path}`;
     let quietSince = Date.now();
     let ready = false;
-    let blockedByCsp: string | undefined;
+    let scriptBlocked: string | undefined;
     let page: Page | undefined;
 
     const proxy = await guard((target) => {
@@ -304,7 +340,11 @@ export class Session {
         if (kind === 'post') visit.posted.push(posted(payload));
         if (kind === 'csp') {
           const { directive, blocked } = JSON.parse(payload) as { directive: string; blocked: string };
-          blockedByCsp ??= `the production CSP blocked ${blocked || 'a script'} (${directive}) during ${trigger}, so the page does not run as it would in production`;
+          if (directive === 'script-src' || directive.startsWith('script-src-')) {
+            scriptBlocked ??= `the production CSP blocked ${blocked || 'a script'} (${directive}) during ${trigger}, so the page does not run as it would in production`;
+          } else {
+            visit.csp.push({ directive, blocked, trigger });
+          }
         }
         if (kind === 'cookies') {
           const { url, how } = JSON.parse(payload) as { url: string; how: CookieAsk['how'] };
@@ -313,7 +353,7 @@ export class Session {
         if (kind === 'webrtc') unjudged.push({ kind: 'webrtc', iceServers: JSON.parse(payload) as string[], trigger });
       });
       await context.addInitScript(INSTRUMENT);
-      if (host) await context.addInitScript(hostScript());
+      if (host) await context.addInitScript(hostScript(this.kind));
       await context.clock.setFixedTime(FIXED_TIME);
       await context.route('**/*', async (route) => {
         const request = route.request();
@@ -346,6 +386,18 @@ export class Session {
         },
       );
 
+      /**
+       * Whatever asks the page a question waits on its main thread, so a page stuck in a loop would hold the runner
+       * for ever. The runner gives up on it with an error instead.
+       */
+      const responsive = <T>(question: Promise<T>): Promise<T> => {
+        const cancel = new AbortController();
+        const stalled = delay(RESPONSE_TIMEOUT_MS, undefined, { ref: false, signal: cancel.signal }).then(() => {
+          throw new RunnerError(`${path} did not answer the runner for ${RESPONSE_TIMEOUT_MS / 1000} s, so it is stuck or too busy to judge`);
+        });
+        return Promise.race([question, stalled]).finally(() => cancel.abort());
+      };
+
       /** True when the page ran out of queued work with no new signal before `deadline`. */
       const idle = async (deadline: number) => {
         const since = quietSince;
@@ -370,7 +422,7 @@ export class Session {
           if (Date.now() - quietSince >= QUIET_MS && (await idle(deadline))) break;
           await delay(25);
         }
-        if (blockedByCsp) throw new RunnerError(blockedByCsp);
+        if (scriptBlocked) throw new RunnerError(scriptBlocked);
       };
       const load = async () => {
         quietSince = Date.now();
@@ -381,34 +433,49 @@ export class Session {
       page = await context.newPage();
       await load();
       if (!ready) throw new RunnerError(`the runner's instrumentation did not start in ${path}`);
-      visit.text = await page.evaluate(() => document.body?.innerText ?? '');
-      if (!host) visit.rootMarked = await page.evaluate(() => document.documentElement.hasAttribute('data-sv-chrome'));
+      visit.text = await responsive(page.evaluate(() => document.body?.innerText ?? ''));
+      if (!host) visit.rootMarked = await responsive(page.evaluate(() => document.documentElement.hasAttribute('data-sv-chrome')));
+      visit.loaded = [...visit.posted];
+      /** Closes what the last step opened, and loads `path` again when the step moved the page off it. */
+      const recover = async () => {
+        for (const other of context!.pages()) if (other !== page) await other.close();
+        const now = new URL(page!.url());
+        if (now.origin !== origin || `${now.pathname}${now.search}` !== path) {
+          if (now.origin === origin) addRoute(now.pathname);
+          trigger = `the load of ${path}`;
+          await load();
+        }
+      };
+      if (events) {
+        for (const { label, message } of GAME_EVENTS) {
+          trigger = `${label} in ${path}`;
+          quietSince = Date.now();
+          await responsive(page.evaluate(hostDeliverScript(origin, message)));
+          await settle();
+          await recover();
+        }
+        trigger = `the load of ${path}`;
+      }
       if (click) {
         for (let index = 0; ; index++) {
           const targets = page.locator(CLICKABLE);
-          const count = await targets.count();
+          const count = await responsive(targets.count());
           if (index >= count) break;
           if (index >= MAX_CLICKS) {
             visit.unclicked = count - index;
             break;
           }
-          await linkedRoutes(page, origin, addRoute);
+          await responsive(linkedRoutes(page, origin, addRoute));
           const target = targets.nth(index);
-          if (!(await target.isVisible()) || !(await target.isEnabled())) continue;
-          trigger = `a click on ${await describe(target)} in ${path}`;
+          if (!(await responsive(target.isVisible())) || !(await responsive(target.isEnabled()))) continue;
+          trigger = `a click on ${await responsive(describe(target))} in ${path}`;
           quietSince = Date.now();
           await target.click({ timeout: CLICK_TIMEOUT_MS }).catch(() => {});
           await settle();
-          for (const other of context.pages()) if (other !== page) await other.close();
-          const now = new URL(page.url());
-          if (now.origin !== origin || `${now.pathname}${now.search}` !== path) {
-            if (now.origin === origin) addRoute(now.pathname);
-            trigger = `the load of ${path}`;
-            await load();
-          }
+          await recover();
         }
       }
-      await linkedRoutes(page, origin, addRoute);
+      await responsive(linkedRoutes(page, origin, addRoute));
       visit.routes = [...routes];
       this.visits.push(visit);
       return visit;
@@ -440,8 +507,9 @@ async function untilIdle(): Promise<string | undefined> {
 
 function posted(raw: string): Posted {
   const message = parseMessage(raw);
-  if (message === null) return { method: '?', params: raw };
-  return 'cancel' in message ? { method: 'cancel', params: message.cancel } : { method: message.method, params: message.params };
+  if (message === null) return { method: '?', params: raw, parses: false };
+  if ('cancel' in message) return { method: 'cancel', params: message.cancel, parses: true };
+  return { method: message.method, params: message.params, parses: message.params !== null };
 }
 
 /** Playwright's `request.frame()` throws for a popup's first navigation, which is issued before the popup's frame exists. */
@@ -492,8 +560,8 @@ async function describe(target: Locator): Promise<string> {
   });
 }
 
-export async function withSession<T>(dist: string, work: (session: Session) => Promise<T>): Promise<T> {
-  const session = await Session.open(dist);
+export async function withSession<T>(dist: string, kind: PageKind, work: (session: Session) => Promise<T>): Promise<T> {
+  const session = await Session.open(dist, kind);
   try {
     return await work(session);
   } finally {
@@ -510,7 +578,7 @@ export async function crawl(session: Session): Promise<Crawl> {
   const routes = ['/'];
   const visits: Visit[] = [];
   for (let next = 0; next < routes.length && visits.length < MAX_ROUTES; next++) {
-    const visit = await session.visit(routes[next]!, { host: true, click: true });
+    const visit = await session.visit(routes[next]!, { host: true, click: true, events: session.presentation === 'game' });
     visits.push(visit);
     for (const route of visit.routes) if (!routes.includes(route)) routes.push(route);
   }
