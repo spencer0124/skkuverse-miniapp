@@ -1,5 +1,57 @@
 # @skkuverse/miniapp
 
+## 0.5.0
+
+### Minor Changes
+
+- db76348: Every miniapp, game or not, is one kind of package described by one manifest, and the app draws only its bar. This release is breaking. A `0.4.x` range never resolves to it, and every page migrates once.
+
+  **Domains replace the flat functions.** The SDK exports `App`, `Haptic`, `Link`, `CampusMap`, `Miniapp`, `Share`, `Analytics`, `Shell`, `Viewport`, `Backend`, `Ads` and `Leaderboard`. Each call is one wire method: `Haptic.impact()`, `Link.open()`, `Share.open()`, `CampusMap.openPlace()`, `Backend.call()`, `Ads.showRewarded()`, `Leaderboard.open()`. The flat `haptic`, `openUrl`, `handleLinkClick`, `openMapPlace`, `canOpenMap`, `openMiniapp`, `canOpenMiniapp`, `share`, `canShare`, `track`, `ready`, `setShell`, `getViewport`, `onViewportChange`, `getCapabilities`, `hasCapability`, `isInApp`, `notify`, `request` and `onEvent` are gone. `App.subscribe(event, handler)` and `Viewport.subscribe(handler)` return the unsubscribe function. The map domain is `CampusMap`, so importing it does not shadow the built-in `Map`.
+
+  **A page awaits `App.ready()` once.** It resolves with `HostInfo` when the injected host object exists, however late, and sends `app.ready`. It rejects with `unsupported` after 10 s with no host, and the SDK keeps looking, so a host that appears later is connected. `MiniappRoot` and `bootGame` call it for the page. The host holds every event until it hears `app.ready`.
+
+  **Every call goes through one gate.** Before a message leaves the page, a call throws a `MiniappError`: `not_ready` until `App.ready()` resolves, `not_declared` or `unsupported` for a capability the host does not grant, and `invalid_params` for params that are over the method's byte limit or that its guard refuses. This holds outside the app too, and no domain has a browser fallback. A domain's `isSupported()` means callable now: it is false until `App.ready()` resolves, then true only when the host reports the capability `granted`. `App.isSupported()` and `Viewport.isSupported()` need no handshake. An expected outcome is a result, never an error. `useSupported(domain)` replaces `useCanOpenMap` and `useCanOpenMiniapp`, and draws again when the page becomes ready. `MiniappRoot`, `useIsInApp` and `useCapabilities` follow the same signal, so a host that Android injects late lifts the browser gate with no reload.
+
+  **`./manifest` is a new entry.** `parseManifest` reads the manifest strictly: an unknown key fails, and one `ManifestError` lists every problem with its path. A manifest has an `id`, a `presentation` (`shell` or `game`), the `capabilities` the host may grant, and a `backend` of `none`, `firebase { functions }`, `pages` or `http { origins }`. A `shell` page also has a `shell` block, and a `game` manifest has none. `presentation` picks only the bar the app draws: the shell's full bar, or a game's transparent bar with the close button. A manifest holds no name or logo, because the registry holds them. `@skkuverse/miniapp/schema/skkuverse.schema.json` is the same schema as JSON Schema 2020-12, for an editor. `./manifest` is the only entry that imports `zod`.
+
+  **`./protocol` has one registry, `METHODS`.** Each entry names a method, the capability that unlocks it (or `every-page`), its kind, its params guard, its limit in UTF-8 bytes and, for a request, its timeout. `parseMessage`, the SDK's types, the fake host and the protocol reference read it. `app.ready`, `app.close` and `app.interceptBack` need no capability. `window.skkuverse` is `{ protocol, presentation, capabilities }`, where each capability is `granted`, `not_declared` or `unsupported`. The envelope gains `cancel { id }` and `ack { id }`, and the error codes are `unsupported`, `not_declared`, `not_ready`, `invalid_params`, `timeout`, `cancelled`, `busy`, `rate_limited`, `backend` and `internal`. The host acks a request it accepts, the SDK waits `ACK_TIMEOUT_MS` (2 s) for it and rejects with `internal` when it does not come, and the method's timeout counts from the ack. Each way the page gives up posts `cancel`. `./protocol` also exports `callableName`, `PLACEMENT_PATTERN` and `parseRewardOutcome`, and loads with `require`, where Node 22.12 or later loads an ES module that has no top-level `await`.
+
+  **`Backend`, `Ads` and `Leaderboard`.**
+
+  - `Backend.call(fn, data, { signal, timeoutMs })` calls a function that `backend.functions` lists, through the app, which holds the credential, so the page imports no Firebase SDK. It resolves with what the function returned, a refusal the function decides included. It rejects with `not_declared` for an unlisted name and with `backend` and `data.code` when the transport or the function failed.
+  - `Ads.showRewarded({ placement, signal })` resolves `{ granted: true, rewardId }` or `{ granted: false, reason }`, with `reason` one of `dismissed`, `no_fill`, `rate_limited` or `unavailable`. The page draws the offer, and the app runs the ad and decides the grant. The page shows a reward only for `granted: true` and passes the `rewardId` to its own backend, which checks it against the app's record. The call has no timeout after the ack, so a watched ad is never voided by a clock. `Ads.isAvailable()` and `Ads.subscribeAvailability()` follow `ads.availability`.
+  - `Leaderboard.open()` opens the app's ranking, with the `leaderboard` capability. The page is hidden meanwhile, so it hears `app.visibility`.
+
+  **A game draws its own screens.** The host-overlay protocol is deleted: the `game.*` methods and events, `GameClient`, `GameOver` and its reward ids, `GamePhase`, `GameRect`, `GAME_PROTOCOL` and the `game` grant. `bootGame(handlers, options?)` from `./game` installs the page guard, sends `app.ready` one microtask later and turns the app's events into `onPause`, `onResume`, `onSilence(silent)`, `onBack` and `onReady`. It returns the function that stops it. The new entry `./game/ui` holds `createStartScreen`, `createPauseScreen`, `createResultScreen` and `createRewardedOfferScreen`, plain DOM that pads by the safe area, and its stylesheet is `./game/ui/style.css`. A game keeps its best score and sound switch itself, as display state only.
+
+  **`./testing` is one fake host.** `createFakeHost({ manifest, handlers, failures, unsupported, viewport, hostDelayMs, adsAvailable })` derives the capability map from the manifest, answers each request through a typed handler, and plays failures per method (an error code, `'dropped'`, `{ slowMs }`, `{ lateMs }`). It speaks the app's JSON wire, defines `window.skkuverse` by a call and runs no `new Function`, so a game's CSP needs no `unsafe-eval` to host it. It acks every request it accepts, drops a request the page cancelled, records each ad grant in `grants`, and has `back()`, `visibility()` and `closeLeaderboard()`. `checkGameContract` keeps one rule, `every-message-parses`. The `./testing/firebase` entry exports `firebaseEmulatorBackend({ projectId, region })`, a `backend.call` handler for the Functions emulator that uses `fetch` and no package.
+
+  **Removed exports.** The list below is the difference between the export lists of `0.4.2` and this release, taken entry by entry.
+
+  - `.` loses the flat functions named above and the types `HapticOptions`, `OpenUrlOptions` and `ShareResult`.
+  - `./protocol` loses `PROTOCOL_VERSION`, `MANIFEST_PATH`, `Manifest`, `parseManifest`, `NOTIFY_METHODS`, `NotifyMethods`, `RequestMethods`, `MiniappNotifyMethod`, `MiniappNotifyMethods`, and every game name: `GAME_EVENTS`, `GAME_NOTIFY_METHODS`, `GAME_PROTOCOL`, `GameEventMessage`, `GameHapticStyle`, `GameHostEvent`, `GameHostEvents`, `GameInit`, `GameNotifyMethod`, `GameNotifyMethods`, `GameOver`, `GamePhase`, `GameRect`, `GameStats` and `parseGameEvent`. `METHODS` replaces the method lists, and `./manifest` holds `Manifest` and `parseManifest`.
+  - `./game` loses `GameClient`, `GAME_PROTOCOL`, `GameHapticStyle`, `GameInit`, `GameOver`, `GamePhase`, `GameRect`, `GameStats`, `Viewport`, `HOST_WAIT_MS`, `HOST_POLL_MS`, `HOST_SLOW_POLL_MS`, `lockGlobals`, `installGuard` and `blocksEvent`. `bootGame` and `installPageGuard` remain, and `Viewport` is exported from `.`.
+  - `./react` loses `useCanOpenMap` and `useCanOpenMiniapp`. `useSupported` replaces both.
+  - `./react/ui` and the rest of `./testing` keep every name they had.
+  - The package no longer ships `dist/miniapp-sdk.global.js`.
+
+  **Changed protocol exports.** `hostBootstrapScript` takes `{ presentation, capabilities, viewport, origin? }`, where `capabilities` is the `CapabilityMap` that `resolveCapabilities(declared, supported)` returns, no longer a list of method names. `window.skkuverse` gains `presentation` and carries that map. The new `./protocol` exports `Grant`, `PageGrants`, `grantState`, `capabilityState`, `findMethod`, `CAPABILITIES` and `Presentation` are how the app decides whether a page may call a method.
+
+  **New `App.canClose()`.** It is true once `App.ready()` has resolved, because `App.close()` throws `not_ready` before. A page draws its leave button on it. `App.isSupported()` is true as soon as the host object exists.
+
+  **Fake host migration.** These are the changes to what a test written for `0.4.2` calls.
+
+  - The `capabilities` option, a list of method names, is gone. Pass `manifest: { capabilities: [...] }`, or a manifest from `parseManifest`. A capability the host cannot serve goes in `unsupported`.
+  - The `init` option and the `init()` method are gone, because `game.init` is gone. `createFakeHost` answers `app.ready` and delivers the events it held.
+  - `pause()`, `resume()`, `sound()`, `reset()`, `restart()` and `revive()` are gone with the `game.*` events. Use `visibility(visible)` for a pause and a resume, `back()` for Android's back button, and `send(event, data)` for any other event.
+  - Script a request with `handlers`, keyed by method name, and a failure with `failures` or `fail(failures, { once })`. `resetFailures()` drops the overrides that `fail()` made.
+  - `checkGameContract` and `assertGameContract` keep one rule, `every-message-parses`. The rules `first-message-ready`, `no-start-before-init`, `start-before-over` and `one-over-per-run` are gone.
+
+### Patch Changes
+
+- Updated dependencies [3056b98]
+  - @skkuverse/ui@0.1.3
+
 ## 0.4.2
 
 ### Patch Changes
