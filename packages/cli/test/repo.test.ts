@@ -134,6 +134,15 @@ describe('checkRepo', () => {
     ]);
   });
 
+  it('M1: reports a manifest it cannot read and goes on to the next package', () => {
+    const root = repo({ apps: { apple: { project: 'game-apple' }, banana: { project: 'game-banana' } } });
+    for (const id of ['apple', 'banana']) installAndBuild(scaffold(root, id, { presentation: 'game' }));
+    write(join(root, 'apps', 'apple'), { 'public/skkuverse.json': '{' });
+    const byId = Object.fromEntries(checkRepo(root).map((r) => [r.id, r.findings.map((f) => f.rule)]));
+    assert.ok(byId.apple!.includes('M1'), JSON.stringify(byId));
+    assert.deepEqual(byId.banana, []);
+  });
+
   it('R4: a package needs an entry, and every entry needs its folder', () => {
     const root = repo({ apps: { ghost: { project: 'miniapp-ghost' } } });
     installAndBuild(scaffold(root, 'apple', { presentation: 'game' }));

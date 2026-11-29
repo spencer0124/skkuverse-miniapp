@@ -94,6 +94,14 @@ describe('sdkDomainUses', () => {
     assert.deepEqual([...found], [['Haptic', { line: 3, column: 1 }]]);
   });
 
+  it('reports the earliest use in source order, whether a call or a re-export', () => {
+    const imports = "import { Share } from '@skkuverse/miniapp';\n";
+    const call = sdkDomainUses(parseScript('x.ts', `${imports}Share.open();\nexport { Share };\n`), names);
+    assert.deepEqual(call.get('Share'), { line: 2, column: 1 });
+    const reexport = sdkDomainUses(parseScript('x.ts', `${imports}export { Share };\n`), names);
+    assert.deepEqual(reexport.get('Share'), { line: 2, column: 10 });
+  });
+
   it('counts a domain handed on as a value, in a shorthand property and in JSX', () => {
     const imports = "import { Haptic, Share } from '@skkuverse/miniapp';\n";
     assert.deepEqual(uses(`${imports}useSupported(Haptic);`), ['Haptic']);
@@ -121,6 +129,7 @@ describe('sdkDomainUses', () => {
       'const page = { get Share() { return 1; }, Share() {} };',
     ];
     for (const member of members) assert.deepEqual(uses(`${imports}${member}`), [], member);
+    assert.deepEqual(uses(`${imports}export type Box<Share> = { value: Share };\nfunction f<Share>(x: Share) { return x; }`), []);
     assert.deepEqual(uses(`${imports}interface Props { Share: boolean }\nShare.open();`), ['Share']);
   });
 

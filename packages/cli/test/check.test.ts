@@ -197,7 +197,7 @@ describe('M1: the manifest parses strictly', () => {
     assert.deepEqual(rules(m({ ...shellManifest('a'), backend: { kind: 'firebase', functions: ['submit'] } })), ['M1']);
   });
 
-  it('reports a manifest it cannot read, and goes on to the next package', () => {
+  it('reports a manifest it cannot read', () => {
     const unreadable = target('a', { 'public/skkuverse.json': null, 'public/skkuverse.json/x': '' });
     const found = checkApp(unreadable).filter((f) => f.rule === 'M1').map((f) => f.message);
     assert.equal(found.length, 1);
@@ -331,6 +331,8 @@ describe('C1, C2: the capabilities a page needs are the ones it declares', () =>
   it('C1, C2: a package with no src/ states every declared capability unused', () => {
     const t = target('a', { 'src/main.tsx': null }, undefined, shellManifest('a', { capabilities: ['haptic'] }));
     assert.deepEqual(rules(t), ['S1']);
+    assert.deepEqual(checkApp(t).filter((f) => f.level === 'warn').map((f) => f.rule), ['C2']);
+    assert.match(checkApp(t).find((f) => f.rule === 'C2')!.message, /capabilities lists "haptic"/);
   });
 });
 
