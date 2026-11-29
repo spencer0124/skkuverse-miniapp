@@ -295,6 +295,7 @@ describe('C1, C2: the capabilities a page needs are the ones it declares', () =>
       "import * as sdk from '@skkuverse/miniapp';\nsdk['Share'].open({ url: 'https://example.com' });\n",
       "export { Share } from '@skkuverse/miniapp';\n",
       "import { Share } from '@skkuverse/miniapp';\nexport { Share };\n",
+      "import { Share } from '@skkuverse/miniapp';\nexport { Share as Other };\n",
     ];
     for (const source of cases) assert.deepEqual(rules(withShare([], source)), ['C1'], source);
   });
@@ -308,6 +309,8 @@ describe('C1, C2: the capabilities a page needs are the ones it declares', () =>
       "import { Share } from '@skkuverse/miniapp';\nexport type { Share };\n",
       "import { Share } from '@skkuverse/miniapp';\nexport { type Share };\n",
       "import { Share } from './share';\nShare.open();\n",
+      "import { Share } from '@skkuverse/miniapp';\nconst value = 1;\nexport { value as Share };\n",
+      "import { Share } from '@skkuverse/miniapp';\nexport { Share as Other } from './other';\n",
       "const handler = { Share: 1 };\nobject.Share = handler;\n",
     ];
     for (const source of cases) assert.deepEqual(checkApp(withShare([], source)), [], source);
@@ -383,6 +386,8 @@ describe('T1 to T3: what a page may not do', () => {
       "eval('1');",
       "window.eval('1');",
       "(0, eval)('1');",
+      "(eval)('1');",
+      "((window.eval))('1');",
       "new Function('return 1');",
       "Function('return 1')();",
       "globalThis.Function('a', 'return a');",

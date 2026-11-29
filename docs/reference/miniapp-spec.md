@@ -150,7 +150,7 @@ A game's CSP is defence in depth, not the boundary against whoever can deploy it
 
 ## Bundle trust
 
-What a page's code may not do. The three rules read the page's source and the scripts it built with the TypeScript parser, and read literals only: code that computes what it evaluates, loads or opens is not seen, and the platform's CSP is what stops it in the app. They follow the Apps in Toss game review checklist.
+What a page's code may not do. The three rules read the page's source and the scripts it built with the TypeScript parser, and read literals only: code that computes what it evaluates, loads or opens is not seen, and the platform's CSP is what stops computed script code (an `eval`, an import, a script from another origin) in the app. Computed navigation, such as `location.href = url`, is not stopped by CSP and is left to N1 checks or N6 review. They follow the Apps in Toss game review checklist.
 
 | Rule | Kind | For | Requirement |
 | --- | --- | --- | --- |
