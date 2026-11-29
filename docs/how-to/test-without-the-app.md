@@ -18,7 +18,7 @@ audience: public
 ## Prerequisites
 
 - `@skkuverse/miniapp` and `vitest` installed in the package under test.
-- For the command-line check, a built game under `games/<id>`.
+- For the command-line check, a built package under `apps/<id>`, a shell page or a game.
 - For the emulator step, Node 22 or later and the Firebase CLI's Functions emulator, with a callable named `mini_<id>_<function>`.
 
 ## Steps

@@ -41,8 +41,7 @@ jobs:
 
   # WHY: `build` runs the Node in .nvmrc, which resolves to the newest 22. The lowest Node that any package's
   # `engines.node` admits is 22.13.0, so this job runs the tests on exactly that release, with the npm it bundles
-  # (10.9.2): the setup of a user on the oldest supported Node. The game contract's installed-package test installs with
-  # that npm. It is a job of its own rather than a matrix on `build`, because the ruleset requires the check named
+  # (10.9.2): the setup of a user on the oldest supported Node. It is a job of its own rather than a matrix on `build`, because the ruleset requires the check named
   # `build`. Keep the version equal to that lowest Node.
   node-floor:
     name: test (node 22.13.0)

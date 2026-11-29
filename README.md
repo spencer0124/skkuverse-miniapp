@@ -114,7 +114,7 @@ Each command below exits with a non-zero code and names what broke. Run the one 
 
   ```json
   [
-    {"id":"my-app","kind":"app","rule":"O1","level":"error","message":"no dist/ (run the build first)","spec":"docs/reference/miniapp-spec.md#build-output"}
+    {"id":"my-app","rule":"O1","level":"error","message":"no dist/ (run the build first)","spec":"docs/reference/miniapp-spec.md#build-output"}
   ]
   ```
 

@@ -31,7 +31,7 @@ working directory. Every command also takes `--root <path>`.
 `check` also reads the page's source, with the TypeScript parser. It compares the SDK domains the source calls with the capabilities the manifest declares, so a call the host would refuse fails before the package ships (C1), and a capability nothing uses is a warning (C2). It fails a page that imports the Firebase SDK when the backend is `firebase` (B2), and a page, source or built, that evaluates a string, loads code from another origin or navigates off its origin (T1 to T3). The spec says what each of these cannot see.
 
 The spec marks each rule `checked` or `review`. A `checked` rule is enforced by this CLI or
-by `@skkuverse/miniapp-contract`, which runs N1 to N4 in a browser. `src/check.ts` holds the
+by `@skkuverse/miniapp-contract`, which runs N1 to N4, N6, P1 and P2 in a browser. `src/check.ts` holds the
 CLI's rules and `packages/miniapp-contract/src/rules.ts` the contract runner's.
 `test/spec-coverage.test.ts` fails when the spec and the two disagree about which rules are
 checked, when a checked rule has no test in either package, or when either links a rule to

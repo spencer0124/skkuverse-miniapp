@@ -19,9 +19,8 @@ Build each package first. The runner judges `dist/`, the folder `ship` deploys. 
 repository it reads `deploy.config.json` from the folder that holds it, which it finds by
 walking up from the working directory or takes from `--root <path>`.
 
-The package's manifest says which rules apply. The runner reads `dist/skkuverse.json`, which
-the build copies from `public/`, or `public/skkuverse.json` when the build has none, and parses
-it as `./manifest` does. Its `presentation` picks the headers the page is served with, the
+The package's manifest says which rules apply. The runner reads `public/skkuverse.json`, as `ship`
+and `check` do, and parses it as `./manifest` does. The copy the build puts in `dist/` is not read. Its `presentation` picks the headers the page is served with, the
 presentation the host announces, and the rules below. A package with no manifest, or one that
 does not parse, exits 2: the runner cannot tell which rules apply.
 
@@ -52,8 +51,8 @@ production URL the page asked for. It sends one for each URL, method and header 
 | N3 | shell | Loads every route the crawl found with no host, as a browser does. `<MiniappRoot>` marks `<html>` with `data-sv-chrome` outside the app. | A route leaves `data-sv-chrome` unset, so it renders outside `<MiniappRoot>`. |
 | N4 | both | Records each fetch, XHR, EventSource and WebSocket to another origin, and what the page asked of it, in every load the runner makes, N2's and N3's included. Asks each named backend what a browser on the package's production origin (`https://<id>.mini.skkuverse.com` for a shell page, `https://<id>.game.skkuverse.com` for a game) asks it: the CORS preflight for a request that needs one, and the request itself for a simple `GET` or `HEAD`. | The origin is not the origin of a `VITE_*` value in the package's `.env.production`, the page asks to send cookies (`credentials: 'include'`, `withCredentials` or a `Cookie` header), or the backend's answer does not allow the request. |
 | N6 | game | The checks of N1 and N2, on a game: clicks every link and button on `/`, and loads `/` with each query key a built script reads. It never taps a canvas. | The finding N1 or N2 would name, reported as N6. |
-| P1 | both | Records each message the page posts to the host in every load that has the host. | A message the app does not accept: text that is not a message, a method the registry does not list, or params its guard refuses. |
-| P2 | game | Loads `/` with the host installed before the page. | The page has posted no `app.ready` once it settles. |
+| P1 | both | Records each message the page posts to the host in every load that has the host. For a game, it also delivers `app.visibility` hidden, then visible, then `app.back` after the first load, through the host's `receive`, settling after each. | A message the app does not accept: text that is not a message, a method the registry does not list, or params its guard refuses. |
+| P2 | game | Loads `/` with the host installed before the page, and records what the page has posted when that first load settles. | The page has posted no `app.ready` by then. One sent only after a click does not count. |
 
 A request needs a preflight when its method is not `GET`, `HEAD` or `POST`, or when it
 sets a header CORS does not allow by default, as the Fetch standard says. A simple `POST`
@@ -81,13 +80,20 @@ A run passes a page it could not watch break a rule. These causes stay out of it
   or a loop over the parameters, is not found. A key the page reads after it settles, such
   as inside a 500 ms timer, changes nothing the runner compares.
 - N6. It is N1 and N2 on a game, with their misses, and the runner never taps a canvas, so a
-  navigation only a tap on the canvas starts is not seen. A game's headers allow connections
-  to its own origin and the origins of an `http` backend only, so a game that opens any other
-  connection is not judged: the CSP blocks it and the run exits 2.
-- P1. It judges the messages the page posts while the runner watches. A message the page posts
-  only after the runner has stopped, or on a path the runner's clicks never reach, is not seen.
+  navigation only a tap on the canvas starts is not seen. N2's comparison holds the page's text,
+  its posted messages and its requests, and the runner hashes no canvas, so a debug switch such
+  as `?god=1` that changes only what a canvas draws is not seen on a game that draws everything
+  there. A game's headers allow connections to its own origin and the origins of an `http`
+  backend only. A connection to any other origin is blocked and reported as an N4 finding
+  (`connect-src`); a resource another directive blocks, such as an image, is a `warn` line.
+  Only a blocked script (`script-src`) stops the run with exit 2.
+- P1. It judges the messages the page posts while the runner watches, and for a game the ones
+  its pause, resume and back handlers post. The runner fakes no clock and plays no game, so a
+  message posted on a path that only long play reaches, such as a game-over screen a player
+  gets to after a minute, or after the app has delivered other events, is not seen. A message
+  the page posts only after the runner has stopped is not seen either.
 - P2. The host is installed before the page loads, so a page that waits well for a host that
-  comes late is not judged. A shell page is not held to it.
+  comes late is not judged. Only what the page posts by the end of its first load counts. A shell page is not held to it.
 - N4. A request a Worker or the browser makes outside the page's routing, such as a
   WebSocket from a Worker, is refused and printed as a `warn` line, not judged. So is an
   `RTCPeerConnection` the page creates: its ICE servers are named in a `warn` line, and
@@ -138,7 +144,7 @@ The command ends with one of three exit codes:
 - `1` when a package breaks a rule. Each finding names the rule and what the page did.
 - `2` when the runner could not judge, and stderr says why: a usage error, an invalid
   `deploy.config.json`, a folder with no build, a package with no manifest or one that does
-  not parse, no Chromium, a page the production CSP blocks, a page that stops answering, a page that renders or requests differently on two plain loads, or a backend the
+  not parse, no Chromium, a page whose script the production CSP blocks, a page that stops answering, a page that renders or requests differently on two plain loads, or a backend the
   CORS check cannot reach.
 
 With `--json`, stdout holds one JSON array and nothing else, a finding to a line, as
@@ -152,7 +158,7 @@ spec that defines the rule. A run that exits 2 prints no array.
 
 A finding with the level `warn` does not fail the run. The runner prints one for each
 `operatorPaths` path and `queryParams` key it skipped, for a simple `POST` whose CORS it did
-not check, for a connection its proxy refused and an `RTCPeerConnection` it kept from
+not check, for a resource another directive of the production CSP blocked, such as an image, for a connection its proxy refused and an `RTCPeerConnection` it kept from
 sending, in any of its loads, and when it stopped early, after
 `MAX_CLICKS` clicks in one route or after `MAX_ROUTES` routes, both in
 [`src/session.ts`](https://github.com/spencer0124/skkuverse-miniapp/blob/main/packages/miniapp-contract/src/session.ts).

@@ -15,7 +15,7 @@ export function judgeN1(visits: readonly Visit[], rule: 'N1' | 'N6'): Finding[] 
   const reported = new Set<string>();
   for (const visit of visits) {
     const opened = new Set(
-      visit.posted.filter((p) => p.method === 'link.open').map((p) => normal(String((p.params as { url?: unknown }).url))),
+      visit.posted.filter((p) => p.method === 'link.open' && p.parses).map((p) => normal(String((p.params as { url?: unknown }).url))),
     );
     for (const { url, via, trigger } of visit.departures) {
       if (opened.has(normal(url)) || reported.has(url)) continue;

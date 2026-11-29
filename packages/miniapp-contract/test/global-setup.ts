@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { build, type Plugin } from 'vite';
 
@@ -54,7 +54,11 @@ export default async function setup(): Promise<void> {
       await buildPage(join(templates, presentation), dist);
       // `new` writes the id in; the template's own `__ID__` is not one the manifest accepts.
       const manifest = join(dist, 'skkuverse.json');
-      writeFileSync(manifest, readFileSync(manifest, 'utf8').replaceAll('__ID__', 'template'));
+      const text = readFileSync(manifest, 'utf8').replaceAll('__ID__', 'template');
+      writeFileSync(manifest, text);
+      // The runner reads the source's manifest, as `ship` does, so the build's folder holds one in `public/`.
+      mkdirSync(join(TEMPLATE_BUILD[presentation], 'public'), { recursive: true });
+      writeFileSync(join(TEMPLATE_BUILD[presentation], 'public', 'skkuverse.json'), text);
     }
   } finally {
     if (nodeEnv === undefined) delete process.env.NODE_ENV;

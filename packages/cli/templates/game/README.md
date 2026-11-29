@@ -6,7 +6,7 @@ What this game is, in one or two sentences.
 pnpm --filter ./apps/__ID__ dev        # → http://localhost:5173
 pnpm --filter ./apps/__ID__ test
 pnpm check __ID__                      # after a build
-pnpm contract __ID__                   # after a build: the game contract
+pnpm contract __ID__                   # after a build: the runtime contract, in Chromium
 pnpm ship __ID__ --preview
 ```
 

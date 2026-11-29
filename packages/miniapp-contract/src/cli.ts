@@ -13,9 +13,9 @@ import { judgeN3 } from './observe/n3.ts';
 import { backendOrigins, judgeN4, unjudgedFindings } from './observe/n4.ts';
 import { judgeP1 } from './observe/p1.ts';
 import { judgeP2 } from './observe/p2.ts';
-import { toJson, type Finding } from './rules.ts';
+import { CONTRACT_APPLIES, toJson, type ContractRule, type Finding } from './rules.ts';
 import { serve } from './serve.ts';
-import { BrowserMissingError, crawl, RunnerError, withSession } from './session.ts';
+import { BrowserMissingError, crawl, RunnerError, withSession, type Session, type Visit } from './session.ts';
 
 const USAGE = `usage: miniapp-contract [<id>...] [--root <path>] [--json]
        miniapp-contract --dir <path> [--id <id>] [--json]
@@ -52,14 +52,14 @@ interface Target {
 
 class UsageError extends RunnerError {}
 
-/** The manifest copies a package may hold. The built one comes first, because it is the page the runner judges. */
-const MANIFEST_FILES = [join('dist', 'skkuverse.json'), join('public', 'skkuverse.json')];
+/** The manifest `ship` and `check` read: the one in the source, which the build copies into `dist/`. */
+const MANIFEST_FILE = join('public', 'skkuverse.json');
 
 /** The presentation and backend the package's manifest declares. A package with no valid manifest is not judged: the runner cannot tell which rules apply. */
 function kindOf(id: string, dir: string): PageKind {
   distOf({ id, dir });
-  const file = MANIFEST_FILES.map((name) => join(dir, name)).find((path) => existsSync(path));
-  if (file === undefined) throw new UsageError(`${id} has no manifest: neither ${MANIFEST_FILES.join(' nor ')} exists`);
+  const file = join(dir, MANIFEST_FILE);
+  if (!existsSync(file)) throw new UsageError(`${id} has no manifest: ${MANIFEST_FILE} does not exist`);
   try {
     const { presentation, backend } = parseManifest(JSON.parse(readFileSync(file, 'utf8')));
     return { presentation, backend };
@@ -109,28 +109,46 @@ function distOf({ id, dir }: Pick<Target, 'id' | 'dir'>): string {
   return dist;
 }
 
+interface Judging {
+  target: Target;
+  session: Session;
+  visits: Visit[];
+  routes: string[];
+  dist: string;
+}
+
+/** The observers behind each rule. N6 is N1 and N2 as the spec holds a game to them. */
+const OBSERVERS: Record<ContractRule, (judging: Judging) => Finding[] | Promise<Finding[]>> = {
+  N1: ({ visits }) => judgeN1(visits, 'N1'),
+  N2: ({ target, session, dist }) => judgeQueryKeys(target, session, dist, 'N2'),
+  N3: ({ target, session, routes }) => judgeN3(session, routes, target.operatorPaths),
+  N4: ({ target, session }) => judgeN4(session.visits, backendOrigins(target.dir), target.productionOrigin),
+  N6: async ({ target, session, visits, dist }) => [...judgeN1(visits, 'N6'), ...(await judgeQueryKeys(target, session, dist, 'N6'))],
+  P1: ({ session }) => judgeP1(session.visits),
+  P2: ({ visits }) => judgeP2(visits[0]),
+};
+
+async function judgeQueryKeys(target: Target, session: Session, dist: string, rule: 'N2' | 'N6'): Promise<Finding[]> {
+  const keys = queryKeys(dist).filter((key) => !target.queryParams.includes(key));
+  return [
+    ...target.queryParams.map((key): Finding => ({
+      rule,
+      level: 'warn',
+      message: `did not load / with the query key "${key}", because queryParams in ${CONFIG_FILE} lists it`,
+    })),
+    ...(await judgeN2(session, keys, rule)),
+  ];
+}
+
 async function judge(target: Target): Promise<Finding[]> {
   const dist = distOf(target);
-  const game = target.kind.presentation === 'game';
-  // WHY: the spec's N6 asks of a game what N1 and N2 ask of a shell page, so the same observers report it under that ID.
-  const [n1, n2] = game ? (['N6', 'N6'] as const) : (['N1', 'N2'] as const);
-  const keys = queryKeys(dist).filter((key) => !target.queryParams.includes(key));
+  const { presentation } = target.kind;
+  const held = (Object.keys(CONTRACT_APPLIES) as ContractRule[]).filter((rule) => CONTRACT_APPLIES[rule] === 'both' || CONTRACT_APPLIES[rule] === presentation);
   return withSession(dist, target.kind, async (session) => {
     const { visits, routes } = await crawl(session);
-    return [
-      ...judgeN1(visits, n1),
-      ...target.queryParams.map((key): Finding => ({
-        rule: n2,
-        level: 'warn',
-        message: `did not load / with the query key "${key}", because queryParams in ${CONFIG_FILE} lists it`,
-      })),
-      ...(await judgeN2(session, keys, n2)),
-      ...(game ? [] : await judgeN3(session, routes, target.operatorPaths)),
-      ...(await judgeN4(session.visits, backendOrigins(target.dir), target.productionOrigin)),
-      ...judgeP1(session.visits),
-      ...(game ? judgeP2(visits[0]) : []),
-      ...unjudgedFindings(session.unjudged),
-    ];
+    const findings: Finding[] = [];
+    for (const rule of held) findings.push(...(await OBSERVERS[rule]({ target, session, visits, routes, dist })));
+    return [...findings, ...unjudgedFindings(session.unjudged)];
   });
 }
 
