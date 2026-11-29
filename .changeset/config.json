@@ -9,6 +9,7 @@
   "updateInternalDependencies": "patch",
   "ignore": [
     "eskara-home-example",
+    "examples-shared",
     "stage-timetable-example",
     "wave-run-example"
   ]
