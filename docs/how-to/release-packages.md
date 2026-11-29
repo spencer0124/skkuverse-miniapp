@@ -63,7 +63,13 @@ feat/<topic> + changeset ──PR──▶ main
    curl -s https://registry.npmjs.org/@skkuverse%2Fminiapp | grep -o '"latest":"[^"]*"'
    ```
 
-6. **Bump the miniapps.** In skkuverse-mini, raise the range in the catalog (`pnpm-workspace.yaml`) once for every miniapp, run `pnpm install`, then `pnpm typecheck && pnpm test && pnpm build && pnpm check`, and push `dev`. The workspace excludes `@skkuverse/*` from pnpm's release-age delay, so the new version installs at once. A new minor needs the catalog bump: a `0.x` caret never crosses one. Ship each miniapp that should pick it up.
+6. **Deprecate `@skkuverse/game-contract` (once, for the release that adds `@skkuverse/miniapp-contract`).** The old package is still on npm and not deprecated. Run this in your own terminal, after the check in step 5 shows the new versions:
+
+   ```sh
+   npm deprecate @skkuverse/game-contract "replaced by @skkuverse/miniapp-contract"
+   ```
+
+7. **Bump the miniapps.** In skkuverse-mini, raise the range in the catalog (`pnpm-workspace.yaml`) once for every miniapp, run `pnpm install`, then `pnpm typecheck && pnpm test && pnpm build && pnpm check`, and push `dev`. The workspace excludes `@skkuverse/*` from pnpm's release-age delay, so the new version installs at once. A new minor needs the catalog bump: a `0.x` caret never crosses one. Ship each miniapp that should pick it up.
 
 ## Troubleshooting
 

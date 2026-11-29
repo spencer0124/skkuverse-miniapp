@@ -7,7 +7,7 @@ import App from './App';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/** Renders the page in a fresh container, with the host installed first or none. The SDK keeps its handshake state per module, so each test file renders one page. */
+/** Renders the page in a fresh container, with the host installed first or none. The SDK keeps its handshake state per `window`, so each test file renders one page. */
 export async function renderPage(host: FakeHost | null): Promise<HTMLElement> {
   host?.install();
   const container = document.createElement('div');

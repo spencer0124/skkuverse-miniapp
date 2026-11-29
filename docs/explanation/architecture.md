@@ -68,7 +68,7 @@ Three things used to be copied into every miniapp: the design system, the bridge
 
 ### Outside the app
 
-Opened in a plain browser, the page finds no `window.skkuverse`. `MiniappRoot` renders a full-screen "open in the skkuverse app" page linking to the universal link `https://skkuverse.com/p/m/<id>`, unless the miniapp declares `browser="allow"`. SDK calls throw a `MiniappError` there, so a page draws a control from its domain's `isSupported()` and keeps its own browser fallback, such as a link instead of a share sheet.
+Opened in a plain browser, the page finds no `window.skkuverse`. `MiniappRoot` renders a full-screen "open in the skkuverse app" page linking to the universal link `https://skkuverse.com/p/m/<id>`, unless the miniapp declares `browser="allow"`. A call that sends a message throws a `MiniappError` there, so a page draws a control from its domain's `isSupported()` and keeps its own browser fallback, such as a link instead of a share sheet.
 
 ## Rationale and trade-offs
 
