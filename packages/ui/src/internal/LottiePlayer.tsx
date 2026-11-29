@@ -1,19 +1,23 @@
-import React, { Suspense, lazy } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useLottieData } from './useLottieData';
 
 /**
  * Lottie renderer, loaded on demand.
  *
- * `lottie-react` pulls in `lottie-web`, which is a few hundred kilobytes of
- * renderer. Almost every page that shows a toast shows one without an
- * animation, so importing it statically would charge every page for a feature
- * most of them never use. The dynamic import keeps it in its own chunk, fetched
- * the first time something actually renders a Lottie.
+ * The player is `lottie-web`'s light build, the SVG renderer without the
+ * expressions engine. The full build evaluates each expression with `eval`,
+ * which the page CSP refuses and spec rule T1 fails in any built script, so a
+ * page that bundles it cannot ship. An expression in an animation is ignored
+ * and its property keeps its keyframed value.
  *
- * Renders nothing until both the chunk and the animation have arrived, and
- * nothing at all if the animation fails to load.
+ * The player is a few hundred kilobytes, and almost every page that shows a
+ * toast shows one without an animation. The dynamic import keeps it in its own
+ * chunk, fetched the first time something actually renders a Lottie.
+ *
+ * Renders nothing until the animation has arrived, and nothing at all if it
+ * fails to load.
  */
-const Lottie = lazy(() => import('lottie-react'));
+const loadPlayer = () => import('lottie-web/build/player/lottie_light');
 
 export interface LottiePlayerProps {
   /** URL of a Lottie JSON animation. */
@@ -25,19 +29,28 @@ export interface LottiePlayerProps {
 
 export function LottiePlayer({ src, size = 24, loop = true }: LottiePlayerProps) {
   const animationData = useLottieData(src);
+  const container = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const element = container.current;
+    if (animationData === undefined || element === null) return;
+
+    let active = true;
+    let destroy: (() => void) | undefined;
+    loadPlayer().then(({ default: lottie }) => {
+      if (!active) return;
+      const animation = lottie.loadAnimation({ container: element, renderer: 'svg', loop, autoplay: true, animationData });
+      destroy = () => animation.destroy();
+    });
+    return () => {
+      active = false;
+      destroy?.();
+    };
+  }, [animationData, loop]);
+
   if (animationData === undefined) return null;
 
-  return (
-    <Suspense fallback={null}>
-      <Lottie
-        animationData={animationData}
-        loop={loop}
-        autoplay
-        style={{ width: size, height: size, flexShrink: 0 }}
-        aria-hidden
-      />
-    </Suspense>
-  );
+  return <div ref={container} aria-hidden style={{ width: size, height: size, flexShrink: 0 }} />;
 }
 
 export default LottiePlayer;
