@@ -8,7 +8,7 @@ The web port of the SKKU Design System (SDS), the design system of the skkuverse
 
 - **One provider.** `SDSProvider` sets up color, typography, theme and overlays for everything under it.
 - **Light and dark.** `colorPreference` picks the color scheme, and the components take their colors from it.
-- **The app's components, for the web.** Buttons, list rows, text fields, checkboxes, radios, switches, tabs, segmented controls, dropdowns, dialogs, bottom sheets, toasts, a navbar, result and error pages, skeletons and more, with the same semantic props as the app's components.
+- **The app's components, for the web.** Buttons, list rows, text fields, checkboxes, radios, switches, tabs, segmented controls, dropdowns, dialogs, bottom sheets, toasts, a navbar, result and error pages, skeletons and more. Props follow the app's components where the DOM allows: `Button` takes its color variant as `color`, because `type` on a button element is the HTML button type, so the app's `type="danger"` is `color="danger"` here.
 - **Theming.** `ThemeProvider` takes a seed token, and `useTheme`, `useAdaptive` and `useTypographyTheme` read the current values.
 - **Tokens from one source.** Colors, typography, spacing and radius come from `@skkuverse/tokens`, the web copy of the app's token files.
 - **Lottie on demand.** `LottiePlayer` loads `lottie-web` only when a page plays an animation, and plays it without `eval`, so it runs under a strict CSP.
