@@ -18,10 +18,10 @@ The SDK a skkuverse miniapp uses to talk to the skkuverse app: typed calls over 
 ## Install
 
 ```sh
-pnpm add @skkuverse/miniapp
+pnpm add @skkuverse/miniapp react react-dom
 ```
 
-React 19 is an optional peer dependency, needed for `./react`. `./react/ui` also needs `@skkuverse/ui`.
+React 19 is an optional peer dependency, needed for `./react`, and the quick start below also imports `react-dom`. A page without React installs `@skkuverse/miniapp` alone. `./react/ui` also needs `@skkuverse/ui`.
 
 ## Quick start
 
@@ -42,7 +42,7 @@ createRoot(document.getElementById('root')!).render(
 
 In a Vite app, pass `dev={import.meta.env.DEV}` to `MiniappRoot` for the dev banner and mock insets. Without `dev` it turns them on at localhost and private addresses.
 
-`MiniappRoot` calls `App.ready()` after it mounts, and a page without it calls it once it has rendered. Every other call waits for it:
+`MiniappRoot` calls `App.ready()` after it mounts, and a page without it calls it once it has rendered. A call made before it resolves does not wait: it throws a `MiniappError` with `not_ready`. So await `App.ready()`, or check `isSupported()`, before each call:
 
 ```ts
 import { App, CampusMap, Haptic, Link } from '@skkuverse/miniapp';

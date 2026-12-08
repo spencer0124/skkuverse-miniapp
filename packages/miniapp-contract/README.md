@@ -11,10 +11,10 @@ runner loads the page and watches it.
 
 ## Features
 
-- **Runs the page under production conditions.** Serves `dist/` with the CSP and headers `ship` deploys, and installs the app's real host script, so the page behaves as it would in the app.
-- **Clicks through the page.** Clicks every link and button on every route it reaches and fails a navigation off the origin that does not go through `Link.open` (N1, N6).
+- **Serves the page with its production headers.** Serves `dist/` with the CSP and headers `ship` deploys and installs the app's host script. The host answers every request with `null` and requests to other origins are stopped, so a page that depends on a real answer can behave differently than in the app.
+- **Clicks through the page.** Clicks the visible, enabled links and buttons on every route it reaches, up to a limit per route, and fails a navigation off the origin that does not go through `Link.open` (N1, N6). [What it does not see](#what-it-does-not-see) lists the limits.
 - **Finds debug switches.** Loads the page with each query key its scripts read and fails one that changes what the page shows, posts or requests (N2).
-- **Holds network access to the declared backends.** Records every request to another origin and fails one to an origin the package's `.env.production` does not name, one that sends cookies, or one the backend's CORS answer does not allow (N4).
+- **Holds network access to the declared backends.** Records every request to another origin and fails one to an origin the package's `.env.production` does not name or one that sends cookies. It fails a request the backend's CORS answer does not allow, except a simple `POST`, which it reports as a `warn` line (N4).
 - **Checks every message the page sends to the app.** Fails a method the app does not accept or params its guard refuses (P1), and a game that never sends `app.ready` (P2).
 - **Nothing leaves the machine but its own CORS checks.** Requests to other origins are stopped, and no backend receives a `POST`, `PUT`, `PATCH` or `DELETE`.
 - **Clear exit codes.** `0` passes, `1` names each broken rule, `2` says why it could not judge, and `--json` prints the findings as `miniapp-cli check --json` does.
