@@ -1,15 +1,31 @@
 # @skkuverse/miniapp-cli
 
+[![npm](https://img.shields.io/npm/v/@skkuverse/miniapp-cli?logo=npm)](https://www.npmjs.com/package/@skkuverse/miniapp-cli) [![Apache-2.0 License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/spencer0124/skkuverse-miniapp/blob/main/LICENSE)
+
 Checks a skkuverse miniapp or game against the
 [miniapp spec](https://github.com/spencer0124/skkuverse-miniapp/blob/main/docs/reference/miniapp-spec.md),
 scaffolds new ones, and deploys them to Cloudflare Pages. Every package is one kind: its
 manifest, `public/skkuverse.json`, says whether it is a `shell` page or a `game`, what the
-host may grant it and which backend it has, and `check` reads the rest from there. It needs <!-- docs-gen:begin engines package=cli -->Node 22.13 or later<!-- docs-gen:end engines -->.
+host may grant it and which backend it has, and `check` reads the rest from there.
+
+## Features
+
+- **`check` before you ship.** Holds each package to the file-based rules of the spec and names a broken rule by its ID, such as `S2`, and exits 1 when one breaks.
+- **Reads the source, not only the files.** Compares the SDK domains the page calls with the capabilities its manifest declares, so a call the app would refuse fails before the package ships (C1), and catches a page that evaluates a string, loads code from another origin or navigates off its origin (T1 to T3).
+- **`new` scaffolds a package.** Writes `apps/<id>` from the template of a shell page or a game, with an optional Firebase backend.
+- **`ship` builds, checks and deploys.** Runs the repository's `wrangler pages deploy` with the host and headers the manifest implies, and a production deploy needs a clean `main` that matches `origin/main`.
+- **Machine-readable findings.** `check --json` prints one JSON array, a finding to a line, for CI or an LLM agent.
+
+## Install
+
+It needs <!-- docs-gen:begin engines package=cli -->Node 22.13 or later<!-- docs-gen:end engines -->.
 
 ```sh
 pnpm add -Dw @skkuverse/miniapp-cli
 pnpm exec miniapp-cli check
 ```
+
+## Commands
 
 The CLI works on a repository with a `deploy.config.json` at its root and one entry in its
 `apps` map for each package under `apps/`. It finds the repository by walking up from the

@@ -1,11 +1,29 @@
 # @skkuverse/miniapp
 
-The SDK a skkuverse miniapp uses to talk to the skkuverse app. Every call is a method of a
-domain, and each domain has an `isSupported()`, which is true once `App.ready()` has resolved
-and the app serves the call. `MiniappRoot` calls `App.ready()` after it mounts, and a page
-without it calls it once it has rendered. A call the app does not serve throws a
-`MiniappError`, outside the app too, so a page checks `isSupported()` before it draws the
-button that makes the call.
+[![npm](https://img.shields.io/npm/v/@skkuverse/miniapp?logo=npm)](https://www.npmjs.com/package/@skkuverse/miniapp) [![Apache-2.0 License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/spencer0124/skkuverse-miniapp/blob/main/LICENSE)
+
+The SDK a skkuverse miniapp uses to talk to the skkuverse app: typed calls over the bridge protocol, React bindings, a runtime for game pages, the manifest schema and a fake host for tests.
+
+## Features
+
+- **Typed calls to the app.** Every call is a method of a domain, such as `Haptic.impact()`, `Share.open()`, `Link.open()`, `CampusMap.openPlace()`, `Ads` and `Leaderboard`.
+- **One gate for every call.** Each domain has an `isSupported()`. A call the app does not serve throws a `MiniappError` before any message leaves the page, outside the app too, so a page checks `isSupported()` before it draws the button that makes the call.
+- **React bindings.** `MiniappRoot` frames the page, blocks plain browsers unless told otherwise, and turns on a dev banner and mock insets in development. The hooks `useSupported`, `useIsInApp`, `useCapabilities` and `useViewport` follow the app's state.
+- **Safe areas as CSS variables.** The page reads the insets of the status bar, the notch and the app's own bar from `--sv-inset-top`, `--sv-inset-bottom` and their siblings.
+- **A runtime for game pages.** `bootGame` installs the page guard, tells the app the page is ready, and turns pause, resume and back into callbacks. `./game/ui` draws the start, pause, result and rewarded-offer screens in plain DOM.
+- **The manifest schema.** `parseManifest` validates `public/skkuverse.json` and lists every problem in one error. The same schema ships as JSON Schema for an editor.
+- **Test without the app.** `./testing` holds a fake host built from one manifest and the protocol contract a game keeps, for vitest or a browser.
+- **No dependencies where a page needs none.** The SDK, `./protocol`, `./game`, `./game/ui` and `./testing` import no package, and CI fails when one does.
+
+## Install
+
+```sh
+pnpm add @skkuverse/miniapp
+```
+
+React 19 is an optional peer dependency, needed for `./react`. `./react/ui` also needs `@skkuverse/ui`.
+
+## Quick start
 
 ```tsx
 import { createRoot } from 'react-dom/client';
@@ -24,6 +42,8 @@ createRoot(document.getElementById('root')!).render(
 
 In a Vite app, pass `dev={import.meta.env.DEV}` to `MiniappRoot` for the dev banner and mock insets. Without `dev` it turns them on at localhost and private addresses.
 
+`MiniappRoot` calls `App.ready()` after it mounts, and a page without it calls it once it has rendered. Every other call waits for it:
+
 ```ts
 import { App, CampusMap, Haptic, Link } from '@skkuverse/miniapp';
 
@@ -39,19 +59,30 @@ App.ready().then(
 );
 ```
 
+Keep content clear of the app's bars with the inset variables:
+
 ```css
 .page { padding-top: calc(var(--sv-inset-top) + 16px); }
 ```
 
-- `@skkuverse/miniapp` is the SDK.
-- `@skkuverse/miniapp/protocol` is the contract with the app, with no DOM, React or dependencies.
-- `@skkuverse/miniapp/manifest` holds the manifest schema and `parseManifest`, which throws one error that lists every problem. It is the only entry that imports a package, `zod`, and it is for tools and tests, not for page code: zod 4 probes `new Function` when it loads, the production CSP blocks that, and `miniapp-contract` exits 2 for a page whose bundle does it. `@skkuverse/miniapp/schema/skkuverse.schema.json` is the same schema as JSON Schema, for an editor.
-- `@skkuverse/miniapp/react` holds `MiniappRoot`, which blocks plain browsers unless `browser="allow"`, and the hooks.
-- `@skkuverse/miniapp/react/ui` holds `MapButton`, which needs `@skkuverse/ui`.
-- `@skkuverse/miniapp/game` holds `bootGame`, which a game page boots through, and the page guard.
-- `@skkuverse/miniapp/game/ui` holds the start, pause and result screens a game page draws in plain DOM, and `@skkuverse/miniapp/game/ui/style.css` their stylesheet.
-- `@skkuverse/miniapp/testing` holds a fake host and the protocol contract, for tests. `@skkuverse/miniapp/testing/firebase` is its optional backend handler for a Firebase Functions emulator.
-- `@skkuverse/miniapp/fixtures/bounds.json` holds the pinned score bounds of the ranked games.
+Declare the shell the app draws around the page in `public/skkuverse.json`.
+
+## Entry points
+
+| Entry | What it holds |
+| --- | --- |
+| `@skkuverse/miniapp` | The SDK. |
+| `@skkuverse/miniapp/protocol` | The contract with the app, with no DOM, React or dependencies. |
+| `@skkuverse/miniapp/manifest` | The manifest schema and `parseManifest`. It is the only entry that imports a package, `zod`, and it is for tools and tests, not for page code: zod 4 probes `new Function` when it loads, the production CSP blocks that, and `miniapp-contract` exits 2 for a page whose bundle does it. |
+| `@skkuverse/miniapp/schema/skkuverse.schema.json` | The same schema as JSON Schema, for an editor. |
+| `@skkuverse/miniapp/react` | `MiniappRoot`, which blocks plain browsers unless `browser="allow"`, and the hooks. |
+| `@skkuverse/miniapp/react/ui` | `MapButton`, which needs `@skkuverse/ui`. |
+| `@skkuverse/miniapp/game` | `bootGame`, which a game page boots through, and the page guard. |
+| `@skkuverse/miniapp/game/ui` | The start, pause, result and rewarded-offer screens a game page draws in plain DOM, and `@skkuverse/miniapp/game/ui/style.css` their stylesheet. |
+| `@skkuverse/miniapp/testing` | A fake host and the protocol contract, for tests. `@skkuverse/miniapp/testing/firebase` is its optional backend handler for a Firebase Functions emulator. |
+| `@skkuverse/miniapp/fixtures/bounds.json` | The pinned score bounds of the ranked games. |
+
+## Build a game page
 
 ```ts
 import { bootGame } from '@skkuverse/miniapp/game';
@@ -73,6 +104,9 @@ bootGame({
 start.show();
 ```
 
-Declare the shell the app draws around the page in `public/skkuverse.json`.
+## Documentation
 
-See the [protocol reference](https://github.com/spencer0124/skkuverse-miniapp/blob/main/docs/reference/protocol.md).
+- [Protocol reference](https://github.com/spencer0124/skkuverse-miniapp/blob/main/docs/reference/protocol.md): the methods a page may send and what unlocks each
+- [Miniapp spec](https://github.com/spencer0124/skkuverse-miniapp/blob/main/docs/reference/miniapp-spec.md): what a miniapp or a game has to be before skkuverse hosts it
+- [Test without the app](https://github.com/spencer0124/skkuverse-miniapp/blob/main/docs/how-to/test-without-the-app.md): the fake host in vitest or from the command line
+- [Docs site](https://spencer0124.github.io/skkuverse-miniapp/), with live demos that run against the fake host

@@ -1,11 +1,27 @@
 # @skkuverse/miniapp-contract
 
+[![npm](https://img.shields.io/npm/v/@skkuverse/miniapp-contract?logo=npm)](https://www.npmjs.com/package/@skkuverse/miniapp-contract) [![Apache-2.0 License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/spencer0124/skkuverse-miniapp/blob/main/LICENSE)
+
 Opens a built skkuverse package, a shell page or a game, in Chromium, with the headers `ship`
 deploys and the app's host installed, and fails when the page breaks one of the runtime rules
 (N1 to N4, N6, P1 and P2) of the
 [miniapp spec](https://github.com/spencer0124/skkuverse-miniapp/blob/main/docs/reference/miniapp-spec.md).
 `miniapp-cli check` reads files. These rules are about what the page does, so this
-runner loads the page and watches it. It needs <!-- docs-gen:begin engines package=miniapp-contract -->Node 22.13 or later<!-- docs-gen:end engines -->.
+runner loads the page and watches it.
+
+## Features
+
+- **Runs the page under production conditions.** Serves `dist/` with the CSP and headers `ship` deploys, and installs the app's real host script, so the page behaves as it would in the app.
+- **Clicks through the page.** Clicks every link and button on every route it reaches and fails a navigation off the origin that does not go through `Link.open` (N1, N6).
+- **Finds debug switches.** Loads the page with each query key its scripts read and fails one that changes what the page shows, posts or requests (N2).
+- **Holds network access to the declared backends.** Records every request to another origin and fails one to an origin the package's `.env.production` does not name, one that sends cookies, or one the backend's CORS answer does not allow (N4).
+- **Checks every message the page sends to the app.** Fails a method the app does not accept or params its guard refuses (P1), and a game that never sends `app.ready` (P2).
+- **Nothing leaves the machine but its own CORS checks.** Requests to other origins are stopped, and no backend receives a `POST`, `PUT`, `PATCH` or `DELETE`.
+- **Clear exit codes.** `0` passes, `1` names each broken rule, `2` says why it could not judge, and `--json` prints the findings as `miniapp-cli check --json` does.
+
+## Install
+
+It needs <!-- docs-gen:begin engines package=miniapp-contract -->Node 22.13 or later<!-- docs-gen:end engines -->.
 
 ```sh
 pnpm add -Dw @skkuverse/miniapp-contract
