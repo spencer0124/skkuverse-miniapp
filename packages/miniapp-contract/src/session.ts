@@ -47,7 +47,7 @@ export interface CspViolation {
 export interface Visit {
   path: string;
   posted: Posted[];
-  loaded: Posted[];
+  postedByLoad: Posted[];
   csp: CspViolation[];
   departures: Departure[];
   outbound: Outbound[];
@@ -275,7 +275,7 @@ export class Session {
 
   async visit(path: string, { host, click, events = false }: VisitOptions): Promise<Visit> {
     const { origin, unjudged } = this;
-    const visit: Visit = { path, posted: [], loaded: [], csp: [], departures: [], outbound: [], requests: [], cookieAsks: [], routes: [], text: '', rootMarked: false, unclicked: 0 };
+    const visit: Visit = { path, posted: [], postedByLoad: [], csp: [], departures: [], outbound: [], requests: [], cookieAsks: [], routes: [], text: '', rootMarked: false, unclicked: 0 };
     const routes = new Set<string>();
     const addRoute = (pathname: string) => {
       if (isPage(pathname)) routes.add(pathname);
@@ -392,7 +392,7 @@ export class Session {
       if (!ready) throw new RunnerError(`the runner's instrumentation did not start in ${path}`);
       visit.text = await responsive(page.evaluate(() => document.body?.innerText ?? ''));
       if (!host) visit.rootMarked = await responsive(page.evaluate(() => document.documentElement.hasAttribute('data-sv-chrome')));
-      visit.loaded = [...visit.posted];
+      visit.postedByLoad = [...visit.posted];
       const recover = async () => {
         for (const other of context!.pages()) if (other !== page) await other.close();
         const now = new URL(page!.url());

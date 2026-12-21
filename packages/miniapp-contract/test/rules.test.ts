@@ -406,7 +406,7 @@ describe('N4 CORS', () => {
   const visitCalling = (url: string, method = 'PUT', preflightHeaders = ['authorization']): Visit => ({
     path: '/',
     posted: [],
-    loaded: [],
+    postedByLoad: [],
     csp: [],
     departures: [],
     outbound: [{ url, method, preflightHeaders, transport: 'http', trigger: 'the load of /' }],
