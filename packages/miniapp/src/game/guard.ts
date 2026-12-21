@@ -56,13 +56,17 @@ export function installGuard(target: EventTarget, isEditable: (t: EventTarget | 
   }
 }
 
+function alreadyPinned(owner: object, key: string): boolean {
+  const current = Object.getOwnPropertyDescriptor(owner, key);
+  return current !== undefined && !current.configurable && !current.writable;
+}
+
 export function lockGlobals(entries: readonly (readonly [object, string])[]): void {
   for (const [owner, key] of entries) {
     const value = (owner as Record<string, unknown>)[key];
     if (typeof value !== 'function' && (typeof value !== 'object' || value === null)) continue;
-    try {
-      Object.defineProperty(owner, key, { value, writable: false, configurable: false });
-    } catch {}
+    if (alreadyPinned(owner, key)) continue;
+    Object.defineProperty(owner, key, { value, writable: false, configurable: false });
   }
 }
 
