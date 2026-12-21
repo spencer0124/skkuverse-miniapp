@@ -253,6 +253,20 @@ describe('spec coverage', () => {
       assert.deepEqual([...stringLiterals(source, true)], ['O1']);
     });
 
+    it('an assertion that names the rule only in its message', () => {
+      const source = [
+        "assert.ok(true, 'R3');",
+        "assert(true, 'R4');",
+        "assert.equal(a, b, 'G1');",
+        "assert.deepEqual(rules(a), ['O1'], 'O2');",
+        "assert.match(m, /x/, 'G2');",
+        "assert.throws(fn, 'G3');",
+        "assert.throws(fn, /x/, 'G4');",
+        "assert.fail('G5');",
+      ].join('\n');
+      assert.deepEqual([...stringLiterals(source, true)], ['O1']);
+    });
+
     it('an assertion in a case that is skipped or marked todo', () => {
       const source = [
         "it.skip('G1: x', () => { assert.deepEqual(rules(a), ['G1']); });",
