@@ -1,0 +1,79 @@
+{
+  "lockVersion": 1,
+  "repo": "miniapp",
+  "note": "Written by sync_contracts.py. Do not hand-edit, and never resolve a merge conflict here by hand - take either side, then re-run `pull --repo miniapp`.",
+  "contracts": {
+    "design.colors": {
+      "path": "packages/tokens/src/sds/colors.ts",
+      "sha256": "5664615b0e94bbf3ce13c13cd08cfd1a15267708af12cd0fce3bc0c372e8b8c6",
+      "producer": {
+        "repo": "app",
+        "path": "packages/shared/src/tokens/colors.ts",
+        "ref": "main",
+        "commit": "9c87be37378ba7052e03d0f6e5ac605988c4a526",
+        "sha256": "5664615b0e94bbf3ce13c13cd08cfd1a15267708af12cd0fce3bc0c372e8b8c6"
+      },
+      "syncedAt": "2026-12-21T12:55:38Z"
+    },
+    "design.radius": {
+      "path": "packages/tokens/src/sds/radius.ts",
+      "sha256": "fd61c0c6535ff84673ac810375d677824fe7853d812ee600ee7f45df5f4aa6bf",
+      "producer": {
+        "repo": "app",
+        "path": "packages/shared/src/tokens/radius.ts",
+        "ref": "main",
+        "commit": "9c87be37378ba7052e03d0f6e5ac605988c4a526",
+        "sha256": "fd61c0c6535ff84673ac810375d677824fe7853d812ee600ee7f45df5f4aa6bf"
+      },
+      "syncedAt": "2026-12-21T12:55:39Z"
+    },
+    "design.spacing": {
+      "path": "packages/tokens/src/sds/spacing.ts",
+      "sha256": "642c9afed1b72b6eb373f436f884560ef0eb5546b0fbf054565b86ea4b047be2",
+      "producer": {
+        "repo": "app",
+        "path": "packages/shared/src/tokens/spacing.ts",
+        "ref": "main",
+        "commit": "9c87be37378ba7052e03d0f6e5ac605988c4a526",
+        "sha256": "642c9afed1b72b6eb373f436f884560ef0eb5546b0fbf054565b86ea4b047be2"
+      },
+      "syncedAt": "2026-12-21T12:55:38Z"
+    },
+    "design.typography": {
+      "path": "packages/tokens/src/sds/typography.ts",
+      "sha256": "229cea973122885a3fdc1bf1d118f9911b2360c123879face128cf381463b99b",
+      "producer": {
+        "repo": "app",
+        "path": "packages/shared/src/tokens/typography.ts",
+        "ref": "main",
+        "commit": "9c87be37378ba7052e03d0f6e5ac605988c4a526",
+        "sha256": "229cea973122885a3fdc1bf1d118f9911b2360c123879face128cf381463b99b"
+      },
+      "syncedAt": "2026-12-21T12:55:38Z"
+    },
+    "tooling.miniapp-manifest": {
+      "path": ".github/contract-tools/contracts/manifest.json",
+      "sha256": "2aa5429f209645c2a2f2de8504a384d382d6a593eabb08ac571a89e83f20f089",
+      "producer": {
+        "repo": "umbrella",
+        "path": "contracts/manifest.json",
+        "ref": "main",
+        "commit": "f311e847c47c246fd3503701587dc01ed66794b5",
+        "sha256": "d7ee97ef456aca587f1edfa1544c4d2f1637d2087b9dc74a9190f8d4bab62beb"
+      },
+      "syncedAt": "2026-12-21T12:55:39Z"
+    },
+    "tooling.sync-contracts": {
+      "path": ".github/contract-tools/exported/sync_contracts.py",
+      "sha256": "af29161e2a3ce94e2bec97dae6f245c09041c2ef23f0b6dc1976774bba010974",
+      "producer": {
+        "repo": "umbrella",
+        "path": "exported/sync_contracts.py",
+        "ref": "main",
+        "commit": "f311e847c47c246fd3503701587dc01ed66794b5",
+        "sha256": "af29161e2a3ce94e2bec97dae6f245c09041c2ef23f0b6dc1976774bba010974"
+      },
+      "syncedAt": "2026-12-21T12:55:38Z"
+    }
+  }
+}

@@ -1,0 +1,109 @@
+{
+  "manifestVersion": 1,
+  "note": "GENERATED - do not edit. The slice of the umbrella's contracts/manifest.json that `sync_contracts.py check --repo miniapp` reads: this repo's contracts and its own consumer entries. Hash-locked in .contracts.lock.json; refresh it with `sync_contracts.py pull --repo miniapp` in the umbrella.",
+  "repos": {
+    "miniapp": {
+      "branch": "main",
+      "dir": "skkuverse-miniapp"
+    }
+  },
+  "contracts": [
+    {
+      "id": "tooling.sync-contracts",
+      "kind": "file",
+      "status": "active",
+      "producer": {
+        "repo": "umbrella",
+        "path": "exported/sync_contracts.py"
+      },
+      "consumers": [
+        {
+          "repo": "miniapp",
+          "path": ".github/contract-tools/exported/sync_contracts.py",
+          "mode": "copy"
+        }
+      ]
+    },
+    {
+      "id": "tooling.miniapp-manifest",
+      "kind": "file",
+      "status": "planned",
+      "producer": {
+        "repo": "umbrella",
+        "path": "contracts/manifest.json"
+      },
+      "consumers": [
+        {
+          "repo": "miniapp",
+          "path": ".github/contract-tools/contracts/manifest.json",
+          "mode": "generate",
+          "generator": "miniapp_manifest"
+        }
+      ]
+    },
+    {
+      "id": "design.colors",
+      "kind": "file",
+      "status": "active",
+      "producer": {
+        "repo": "app",
+        "path": "packages/shared/src/tokens/colors.ts"
+      },
+      "consumers": [
+        {
+          "repo": "miniapp",
+          "path": "packages/tokens/src/sds/colors.ts",
+          "mode": "copy"
+        }
+      ]
+    },
+    {
+      "id": "design.typography",
+      "kind": "file",
+      "status": "active",
+      "producer": {
+        "repo": "app",
+        "path": "packages/shared/src/tokens/typography.ts"
+      },
+      "consumers": [
+        {
+          "repo": "miniapp",
+          "path": "packages/tokens/src/sds/typography.ts",
+          "mode": "copy"
+        }
+      ]
+    },
+    {
+      "id": "design.spacing",
+      "kind": "file",
+      "status": "active",
+      "producer": {
+        "repo": "app",
+        "path": "packages/shared/src/tokens/spacing.ts"
+      },
+      "consumers": [
+        {
+          "repo": "miniapp",
+          "path": "packages/tokens/src/sds/spacing.ts",
+          "mode": "copy"
+        }
+      ]
+    },
+    {
+      "id": "design.radius",
+      "kind": "file",
+      "status": "active",
+      "producer": {
+        "repo": "app",
+        "path": "packages/shared/src/tokens/radius.ts"
+      },
+      "consumers": [
+        {
+          "repo": "miniapp",
+          "path": "packages/tokens/src/sds/radius.ts",
+          "mode": "copy"
+        }
+      ]
+    }
+  ]
+}

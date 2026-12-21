@@ -42,7 +42,7 @@ Three things used to be copied into every miniapp: the design system, the bridge
 
 | Piece | Owns | Lives in |
 | --- | --- | --- |
-| `@skkuverse/tokens` | Colours, type, spacing and radius, hash-checked copies of the app's token files | `packages/tokens` |
+| `@skkuverse/tokens` | Colours, type, spacing and radius, adapters over hash-locked copies of the app's token files | `packages/tokens` |
 | `@skkuverse/ui` | The web port of the SKKU Design System | `packages/ui` |
 | `@skkuverse/miniapp/protocol` | The wire contract: messages, parser, shell manifest, viewport, and the scripts the app injects | `packages/miniapp/src/protocol` |
 | `@skkuverse/miniapp` | The page-side SDK: domains such as `Haptic` and `Link`, each with an `isSupported()` | `packages/miniapp/src/sdk`, `transport.ts` |

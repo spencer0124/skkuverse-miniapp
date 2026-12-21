@@ -21,39 +21,39 @@ audience: public
 
 ### blue200
 
-> `readonly` **blue200**: `"#90C2FF"`
+> **blue200**: `string`
 
 ### blue400
 
-> `readonly` **blue400**: `"#4593FC"`
+> **blue400**: `string`
 
 ### blue50
 
-> `readonly` **blue50**: `"#E8F3FF"`
+> **blue50**: `string`
 
 ### blue500
 
-> `readonly` **blue500**: `"#3182F6"`
+> **blue500**: `string`
 
 ### blue600
 
-> `readonly` **blue600**: `"#2272EB"`
+> **blue600**: `string`
 
 ### blue700
 
-> `readonly` **blue700**: `"#1B64DA"`
+> **blue700**: `string`
 
 ### brand
 
-> `readonly` **brand**: `"#1A8A5C"`
+> **brand**: `string`
 
 ### brandDark
 
-> `readonly` **brandDark**: `"#003626"`
+> **brandDark**: `string`
 
 ### brandLight
 
-> `readonly` **brandLight**: `"#E8F5EE"`
+> **brandLight**: `string`
 
 ### floatedBackground
 
@@ -61,11 +61,11 @@ audience: public
 
 ### green50
 
-> `readonly` **green50**: `"#F0FAF6"`
+> **green50**: `string`
 
 ### green500
 
-> `readonly` **green500**: `"#03B26C"`
+> **green500**: `string`
 
 ### grey100
 
@@ -113,27 +113,27 @@ audience: public
 
 ### greyOpacity200
 
-> `readonly` **greyOpacity200**: `"rgba(0, 27, 55, 0.10)"`
+> **greyOpacity200**: `string`
 
 ### greyOpacity50
 
-> `readonly` **greyOpacity50**: `"rgba(0, 23, 51, 0.02)"`
+> **greyOpacity50**: `string`
 
 ### greyOpacity500
 
-> `readonly` **greyOpacity500**: `"rgba(3, 24, 50, 0.46)"`
+> **greyOpacity500**: `string`
 
 ### greyOpacity800
 
-> `readonly` **greyOpacity800**: `"rgba(0, 12, 30, 0.80)"`
+> **greyOpacity800**: `string`
 
 ### greyOpacity900
 
-> `readonly` **greyOpacity900**: `"rgba(2, 9, 19, 0.91)"`
+> **greyOpacity900**: `string`
 
 ### highlight
 
-> `readonly` **highlight**: `"#FFE08C"`
+> **highlight**: `string`
 
 ### layeredBackground
 
@@ -141,56 +141,60 @@ audience: public
 
 ### orange50
 
-> `readonly` **orange50**: `"#FFF3E0"`
+> **orange50**: `string`
 
 ### orange500
 
-> `readonly` **orange500**: `"#FE9800"`
+> **orange500**: `string`
 
 ### purple500
 
-> `readonly` **purple500**: `"#A234C7"`
+> **purple500**: `string`
 
 ### red50
 
-> `readonly` **red50**: `"#FFEEEE"`
+> **red50**: `string`
 
 ### red500
 
-> `readonly` **red500**: `"#F04452"`
+> **red500**: `string`
 
 ### scrim
 
-> `readonly` **scrim**: `"rgba(0, 0, 0, 0.5)"`
+> **scrim**: `string`
 
 ### scrimGlass
 
-> `readonly` **scrimGlass**: `"rgba(0, 0, 0, 0.2)"`
+> **scrimGlass**: `string`
 
 ### teal50
 
-> `readonly` **teal50**: `"#EDF8F8"`
+> **teal50**: `string`
 
 ### teal500
 
-> `readonly` **teal500**: `"#18A5A5"`
+> **teal500**: `string`
+
+### whiteOpacity900
+
+> **whiteOpacity900**: `string`
 
 ### yellow400
 
-> `readonly` **yellow400**: `"#FFD158"`
+> **yellow400**: `string`
 
 ### yellow50
 
-> `readonly` **yellow50**: `"#FFF9E7"`
+> **yellow50**: `string`
 
 ### yellow500
 
-> `readonly` **yellow500**: `"#FFC342"`
+> **yellow500**: `string`
 
 ### yellow800
 
-> `readonly` **yellow800**: `"#EE8F11"`
+> **yellow800**: `string`
 
 ### yellow900
 
-> `readonly` **yellow900**: `"#DD7D02"`
+> **yellow900**: `string`

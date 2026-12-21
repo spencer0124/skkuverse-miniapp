@@ -18,7 +18,7 @@ audience: public
 
 ### CssRadius
 
-> `const` **CssRadius**: `PxScale`\<\{ `full`: `20`; `lg`: `14`; `md`: `12`; `sm`: `8`; `xl`: `16`; `xs`: `4`; \}\>
+> `const` **CssRadius**: `PxScale`\<\{ `full`: `9999`; `lg`: `14`; `md`: `12`; `r0_5`: `2`; `r1`: `4`; `r1_5`: `6`; `r2`: `8`; `r2_5`: `10`; `r3`: `12`; `r3_5`: `14`; `r4`: `16`; `r5`: `20`; `r6`: `24`; `sm`: `8`; `xl`: `16`; `xs`: `4`; \}\>
 
 Radius scale in px. Same keys as `SdsRadius`.
 
@@ -26,7 +26,7 @@ Radius scale in px. Same keys as `SdsRadius`.
 
 ### CssSpacing
 
-> `const` **CssSpacing**: `PxScale`\<\{ `base`: `16`; `lg`: `20`; `md`: `12`; `sm`: `8`; `xl`: `24`; `xs`: `4`; `xxl`: `32`; `xxs`: `2`; \}\>
+> `const` **CssSpacing**: `PxScale`\<\{ `base`: `16`; `gutter`: `20`; `lg`: `20`; `md`: `12`; `sm`: `8`; `x0_5`: `2`; `x1`: `4`; `x1_5`: `6`; `x10`: `40`; `x12`: `48`; `x13`: `52`; `x14`: `56`; `x16`: `64`; `x2`: `8`; `x2_5`: `10`; `x3`: `12`; `x3_5`: `14`; `x4`: `16`; `x4_5`: `18`; `x5`: `20`; `x6`: `24`; `x7`: `28`; `x8`: `32`; `x9`: `36`; `xl`: `24`; `xs`: `4`; `xxl`: `32`; `xxs`: `2`; \}\>
 
 Spacing scale in px. Same keys as `SdsSpacing`.
 
@@ -92,189 +92,7 @@ Every typography level, converted. Same keys as `SdsTypo`.
 
 ### SdsColors
 
-> `const` **SdsColors**: `object`
-
-#### Type Declaration
-
-##### background
-
-> `readonly` **background**: `"#FFFFFF"` = `'#FFFFFF'`
-
-##### blue200
-
-> `readonly` **blue200**: `"#90C2FF"` = `'#90C2FF'`
-
-##### blue400
-
-> `readonly` **blue400**: `"#4593FC"` = `'#4593FC'`
-
-##### blue50
-
-> `readonly` **blue50**: `"#E8F3FF"` = `'#E8F3FF'`
-
-##### blue500
-
-> `readonly` **blue500**: `"#3182F6"` = `'#3182F6'`
-
-##### blue600
-
-> `readonly` **blue600**: `"#2272EB"` = `'#2272EB'`
-
-##### blue700
-
-> `readonly` **blue700**: `"#1B64DA"` = `'#1B64DA'`
-
-##### brand
-
-> `readonly` **brand**: `"#1A8A5C"` = `'#1A8A5C'`
-
-##### brandDark
-
-> `readonly` **brandDark**: `"#003626"` = `'#003626'`
-
-##### brandLight
-
-> `readonly` **brandLight**: `"#E8F5EE"` = `'#E8F5EE'`
-
-##### floatedBackground
-
-> `readonly` **floatedBackground**: `"#FFFFFF"` = `'#FFFFFF'`
-
-##### green50
-
-> `readonly` **green50**: `"#F0FAF6"` = `'#F0FAF6'`
-
-##### green500
-
-> `readonly` **green500**: `"#03B26C"` = `'#03B26C'`
-
-##### grey100
-
-> `readonly` **grey100**: `"#F2F4F6"` = `'#F2F4F6'`
-
-##### grey200
-
-> `readonly` **grey200**: `"#E5E8EB"` = `'#E5E8EB'`
-
-##### grey300
-
-> `readonly` **grey300**: `"#D1D6DB"` = `'#D1D6DB'`
-
-##### grey400
-
-> `readonly` **grey400**: `"#B0B8C1"` = `'#B0B8C1'`
-
-##### grey50
-
-> `readonly` **grey50**: `"#F9FAFB"` = `'#F9FAFB'`
-
-##### grey500
-
-> `readonly` **grey500**: `"#8B95A1"` = `'#8B95A1'`
-
-##### grey600
-
-> `readonly` **grey600**: `"#6B7684"` = `'#6B7684'`
-
-##### grey700
-
-> `readonly` **grey700**: `"#4E5968"` = `'#4E5968'`
-
-##### grey800
-
-> `readonly` **grey800**: `"#333D4B"` = `'#333D4B'`
-
-##### grey900
-
-> `readonly` **grey900**: `"#191F28"` = `'#191F28'`
-
-##### greyBackground
-
-> `readonly` **greyBackground**: `"#F2F4F6"` = `'#F2F4F6'`
-
-##### greyOpacity200
-
-> `readonly` **greyOpacity200**: `"rgba(0, 27, 55, 0.10)"` = `'rgba(0, 27, 55, 0.10)'`
-
-##### greyOpacity50
-
-> `readonly` **greyOpacity50**: `"rgba(0, 23, 51, 0.02)"` = `'rgba(0, 23, 51, 0.02)'`
-
-##### greyOpacity500
-
-> `readonly` **greyOpacity500**: `"rgba(3, 24, 50, 0.46)"` = `'rgba(3, 24, 50, 0.46)'`
-
-##### greyOpacity800
-
-> `readonly` **greyOpacity800**: `"rgba(0, 12, 30, 0.80)"` = `'rgba(0, 12, 30, 0.80)'`
-
-##### greyOpacity900
-
-> `readonly` **greyOpacity900**: `"rgba(2, 9, 19, 0.91)"` = `'rgba(2, 9, 19, 0.91)'`
-
-##### highlight
-
-> `readonly` **highlight**: `"#FFE08C"` = `'#FFE08C'`
-
-##### layeredBackground
-
-> `readonly` **layeredBackground**: `"#FFFFFF"` = `'#FFFFFF'`
-
-##### orange50
-
-> `readonly` **orange50**: `"#FFF3E0"` = `'#FFF3E0'`
-
-##### orange500
-
-> `readonly` **orange500**: `"#FE9800"` = `'#FE9800'`
-
-##### purple500
-
-> `readonly` **purple500**: `"#A234C7"` = `'#A234C7'`
-
-##### red50
-
-> `readonly` **red50**: `"#FFEEEE"` = `'#FFEEEE'`
-
-##### red500
-
-> `readonly` **red500**: `"#F04452"` = `'#F04452'`
-
-##### scrim
-
-> `readonly` **scrim**: `"rgba(0, 0, 0, 0.5)"` = `'rgba(0, 0, 0, 0.5)'`
-
-##### scrimGlass
-
-> `readonly` **scrimGlass**: `"rgba(0, 0, 0, 0.2)"` = `'rgba(0, 0, 0, 0.2)'`
-
-##### teal50
-
-> `readonly` **teal50**: `"#EDF8F8"` = `'#EDF8F8'`
-
-##### teal500
-
-> `readonly` **teal500**: `"#18A5A5"` = `'#18A5A5'`
-
-##### yellow400
-
-> `readonly` **yellow400**: `"#FFD158"` = `'#FFD158'`
-
-##### yellow50
-
-> `readonly` **yellow50**: `"#FFF9E7"` = `'#FFF9E7'`
-
-##### yellow500
-
-> `readonly` **yellow500**: `"#FFC342"` = `'#FFC342'`
-
-##### yellow800
-
-> `readonly` **yellow800**: `"#EE8F11"` = `'#EE8F11'`
-
-##### yellow900
-
-> `readonly` **yellow900**: `"#DD7D02"` = `'#DD7D02'`
+> `const` **SdsColors**: `Readonly`\<`Record`\<`"background"` \| `"greyOpacity50"` \| `"greyOpacity200"` \| `"greyOpacity500"` \| `"greyOpacity800"` \| `"greyOpacity900"` \| `"whiteOpacity900"` \| `"scrim"` \| `"scrimGlass"` \| `"grey50"` \| `"grey100"` \| `"grey200"` \| `"grey300"` \| `"grey400"` \| `"grey500"` \| `"grey600"` \| `"grey700"` \| `"grey800"` \| `"grey900"` \| `"blue50"` \| `"blue200"` \| `"blue400"` \| `"blue500"` \| `"blue600"` \| `"blue700"` \| `"red50"` \| `"red500"` \| `"green50"` \| `"green500"` \| `"orange50"` \| `"orange500"` \| `"yellow50"` \| `"yellow400"` \| `"yellow500"` \| `"yellow800"` \| `"yellow900"` \| `"teal50"` \| `"teal500"` \| `"purple500"` \| `"highlight"` \| `"greyBackground"` \| `"layeredBackground"` \| `"floatedBackground"` \| `"brand"` \| `"brandLight"` \| `"brandDark"`, `string`\>\>
 
 ***
 
@@ -286,27 +104,87 @@ Every typography level, converted. Same keys as `SdsTypo`.
 
 ##### full
 
-> `readonly` **full**: `20` = `20`
+> `readonly` **full**: `9999` = `9999`
 
-##### lg
+##### ~~lg~~
 
-> `readonly` **lg**: `14` = `14`
+> `readonly` **lg**: `14` = `scale.r3_5`
 
-##### md
+###### Deprecated
 
-> `readonly` **md**: `12` = `12`
+Use `r3_5`.
 
-##### sm
+##### ~~md~~
 
-> `readonly` **sm**: `8` = `8`
+> `readonly` **md**: `12` = `scale.r3`
 
-##### xl
+###### Deprecated
 
-> `readonly` **xl**: `16` = `16`
+Use `r3`.
 
-##### xs
+##### r0\_5
 
-> `readonly` **xs**: `4` = `4`
+> `readonly` **r0\_5**: `2` = `2`
+
+##### r1
+
+> `readonly` **r1**: `4` = `4`
+
+##### r1\_5
+
+> `readonly` **r1\_5**: `6` = `6`
+
+##### r2
+
+> `readonly` **r2**: `8` = `8`
+
+##### r2\_5
+
+> `readonly` **r2\_5**: `10` = `10`
+
+##### r3
+
+> `readonly` **r3**: `12` = `12`
+
+##### r3\_5
+
+> `readonly` **r3\_5**: `14` = `14`
+
+##### r4
+
+> `readonly` **r4**: `16` = `16`
+
+##### r5
+
+> `readonly` **r5**: `20` = `20`
+
+##### r6
+
+> `readonly` **r6**: `24` = `24`
+
+##### ~~sm~~
+
+> `readonly` **sm**: `8` = `scale.r2`
+
+###### Deprecated
+
+Use `r2`.
+
+##### ~~xl~~
+
+> `readonly` **xl**: `16` = `scale.r4`
+
+###### Deprecated
+
+Use `r4`.
+
+##### ~~xs~~
+
+> `readonly` **xs**: `4` = `scale.r1`
+
+###### Deprecated
+
+Use `r1`.
 
 ***
 
@@ -316,93 +194,155 @@ Every typography level, converted. Same keys as `SdsTypo`.
 
 #### Type Declaration
 
-##### base
+##### ~~base~~
 
-> `readonly` **base**: `16` = `16`
+> `readonly` **base**: `16` = `scale.x4`
 
-##### lg
+###### Deprecated
 
-> `readonly` **lg**: `20` = `20`
+Use `x4`.
 
-##### md
+##### gutter
 
-> `readonly` **md**: `12` = `12`
+> `readonly` **gutter**: `20` = `scale.x5`
 
-##### sm
+##### ~~lg~~
 
-> `readonly` **sm**: `8` = `8`
+> `readonly` **lg**: `20` = `scale.x5`
 
-##### xl
+###### Deprecated
 
-> `readonly` **xl**: `24` = `24`
+Use `x5`.
 
-##### xs
+##### ~~md~~
 
-> `readonly` **xs**: `4` = `4`
+> `readonly` **md**: `12` = `scale.x3`
 
-##### xxl
+###### Deprecated
 
-> `readonly` **xxl**: `32` = `32`
+Use `x3`.
 
-##### xxs
+##### ~~sm~~
 
-> `readonly` **xxs**: `2` = `2`
+> `readonly` **sm**: `8` = `scale.x2`
+
+###### Deprecated
+
+Use `x2`.
+
+##### x0\_5
+
+> `readonly` **x0\_5**: `2` = `2`
+
+##### x1
+
+> `readonly` **x1**: `4` = `4`
+
+##### x1\_5
+
+> `readonly` **x1\_5**: `6` = `6`
+
+##### x10
+
+> `readonly` **x10**: `40` = `40`
+
+##### x12
+
+> `readonly` **x12**: `48` = `48`
+
+##### x13
+
+> `readonly` **x13**: `52` = `52`
+
+##### x14
+
+> `readonly` **x14**: `56` = `56`
+
+##### x16
+
+> `readonly` **x16**: `64` = `64`
+
+##### x2
+
+> `readonly` **x2**: `8` = `8`
+
+##### x2\_5
+
+> `readonly` **x2\_5**: `10` = `10`
+
+##### x3
+
+> `readonly` **x3**: `12` = `12`
+
+##### x3\_5
+
+> `readonly` **x3\_5**: `14` = `14`
+
+##### x4
+
+> `readonly` **x4**: `16` = `16`
+
+##### x4\_5
+
+> `readonly` **x4\_5**: `18` = `18`
+
+##### x5
+
+> `readonly` **x5**: `20` = `20`
+
+##### x6
+
+> `readonly` **x6**: `24` = `24`
+
+##### x7
+
+> `readonly` **x7**: `28` = `28`
+
+##### x8
+
+> `readonly` **x8**: `32` = `32`
+
+##### x9
+
+> `readonly` **x9**: `36` = `36`
+
+##### ~~xl~~
+
+> `readonly` **xl**: `24` = `scale.x6`
+
+###### Deprecated
+
+Use `x6`.
+
+##### ~~xs~~
+
+> `readonly` **xs**: `4` = `scale.x1`
+
+###### Deprecated
+
+Use `x1`.
+
+##### ~~xxl~~
+
+> `readonly` **xxl**: `32` = `scale.x8`
+
+###### Deprecated
+
+Use `x8`.
+
+##### ~~xxs~~
+
+> `readonly` **xxs**: `2` = `scale.x0_5`
+
+###### Deprecated
+
+Use `x0_5`.
 
 ***
 
 ### SdsTypo
 
-> `const` **SdsTypo**: `object`
-
-#### Type Declaration
-
-##### sub10
-
-> **sub10**: [`SdsTextStyle`](interfaces/SdsTextStyle.md)
-
-##### sub12
-
-> **sub12**: [`SdsTextStyle`](interfaces/SdsTextStyle.md)
-
-##### sub13
-
-> **sub13**: [`SdsTextStyle`](interfaces/SdsTextStyle.md)
-
-##### sub5
-
-> **sub5**: [`SdsTextStyle`](interfaces/SdsTextStyle.md)
-
-##### sub8
-
-> **sub8**: [`SdsTextStyle`](interfaces/SdsTextStyle.md)
-
-##### t1
-
-> **t1**: [`SdsTextStyle`](interfaces/SdsTextStyle.md)
-
-##### t2
-
-> **t2**: [`SdsTextStyle`](interfaces/SdsTextStyle.md)
-
-##### t3
-
-> **t3**: [`SdsTextStyle`](interfaces/SdsTextStyle.md)
-
-##### t4
-
-> **t4**: [`SdsTextStyle`](interfaces/SdsTextStyle.md)
-
-##### t5
-
-> **t5**: [`SdsTextStyle`](interfaces/SdsTextStyle.md)
-
-##### t6
-
-> **t6**: [`SdsTextStyle`](interfaces/SdsTextStyle.md)
-
-##### t7
-
-> **t7**: [`SdsTextStyle`](interfaces/SdsTextStyle.md)
+> `const` **SdsTypo**: `{ readonly [K in TextName]: SdsTextStyle }`
 
 ## Functions
 

@@ -40,3 +40,4 @@ step test pnpm test
 step lint pnpm lint
 step lint-md pnpm lint:md
 step knip pnpm knip
+step contracts python3 .github/contract-tools/exported/sync_contracts.py check --repo miniapp --root .

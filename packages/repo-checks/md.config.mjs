@@ -127,6 +127,7 @@ export function enginesPhrase(range) {
 function tokenFiles() {
   return fs
     .readdirSync(path.join(root, 'packages/tokens/src'))
+    .filter((name) => name.endsWith('.ts'))
     .map((name) => name.replace(/\.ts$/, ''))
     .filter((name) => name !== 'index' && name !== 'css')
     .sort();
