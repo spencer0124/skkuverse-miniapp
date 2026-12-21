@@ -59,7 +59,14 @@ export function toBoxShadow(
 
 const RGB_FUNCTION = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\)$/i;
 
+const HEX_WITH_ALPHA = /^#(?:[\da-f]{4}|[\da-f]{8})$/i;
+
 function shadowColor(color: string, opacity: number): string {
+  if (HEX_WITH_ALPHA.test(color)) {
+    const hex = color.length === 5 ? `#${[...color.slice(1)].map((digit) => digit.repeat(2)).join('')}` : color;
+    const alpha = Math.round((parseInt(hex.slice(7), 16) / 255) * 100) / 100;
+    return withAlpha(hex, alpha * opacity);
+  }
   const rgb = RGB_FUNCTION.exec(color);
   if (!rgb) return withAlpha(color, opacity);
   const [, r, g, b, alpha = '1'] = rgb;

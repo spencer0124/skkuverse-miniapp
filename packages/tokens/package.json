@@ -25,7 +25,7 @@
     "build": "tsup",
     "typecheck": "tsc --noEmit",
     "lint": "publint && attw --pack . --profile esm-only",
-    "test": "tsup && node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs"
   },
   "devDependencies": {
     "typescript": "catalog:"
