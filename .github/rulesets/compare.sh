@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Usage: compare.sh <owner>/<repo> [--keep-bypass | --write]
-#   (no flag)      compare without bypass_actors
-#   --keep-bypass  compare bypass_actors too
-#   --write        write each live ruleset into <name>.json, bypass_actors included
-# WHY: GitHub returns bypass_actors only to a token with write access to the ruleset, which a workflow token lacks,
+# GitHub returns bypass_actors only to a token with write access to the ruleset, which a workflow token lacks,
 # so the default compare drops them on both sides. --keep-bypass and --write need a repository admin's token.
 set -euo pipefail
 
 usage() {
-  echo "usage: compare.sh <owner>/<repo> [--keep-bypass | --write]" >&2
+  cat >&2 <<'EOF'
+usage: compare.sh <owner>/<repo> [--keep-bypass | --write]
+  (no flag)      compare without bypass_actors
+  --keep-bypass  compare bypass_actors too
+  --write        write each live ruleset into <name>.json, bypass_actors included
+EOF
   exit 2
 }
 [ $# -ge 1 ] && [ $# -le 2 ] || usage

@@ -23,7 +23,6 @@ afterEach(() => {
   for (const screen of screens) screen.destroy();
 });
 
-/** Track a screen so the next case starts from an empty page. */
 function track<S extends GameScreen<unknown>>(screen: S): S {
   screens.push(screen);
   return screen;
@@ -497,7 +496,6 @@ describe('the result screen', () => {
       ['Time', '0:42'],
       ['Jumps', '31'],
     ]);
-    // The dialog's description holds the score, so a screen reader reads it with the title.
     expect(document.getElementById(root.getAttribute('aria-describedby')!)!.textContent).toContain('1,234');
     buttons(result)[0]!.click();
     expect(onRestart).toHaveBeenCalledTimes(1);
@@ -525,7 +523,6 @@ describe('the result screen', () => {
 });
 
 describe('the rewarded offer', () => {
-  /** An offer whose ad is ready until `ready.value` says otherwise. */
   function offer(options: Partial<RewardedOfferOptions> = {}, ready = { value: true }) {
     const onWatch = vi.fn();
     const onDecline = vi.fn();
@@ -721,7 +718,6 @@ describe('the rewarded offer', () => {
     const [watch] = buttons(screen);
     watch!.click();
 
-    // The app says the ad started showing, then that the next one has loaded, and the page refreshes at each.
     ready.value = false;
     screen.refresh();
     ready.value = true;

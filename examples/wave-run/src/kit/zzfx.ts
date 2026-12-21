@@ -2,25 +2,32 @@
  * ZzFX's tone renderer (https://github.com/KilledByAPixel/ZzFX), MIT License,
  * Copyright (c) 2019 Frank Force.
  */
-/**
- * ZzFX's renderer, ported to render a tone into a buffer once. A tone is
- * ZzFX's own parameter list, so one can be shaped in the ZzFX sound designer
- * and pasted in as is.
- *
- * ZzFX's per-play pitch randomness is left out: the same tone always renders
- * the same samples, and the page spreads the pitch at playback instead.
- */
 
-/** A ZzFX parameter list, in ZzFX's order; a missing entry takes ZzFX's default. */
 export type Tone = readonly number[];
 
-/** ZzFX's master volume. */
 const MASTER = 0.3;
+const PI2 = Math.PI * 2;
+
+const SHAPE = { sine: 0, triangle: 1, saw: 2, tan: 3, noise: 4 } as const;
+
+const sine = (t: number) => Math.sin(t);
+const triangle = (t: number) => 1 - 4 * Math.abs(Math.round(t / PI2) - t / PI2);
+const saw = (t: number) => 1 - ((((2 * t) / PI2) % 2) + 2) % 2;
+const tan = (t: number) => Math.max(Math.min(Math.tan(t), 1), -1);
+const noise = (t: number) => Math.sin(t ** 3);
+
+function waveformOf(shape: number): (t: number) => number {
+  if (!shape) return sine;
+  if (shape <= SHAPE.triangle) return triangle;
+  if (shape <= SHAPE.saw) return saw;
+  if (shape <= SHAPE.tan) return tan;
+  return noise;
+}
 
 export function renderTone(tone: Tone, sampleRate: number): Float32Array {
   const [
     toneVolume = 1,
-    , // randomness: see above
+    _toneRandomness,
     toneFrequency = 220,
     toneAttack = 0,
     toneSustain = 0,
@@ -42,7 +49,7 @@ export function renderTone(tone: Tone, sampleRate: number): Float32Array {
     filter = 0,
   ] = tone;
 
-  const PI2 = Math.PI * 2;
+  const waveform = waveformOf(shape);
   const sign = (v: number) => (v < 0 ? -1 : 1);
 
   let slide = (toneSlide * 500 * PI2) / sampleRate / sampleRate;
@@ -50,7 +57,6 @@ export function renderTone(tone: Tone, sampleRate: number): Float32Array {
   let frequency = (toneFrequency * PI2) / sampleRate;
   let startFrequency = frequency;
 
-  // A biquad low-pass (filter > 0) or high-pass (filter < 0), quality 2.
   const w = (PI2 * Math.abs(filter) * 2) / sampleRate;
   const cos = Math.cos(w);
   const alpha = Math.sin(w) / 2 / 2;
@@ -88,18 +94,8 @@ export function renderTone(tone: Tone, sampleRate: number): Float32Array {
   let s = 0;
 
   for (let i = 0; i < length; i++) {
-    // A bit-crushed tone holds each sample for `crushEvery` samples.
     if (!crushEvery || !(++c % crushEvery)) {
-      // 0 sine, 1 triangle, 2 saw, 3 tan, 4 noise. A shape curve of 0 squares any of them.
-      s = shape
-        ? shape > 1
-          ? shape > 2
-            ? shape > 3
-              ? Math.sin(t ** 3)
-              : Math.max(Math.min(Math.tan(t), 1), -1)
-            : 1 - ((((2 * t) / PI2) % 2) + 2) % 2
-          : 1 - 4 * Math.abs(Math.round(t / PI2) - t / PI2)
-        : Math.sin(t);
+      s = waveform(t);
 
       s =
         (repeatTime ? 1 - tremolo + tremolo * Math.sin((PI2 * i) / repeatTime) : 1) *

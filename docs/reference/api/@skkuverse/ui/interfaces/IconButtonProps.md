@@ -19,7 +19,11 @@ audience: public
 
 > **aria-label**: `string`
 
-Required: an icon alone does not convey the action.
+Defines a string value that labels the current element.
+
+#### See
+
+aria-labelledby.
 
 #### Overrides
 
@@ -59,8 +63,6 @@ Applies to monotype icons only.
 
 > `optional` **icon?**: `ReactNode`
 
-A rendered icon element. Not upstream — see the note above.
-
 ***
 
 ### iconSize?
@@ -77,7 +79,7 @@ A rendered icon element. Not upstream — see the note above.
 
 > `optional` **name?**: `string`
 
-Icon name. Mutually exclusive with `src` and `icon`.
+Name of an icon on Toss's icon CDN. Mutually exclusive with `src` and `icon`.
 
 #### Overrides
 

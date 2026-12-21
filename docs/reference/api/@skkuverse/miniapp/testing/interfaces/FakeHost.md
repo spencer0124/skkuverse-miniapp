@@ -9,10 +9,6 @@ audience: public
 
 # Interface: FakeHost
 
-For tests, never for a page: a fake host built from one manifest, with handlers
-for the requests it answers, the protocol contract every game keeps, and the
-pinned bound points of the ranked games.
-
 ## Properties
 
 ### grants

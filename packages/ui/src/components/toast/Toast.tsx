@@ -1,19 +1,3 @@
-/**
- * Toast — transient message, optionally with one action.
- *
- * Built to the @toss/tds-mobile v2 contract, including its duration rule: a
- * toast with a button stays 5000ms, one without stays 3000ms, because a button
- * the user cannot reach in time is worse than none.
- *
- * `icon` and `lottie` are mutually exclusive upstream, and the props type says so
- * rather than leaving it to a runtime check: passing both is a compile error.
- * The Lottie renderer loads on demand, so a toast without an animation costs
- * nothing.
- *
- * Usage:
- *   <Toast message="보냈어요" icon="check" />
- *   <Toast message="처리 중이에요" lottie="https://…/loading.json" />
- */
 import React, { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { SdsColors } from '@skkuverse/tokens';
@@ -45,7 +29,6 @@ interface ToastBaseProps {
   portalContainer?: HTMLElement;
 }
 
-/** Upstream forbids using both; `never` makes that a compile error rather than a surprise. */
 type ToastDecoration =
   | { icon?: ToastIcon; lottie?: never }
   | { lottie?: string; icon?: never };

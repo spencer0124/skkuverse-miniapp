@@ -11,8 +11,6 @@ audience: public
 
 > **useColorScheme**(): [`ColorSchemeName`](../README.md#colorschemename)
 
-Browser equivalent of React Native's `useColorScheme`.
-
 Starts at `'light'` rather than reading the media query during render, so
 server rendering and the first client paint agree. The effect corrects it
 immediately after mount.

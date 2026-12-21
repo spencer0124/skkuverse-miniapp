@@ -1,18 +1,10 @@
-/**
- * A message panel for an example that runs on the fake host. It reads the
- * host's log and lists each message, in either direction, as it arrives. It is
- * plain DOM and imports nothing, so a React page and a canvas game both mount
- * it, and no second copy of React can end up in a page.
- */
-
 export type Direction = 'page-to-app' | 'app-to-page';
 
 export interface PanelEntry {
   direction: Direction;
   method: string;
   params: unknown;
-  /** Milliseconds from the panel's mount to the poll that first saw the entry. */
-  at: number;
+  msSinceMount: number;
 }
 
 export type MethodEffect = 'shake' | 'toast' | 'sheet' | 'map';
@@ -33,45 +25,35 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
   ack: { label: 'The app says it took a request and started the work.' },
 };
 
-/** The structural subset of a fake host log entry that the panel reads. */
 export type LogEntry =
   | { from: 'page'; raw: string; message: { method: string; params?: unknown } | { cancel: unknown } | null }
   | { from: 'host'; event: string; data: unknown };
 
-/** The structural subset of the fake host that the panel uses. */
 export interface PanelHost {
   readonly log: readonly LogEntry[];
   visibility(visible: boolean): void;
 }
 
-export function toPanelEntry(entry: LogEntry, at: number): PanelEntry {
-  if (entry.from === 'host') return { direction: 'app-to-page', method: entry.event, params: entry.data, at };
-  if (entry.message === null) return { direction: 'page-to-app', method: '(unparsed)', params: entry.raw, at };
-  if ('cancel' in entry.message) return { direction: 'page-to-app', method: 'cancel', params: entry.message.cancel, at };
-  return { direction: 'page-to-app', method: entry.message.method, params: entry.message.params, at };
+export function toPanelEntry(entry: LogEntry, msSinceMount: number): PanelEntry {
+  if (entry.from === 'host') return { direction: 'app-to-page', method: entry.event, params: entry.data, msSinceMount };
+  if (entry.message === null) return { direction: 'page-to-app', method: '(unparsed)', params: entry.raw, msSinceMount };
+  if ('cancel' in entry.message) return { direction: 'page-to-app', method: 'cancel', params: entry.message.cancel, msSinceMount };
+  return { direction: 'page-to-app', method: entry.message.method, params: entry.message.params, msSinceMount };
 }
 
 export interface SheetSpec {
   title: string;
-  /** A line under the title, such as the address or place the page asked for. */
   detail?: string;
   action?: { label: string; run(): void };
-  /** The label of a button that closes the sheet. */
   dismiss?: string;
 }
 
 export interface PanelOptions {
-  /** The phone frame. It receives the shake class and holds the sheet and the toast. */
   frame: HTMLElement;
-  /** Where the panel draws itself. */
   panel: HTMLElement;
-  /** Null when the page runs with no host. */
   host: PanelHost | null;
-  /** What a `sheet` or `map` effect shows for an entry. */
   sheet?: (entry: PanelEntry) => SheetSpec | null;
-  /** Methods that close the sheet when they appear. */
   closeSheetOn?: readonly string[];
-  /** The panel drops its oldest entries past this many. */
   maxEntries?: number;
 }
 
@@ -108,7 +90,7 @@ export function renderEntry(entry: PanelEntry): HTMLLIElement {
   head.append(
     el('span', 'hp-direction', entry.direction === 'page-to-app' ? 'page to app' : 'app to page'),
     el('code', 'hp-method', entry.method),
-    el('span', 'hp-time', `+${(entry.at / 1000).toFixed(1)}s`),
+    el('span', 'hp-time', `+${(entry.msSinceMount / 1000).toFixed(1)}s`),
   );
   item.append(head);
   if (note) item.append(el('div', 'hp-note', note.label));
@@ -147,7 +129,6 @@ export function mountHostPanel(options: PanelOptions): PanelHandle {
     });
     controls.append(button);
   }
-  // On a phone the list sits below the fold, so the newest message also shows in a bar that stays in view beside the frame.
   const latest = el('div', 'hp-latest');
   latest.setAttribute('aria-hidden', 'true');
   latest.hidden = true;
@@ -219,8 +200,8 @@ export function mountHostPanel(options: PanelOptions): PanelHandle {
 
   const poll = () => {
     if (!host || host.log.length === seen) return;
-    const at = performance.now() - started;
-    const fresh = host.log.slice(seen).map((entry) => toPanelEntry(entry, at));
+    const msSinceMount = performance.now() - started;
+    const fresh = host.log.slice(seen).map((entry) => toPanelEntry(entry, msSinceMount));
     seen = host.log.length;
     empty.hidden = true;
     for (const entry of fresh) {
@@ -246,7 +227,6 @@ export function mountHostPanel(options: PanelOptions): PanelHandle {
     }
   };
 
-  // The fake host announces its own events, such as the ones it held until app.ready, to no one, so the log is polled.
   const interval = setInterval(poll, POLL_MS);
   poll();
 

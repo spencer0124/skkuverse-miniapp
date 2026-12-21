@@ -1,13 +1,3 @@
-/**
- * Gradient — linear or radial fill.
- *
- * The React Native original drew this through `react-native-svg`, because
- * React Native has no gradient primitive. CSS does, so this is a background
- * declaration and no SVG at all.
- *
- * Usage:
- *   <Gradient type="linear" degree={180} colors={['#00000000', '#000000']} />
- */
 import React, { type ReactNode } from 'react';
 import { mergeStyles, type Style } from '../../internal/style';
 

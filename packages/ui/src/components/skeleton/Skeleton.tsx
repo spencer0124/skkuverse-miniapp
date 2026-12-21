@@ -1,24 +1,8 @@
-/**
- * Skeleton — loading placeholder.
- *
- * Built to the @toss/tds-mobile v2 contract's composable half: `custom` takes a
- * list of module names and `repeatLastItemCount` repeats the final one.
- *
- * The named `pattern` presets are the ones this project has a use for —
- * `listOnly`, `listWithIconOnly`, `topList`, `topListWithIcon` and `cardOnly`.
- * Upstream also defines `amountTopList`, `amountTopListWithIcon`,
- * `subtitleList` and `subtitleListWithIcon`; those are not built. `custom`
- * expresses any of them, so the gap is a shorthand rather than a capability.
- *
- * Usage:
- *   <Skeleton pattern="topListWithIcon" repeatLastItemCount={4} />
- *   <Skeleton custom={['title', 'spacer(16)', 'list', 'list']} />
- */
 import React from 'react';
 import { SdsColors } from '@skkuverse/tokens';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { mergeStyles, type Style } from '../../internal/style';
-import { ensureKeyframes } from '../../internal/keyframes';
+import { ensureStylesheet } from '../../internal/keyframes';
 
 export type SkeletonModule = 'list' | 'title' | 'subtitle' | 'card' | 'listWithIcon' | `spacer(${number})`;
 export type SkeletonPattern = 'topList' | 'topListWithIcon' | 'listOnly' | 'listWithIconOnly' | 'cardOnly';
@@ -54,8 +38,6 @@ function Bar({ width, height, radius, color }: { width: string | number; height:
         width,
         height,
         borderRadius: radius,
-        // A moving highlight rather than a pulsing block: it reads as
-        // "loading" instead of "broken".
         background: `linear-gradient(90deg, ${color} 25%, rgba(255,255,255,0.55) 50%, ${color} 75%)`,
         backgroundSize: '200% 100%',
         animation: 'sds-skeleton-shimmer 1.4s linear infinite',
@@ -73,7 +55,7 @@ export default function Skeleton({
   background = 'grey',
   style,
 }: SkeletonProps) {
-  ensureKeyframes();
+  ensureStylesheet();
   const adaptive = useAdaptive();
 
   if (play === 'hide') return null;

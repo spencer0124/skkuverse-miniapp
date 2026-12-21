@@ -1,7 +1,3 @@
-/**
- * `check` over the repository: every package under `apps/`, and the deploy
- * entries against the folders (R4).
- */
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkApp, type Finding } from './check.ts';
@@ -13,7 +9,6 @@ export interface PackageReport {
 }
 
 export interface RepoCheckOptions {
-  /** Only these ids. Every package when left out. */
   ids?: readonly string[];
 }
 
@@ -28,7 +23,7 @@ export function checkRepo(root: string, { ids }: RepoCheckOptions = {}): Package
   }
   for (const id of targets) {
     const entry = entryOf(config, id);
-    const findings = checkApp({ id, dir: join(root, APPS_FOLDER, id), config: entry ?? null });
+    const findings = checkApp({ id, dir: join(root, APPS_FOLDER, id), config: entry ?? 'unregistered' });
     if (!entry) findings.push({ rule: 'R4', level: 'error', message: 'not in deploy.config.json' });
     out.push({ id, findings });
   }
@@ -41,7 +36,6 @@ export function checkRepo(root: string, { ids }: RepoCheckOptions = {}): Package
   return out;
 }
 
-/** The package folders under `apps/`, sorted. A repository with no folder yet has none. */
 export function listPackages(root: string): string[] {
   const folder = join(root, APPS_FOLDER);
   if (!existsSync(folder)) return [];

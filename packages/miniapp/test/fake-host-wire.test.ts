@@ -2,10 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Ads, App, Backend } from '../src';
 import { hostBootstrapScript, hostDeliverScript, MESSAGE_EVENT, resolveCapabilities, type HostMessage, type Viewport } from '../src/protocol';
 import { createFakeHost, IPHONE_VIEWPORT, type FakeHost } from '../src/testing';
-import { installHostGlobal, type HostWindow } from '../src/testing/host-global';
-
-// The fake host talks the app's wire. These cases hold it to the JSON the page posts and the JSON the page receives,
-// and hold the host object it defines to the one the app's own script defines.
+import { installHostGlobalWithoutEval, type HostWindow } from '../src/testing/host-global';
 
 type Page = EventTarget & Record<string, unknown>;
 let win: Page;
@@ -32,9 +29,7 @@ function app(options: Parameters<typeof createFakeHost>[0] = {}) {
   return host;
 }
 
-/** The raw JSON the host sent the page, in order. */
 const sent = (host: FakeHost) => host.log.flatMap((entry) => (entry.from === 'host' ? [entry.raw] : []));
-/** The raw JSON the page posted, in order. */
 const posted = (host: FakeHost) => host.log.flatMap((entry) => (entry.from === 'page' ? [entry.raw] : []));
 
 describe('the envelope on the wire', () => {
@@ -132,7 +127,6 @@ describe('the envelope on the wire', () => {
   });
 });
 
-/** A scope for one host global: a window, a document that records `<html>`, and a location. */
 function scope(origin = 'https://demo.game.skkuverse.com') {
   const css = new Map<string, string>();
   const attributes = new Map<string, string>();
@@ -151,12 +145,11 @@ function scope(origin = 'https://demo.game.skkuverse.com') {
 const VIEWPORT: Viewport = IPHONE_VIEWPORT;
 const MOVED: Viewport = { ...VIEWPORT, contentSafeArea: { ...VIEWPORT.contentSafeArea, top: 0 }, chrome: 'opaque' };
 
-/** What the app's script leaves behind in a scope, and what the direct call leaves in another. */
 function bothWays(options: { presentation: 'shell' | 'game'; capabilities: ReturnType<typeof resolveCapabilities>; viewport: Viewport }) {
   const script = scope();
   new Function('window', 'document', 'location', hostBootstrapScript(options))(script.window, script.document, script.location);
   const direct = scope();
-  installHostGlobal(direct.window as unknown as HostWindow, direct.document, options);
+  installHostGlobalWithoutEval(direct.window as unknown as HostWindow, direct.document, options);
   return { script, direct };
 }
 
@@ -201,7 +194,7 @@ describe('the host global the fake host defines', () => {
       expect(Object.getOwnPropertyDescriptor(s.window, 'skkuverse')).toMatchObject({ writable: false, configurable: false });
       expect(s.window.skkuverse).toBe(before);
     }
-    installHostGlobal(direct.window as unknown as HostWindow, direct.document, { ...OPTIONS, presentation: 'shell' });
+    installHostGlobalWithoutEval(direct.window as unknown as HostWindow, direct.document, { ...OPTIONS, presentation: 'shell' });
     expect(direct.window.skkuverse).toMatchObject({ presentation: 'game' });
   });
 

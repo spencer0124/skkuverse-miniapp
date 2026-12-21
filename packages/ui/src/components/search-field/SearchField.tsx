@@ -1,14 +1,3 @@
-/**
- * SearchField — search input with a leading glyph and an optional clear button.
- *
- * Converted for the browser, with `type="search"` so mobile keyboards show a
- * search key and the field participates in a form the way a search field
- * should. The glyphs come from Phosphor, the same icon family the React Native
- * app draws from.
- *
- * Usage:
- *   <SearchField value={q} onChange={(e) => setQ(e.target.value)} hasClearButton />
- */
 import React, { forwardRef, type ChangeEvent, type InputHTMLAttributes } from 'react';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
@@ -16,10 +5,11 @@ import { FONT_FAMILY } from '../../foundation/typography';
 import { useControlled } from '../../utils/useControlled';
 import { mergeStyles, type Style } from '../../internal/style';
 import { MagnifyingGlassIcon, XCircleIcon } from '../../internal/icons';
+import { ensureStylesheet } from '../../internal/keyframes';
 
 export interface SearchFieldProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, 'style' | 'size' | 'type'> {
-  /** @default false — matches the design system's default. */
+  /** @default false */
   hasClearButton?: boolean;
   onClear?: () => void;
   onChange?: (event: ChangeEvent<HTMLInputElement>) => void;
@@ -30,6 +20,7 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
   { hasClearButton = false, onClear, value, defaultValue, onChange, disabled, placeholder, style, ...rest },
   ref,
 ) {
+  ensureStylesheet();
   const adaptive = useAdaptive();
   const { typography } = useTypographyTheme();
   const [inner, setInner] = useControlled({
@@ -59,6 +50,7 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
       <input
         ref={ref}
         type="search"
+        data-sds-search-field=""
         value={inner}
         disabled={disabled}
         placeholder={placeholder}
@@ -77,9 +69,6 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
           fontSize: typo.fontSize,
           lineHeight: `${typo.lineHeight}px`,
           color: adaptive.grey900,
-          // Safari draws its own clear affordance on a search input, which
-          // would sit next to ours.
-          WebkitAppearance: 'none',
         }}
         {...rest}
       />

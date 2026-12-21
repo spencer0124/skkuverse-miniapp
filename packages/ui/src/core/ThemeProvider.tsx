@@ -1,14 +1,7 @@
-/**
- * SDS Theme Provider — seed token → derived token system.
- *
- * Cloned from TDS ThemeProvider, adapted for SDS color tokens.
- * Provides theme context to all SDS components.
- */
 import React, { createContext, useContext, useMemo } from 'react';
 import { SdsColors } from '@skkuverse/tokens';
 import { colorSeeds } from '../foundation/colors';
-
-// ── Seed Token ──
+import { withAlpha } from '../internal/style';
 
 export interface SeedToken {
   color: {
@@ -21,8 +14,6 @@ export const defaultSeedToken: SeedToken = {
     primary: colorSeeds.primary,
   },
 };
-
-// ── Derived Tokens (computed from seed) ──
 
 export interface ButtonDerivedTheme {
   backgroundFillColor: string;
@@ -39,24 +30,6 @@ export interface DerivedToken {
   button: ButtonDerivedTheme;
 }
 
-/** Parse any hex (#RGB, #RRGGBB, #RRGGBBAA) into rgba() with custom alpha */
-function hexToRgba(hex: string, alpha: number): string {
-  let r = 0, g = 0, b = 0;
-  const h = hex.replace('#', '');
-  if (h.length === 3) {
-    // slice rather than index: this repo compiles with noUncheckedIndexedAccess,
-    // where h[0] is string | undefined. Same result for every input.
-    r = parseInt(h.slice(0, 1).repeat(2), 16);
-    g = parseInt(h.slice(1, 2).repeat(2), 16);
-    b = parseInt(h.slice(2, 3).repeat(2), 16);
-  } else if (h.length >= 6) {
-    r = parseInt(h.slice(0, 2), 16);
-    g = parseInt(h.slice(2, 4), 16);
-    b = parseInt(h.slice(4, 6), 16);
-  }
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
 function deriveButtonTheme(seed: SeedToken): ButtonDerivedTheme {
   const primary = seed.color.primary;
   return {
@@ -64,7 +37,7 @@ function deriveButtonTheme(seed: SeedToken): ButtonDerivedTheme {
     textFillColor: SdsColors.background,
     backgroundWeakColor: SdsColors.grey100,
     textWeakColor: primary,
-    dimFillColor: hexToRgba(primary, 0.25),
+    dimFillColor: withAlpha(primary, 0.25),
     dimWeakColor: SdsColors.greyOpacity50,
     loaderFillColor: SdsColors.background,
     loaderWeakColor: primary,
@@ -77,15 +50,11 @@ function deriveToken(seed: SeedToken): DerivedToken {
   };
 }
 
-// ── Theme Token (seed + derived) ──
-
 export type ThemeToken = SeedToken & DerivedToken;
 
 type DeepPartial<T> = {
   [P in keyof T]?: T[P] extends object ? DeepPartial<T[P]> : T[P];
 };
-
-// ── Context ──
 
 interface ThemeContextValue {
   token: ThemeToken;
@@ -104,7 +73,6 @@ export function ThemeProvider({ token: customToken, children }: ThemeProviderPro
   const value = useMemo<ThemeContextValue>(() => {
     const baseSeed = parentTheme?.token ?? defaultSeedToken;
 
-    // Merge custom token with base
     const seed: SeedToken = {
       color: {
         primary: customToken?.color?.primary ?? baseSeed.color.primary,
@@ -113,7 +81,6 @@ export function ThemeProvider({ token: customToken, children }: ThemeProviderPro
 
     const derived = deriveToken(seed);
 
-    // Allow overriding derived tokens directly
     const mergedButton: ButtonDerivedTheme = {
       ...derived.button,
       ...(customToken?.button as Partial<ButtonDerivedTheme> | undefined),
@@ -133,7 +100,6 @@ export function ThemeProvider({ token: customToken, children }: ThemeProviderPro
 export function useTheme(): ThemeContextValue {
   const ctx = useContext(ThemeContext);
   if (!ctx) {
-    // Fallback: return default theme if no provider
     const seed = defaultSeedToken;
     return { token: { ...seed, ...deriveToken(seed) } };
   }

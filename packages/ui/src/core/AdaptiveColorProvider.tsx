@@ -1,6 +1,3 @@
-/**
- * Adaptive Color Provider — provides theme-aware color values.
- */
 import React, { createContext, useContext, useMemo, type PropsWithChildren } from 'react';
 import { getAdaptiveColors, type ColorPreference } from '../foundation/colors';
 
@@ -25,7 +22,6 @@ export function AdaptiveColorProvider({
   );
 }
 
-/** Returns theme-aware color values based on current color preference */
 export function useAdaptive(): AdaptiveColors {
   return useContext(AdaptiveColorContext);
 }

@@ -1,16 +1,5 @@
 import type { Input } from './engine';
 
-/**
- * Two thumbs on a portrait screen: the right half jumps (hold for height), the
- * left half ducks while held. Split zones rather than a swipe, because a swipe
- * is only known after the finger moves, and by then a pointerdown has already
- * had to choose. Pressing — never dragging — also stays clear of the mini-app
- * shell's edge-swipe, which closes the screen from the left edge.
- *
- * `press` receives the start of an action and `release` its end; each pointer
- * remembers which half it began in, so sliding across the middle while held
- * does not switch actions.
- */
 export function bindInput(el: HTMLElement, press: (i: Input) => void): () => void {
   const held = new Map<number, 'jump' | 'duck'>();
 
@@ -37,7 +26,6 @@ export function bindInput(el: HTMLElement, press: (i: Input) => void): () => voi
         : null;
   const onKeyDown = (e: KeyboardEvent) => {
     const action = keyAction(e.code);
-    // A focused button keeps its own Space and Enter, so the retry button works from the keyboard.
     if (!action || (e.target instanceof Element && e.target.closest('button'))) return;
     e.preventDefault();
     if (!e.repeat) press(action);

@@ -1,13 +1,3 @@
-/**
- * The page never leaves 127.0.0.1. A navigation to another origin is answered
- * 204, which a browser treats as "stay on the current document", every other
- * request to another origin is aborted, and every WebSocket is closed before it
- * connects, because `context.route` does not see WebSockets. Each visit's proxy
- * refuses whatever the routing misses, and Chromium sends WebRTC's UDP only
- * through a proxy, which carries no UDP. A click on a button that writes to a
- * backend writes nothing. The clock is pinned and `Math.random` seeded so two
- * loads of one URL render the same, which N2 relies on.
- */
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Duplex } from 'node:stream';
@@ -18,16 +8,9 @@ import { IPHONE_VIEWPORT } from '@skkuverse/miniapp/testing';
 import type { PageKind } from '@skkuverse/miniapp-cli/platform';
 import { serve } from './serve.ts';
 
-/**
- * A message the page posted to the host, its request id left out so two loads compare. `method` is `?` for text the
- * app cannot read, with that text as `params`, and `parses` is false for it and for a request the app answers with
- * `invalid_params`: a method the registry does not list, or params its guard refuses.
- */
-export interface Posted {
-  method: string;
-  params: unknown;
-  parses: boolean;
-}
+export type Posted =
+  | { kind: 'unreadable'; text: string }
+  | { kind: 'message'; method: string; params: unknown; parses: boolean };
 
 type Trigger = string;
 
@@ -51,51 +34,37 @@ export interface CookieAsk {
   trigger: Trigger;
 }
 
-/** What the runner stopped without judging it, in any visit. */
 export type Unjudged =
-  /** A connection the page's routing did not see, which the visit's proxy refused: `host:port` for a tunnel, else a URL. */
-  | { kind: 'refused'; target: string; trigger: Trigger }
-  /** An `RTCPeerConnection` the page created, whose UDP Chromium does not send under the runner. */
+  | { kind: 'refused'; requestTarget: string; trigger: Trigger }
   | { kind: 'webrtc'; iceServers: string[]; trigger: Trigger };
 
-/** A violation of the production CSP the page's document reported, from a directive other than `script-src`. */
 export interface CspViolation {
   directive: string;
-  /** The URL the policy refused, or empty when the report names none. */
   blocked: string;
   trigger: Trigger;
 }
 
 export interface Visit {
   path: string;
-  /** Everything the page posted in this visit: its loads, the host events and the clicks. */
   posted: Posted[];
-  /** What the page had posted by the end of its first load, before the runner delivered an event or clicked. */
-  loaded: Posted[];
+  postedByLoad: Posted[];
   csp: CspViolation[];
   departures: Departure[];
   outbound: Outbound[];
-  /** Every fetch, XHR, EventSource and WebSocket address the page asked for, same-origin ones included, in order. */
   requests: string[];
   cookieAsks: CookieAsk[];
   routes: string[];
   text: string;
-  /** Read only on a visit with no host, where only `<MiniappRoot>` sets the attribute. */
-  rootMarked: boolean;
+  rootMarked?: boolean;
   unclicked: number;
 }
 
 export interface VisitOptions {
   host: boolean;
   click: boolean;
-  /** Deliver the events a game gets from the app after the first load. */
   events?: boolean;
 }
 
-/**
- * What the app does to a game that is running: hides it, shows it again and presses Android's back button. The runner
- * delivers each through the host's own `receive`, as the app does, so a handler that posts a message is judged.
- */
 const GAME_EVENTS: readonly { label: string; message: HostMessage }[] = [
   { label: 'the app hiding the page', message: { event: 'app.visibility', data: { visible: false } } },
   { label: 'the app showing the page', message: { event: 'app.visibility', data: { visible: true } } },
@@ -110,16 +79,13 @@ const QUIET_MS = 150;
 const SETTLE_MAX_MS = 3_000;
 const CLICK_TIMEOUT_MS = 1_500;
 const LOAD_TIMEOUT_MS = 15_000;
-/** How long a page may leave a question of the runner's unanswered before the runner gives up on it. */
 const RESPONSE_TIMEOUT_MS = 10_000;
-/** The pinned clock: any fixed instant works, as long as every load sees the same one. */
 const FIXED_TIME = Date.UTC(2026, 2, 2, 3, 0, 0);
-/** The iPhone the `granted` preset's viewport was measured on. */
 const VIEWPORT = { width: 390, height: 844 };
-/** A stylesheet, font or image from a CDN is not a backend call, so N4 leaves it alone. */
 const BACKEND_TYPES = new Set(['fetch', 'xhr', 'eventsource']);
 const NO_PREFLIGHT_HEADERS = new Set(['accept', 'accept-language', 'content-language', 'range', 'user-agent', 'referer', 'origin', 'cookie', 'host', 'connection', 'accept-encoding']);
 const SIMPLE_CONTENT_TYPES = new Set(['application/x-www-form-urlencoded', 'multipart/form-data', 'text/plain']);
+const STAY_ON_DOCUMENT = { status: 204 } as const;
 
 /**
  * Cookie asks are reported from inside the page because the routed request
@@ -129,13 +95,6 @@ const SIMPLE_CONTENT_TYPES = new Set(['application/x-www-form-urlencoded', 'mult
 const INSTRUMENT = `(function () {
   var report = window[${JSON.stringify(BINDING)}];
   if (window.top !== window || typeof report !== 'function') return;
-  var seed = 0x2f6b4ac1;
-  Math.random = function () {
-    seed = (seed + 0x6d2b79f5) | 0;
-    var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
   var last = 0;
   new MutationObserver(function () {
     var now = performance.now();
@@ -201,6 +160,17 @@ const INSTRUMENT = `(function () {
   report('ready', '');
 })();`;
 
+const SEEDED_RANDOM = `(function () {
+  if (window.top !== window) return;
+  var seed = 0x2f6b4ac1;
+  Math.random = function () {
+    seed = (seed + 0x6d2b79f5) | 0;
+    var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+})();`;
+
 function hostScript({ presentation }: PageKind): string {
   const viewport = IPHONE_VIEWPORT;
   const capabilities = resolveCapabilities(CAPABILITIES, CAPABILITIES);
@@ -233,20 +203,13 @@ const close = (server: Server) =>
     server.closeAllConnections();
   });
 
-/**
- * A proxy that refuses every connection, and names it. Each visit's context
- * gets its own, which only the served origin bypasses, so whatever the page's
- * routing does not see, such as a WebSocket a Worker opens, reaches this and
- * nothing else, and is blamed on that visit. The browser's own one catches
- * anything outside a context.
- */
-async function guard(refuse: (target: string) => void): Promise<{ server: Server; url: string }> {
+async function refusingProxy(refused: (requestTarget: string) => void): Promise<{ server: Server; url: string }> {
   const server = createServer((request, response) => {
-    refuse(request.url ?? '');
+    refused(request.url ?? '');
     response.writeHead(403).end();
   });
   server.on('connect', (request: IncomingMessage, socket: Duplex) => {
-    refuse(request.url ?? '');
+    refused(request.url ?? '');
     socket.destroy();
   });
   await new Promise<void>((done, fail) => {
@@ -280,9 +243,7 @@ export class Session {
   get presentation(): PageKind['presentation'] {
     return this.kind.presentation;
   }
-  /** Everything stopped and not judged, by every visit of this session, N2's and N3's included. */
   readonly unjudged: Unjudged[];
-  /** Every visit of this session, in order, N2's and N3's included. */
   readonly visits: Visit[] = [];
 
   private constructor(browser: Browser, servers: Server[], origin: string, unjudged: Unjudged[], kind: PageKind) {
@@ -298,9 +259,9 @@ export class Session {
     const servers = [server];
     const unjudged: Unjudged[] = [];
     try {
-      const proxy = await guard((target) => unjudged.push({ kind: 'refused', target, trigger: 'the browser itself' }));
-      servers.push(proxy.server);
-      return new Session(await launch(proxy.url), servers, origin, unjudged, kind);
+      const browserProxy = await refusingProxy((requestTarget) => unjudged.push({ kind: 'refused', requestTarget, trigger: 'the browser itself' }));
+      servers.push(browserProxy.server);
+      return new Session(await launch(browserProxy.url), servers, origin, unjudged, kind);
     } catch (error) {
       await Promise.all(servers.map(close));
       throw error;
@@ -314,7 +275,7 @@ export class Session {
 
   async visit(path: string, { host, click, events = false }: VisitOptions): Promise<Visit> {
     const { origin, unjudged } = this;
-    const visit: Visit = { path, posted: [], loaded: [], csp: [], departures: [], outbound: [], requests: [], cookieAsks: [], routes: [], text: '', rootMarked: false, unclicked: 0 };
+    const visit: Visit = { path, posted: [], postedByLoad: [], csp: [], departures: [], outbound: [], requests: [], cookieAsks: [], routes: [], text: '', unclicked: 0 };
     const routes = new Set<string>();
     const addRoute = (pathname: string) => {
       if (isPage(pathname)) routes.add(pathname);
@@ -325,13 +286,13 @@ export class Session {
     let scriptBlocked: string | undefined;
     let page: Page | undefined;
 
-    const proxy = await guard((target) => {
+    const visitProxy = await refusingProxy((requestTarget) => {
       quietSince = Date.now();
-      unjudged.push({ kind: 'refused', target, trigger });
+      unjudged.push({ kind: 'refused', requestTarget, trigger });
     });
     let context: BrowserContext | undefined;
     try {
-      context = await this.browser.newContext({ viewport: VIEWPORT, serviceWorkers: 'block', proxy: { server: proxy.url, bypass: new URL(origin).host } });
+      context = await this.browser.newContext({ viewport: VIEWPORT, serviceWorkers: 'block', proxy: { server: visitProxy.url, bypass: new URL(origin).host } });
       const fromPage = (source: { page: Page; frame: unknown }) => source.page === page && source.frame === page.mainFrame();
       await context.exposeBinding(BINDING, (source, kind: string, payload: string) => {
         if (!fromPage(source)) return;
@@ -353,6 +314,7 @@ export class Session {
         if (kind === 'webrtc') unjudged.push({ kind: 'webrtc', iceServers: JSON.parse(payload) as string[], trigger });
       });
       await context.addInitScript(INSTRUMENT);
+      await context.addInitScript(SEEDED_RANDOM);
       if (host) await context.addInitScript(hostScript(this.kind));
       await context.clock.setFixedTime(FIXED_TIME);
       await context.route('**/*', async (route) => {
@@ -368,7 +330,7 @@ export class Session {
         const via = request.isNavigationRequest() ? leaves(request, page) : undefined;
         if (via) {
           visit.departures.push({ url: request.url(), via, trigger });
-          return route.fulfill({ status: 204 });
+          return route.fulfill(STAY_ON_DOCUMENT);
         }
         if (backend) {
           visit.outbound.push({ url: request.url(), method: request.method(), preflightHeaders: preflightHeaders(request.headers()), transport: 'http', trigger });
@@ -386,10 +348,6 @@ export class Session {
         },
       );
 
-      /**
-       * Whatever asks the page a question waits on its main thread, so a page stuck in a loop would hold the runner
-       * for ever. The runner gives up on it with an error instead.
-       */
       const responsive = <T>(question: Promise<T>): Promise<T> => {
         const cancel = new AbortController();
         const stalled = delay(RESPONSE_TIMEOUT_MS, undefined, { ref: false, signal: cancel.signal }).then(() => {
@@ -398,12 +356,11 @@ export class Session {
         return Promise.race([question, stalled]).finally(() => cancel.abort());
       };
 
-      /** True when the page ran out of queued work with no new signal before `deadline`. */
       const idle = async (deadline: number) => {
         const since = quietSince;
         const ran = page!.evaluate(untilIdle).then(
-          (broken) => {
-            if (broken) throw new RunnerError(`the runner cannot tell when ${path} is idle: ${broken}, so a load would run to the ${SETTLE_MAX_MS} ms cap every time`);
+          (wait) => {
+            if (wait.kind === 'unavailable') throw new RunnerError(`the runner cannot tell when ${path} is idle: ${wait.reason}, so a load would run to the ${SETTLE_MAX_MS} ms cap every time`);
             return true;
           },
           () => false,
@@ -435,8 +392,7 @@ export class Session {
       if (!ready) throw new RunnerError(`the runner's instrumentation did not start in ${path}`);
       visit.text = await responsive(page.evaluate(() => document.body?.innerText ?? ''));
       if (!host) visit.rootMarked = await responsive(page.evaluate(() => document.documentElement.hasAttribute('data-sv-chrome')));
-      visit.loaded = [...visit.posted];
-      /** Closes what the last step opened, and loads `path` again when the step moved the page off it. */
+      visit.postedByLoad = [...visit.posted];
       const recover = async () => {
         for (const other of context!.pages()) if (other !== page) await other.close();
         const now = new URL(page!.url());
@@ -481,35 +437,29 @@ export class Session {
       return visit;
     } finally {
       await context?.close();
-      await close(proxy.server);
+      await close(visitProxy.server);
     }
   }
 }
 
 declare const scheduler: { postTask(task: () => void, options: { priority: 'background' }): Promise<void> } | undefined;
 
-/**
- * Resolves once the page has no task queued above background priority. A page
- * that renders in queued tasks, as React does, sends no signal while it works,
- * so a quiet window alone can end in the middle of a render.
- * Resolves to a reason when `scheduler.postTask` is missing or throws, which
- * the caller turns into a RunnerError; a page that navigates mid-wait rejects instead.
- * `requestIdleCallback` is no substitute: it stops firing after a click in
- * headless Chromium, and the pinned clock replaces it with a timer.
- */
-async function untilIdle(): Promise<string | undefined> {
+type IdleWait = { kind: 'idle' } | { kind: 'unavailable'; reason: string };
+
+async function untilIdle(): Promise<IdleWait> {
   try {
     await scheduler!.postTask(() => {}, { priority: 'background' });
+    return { kind: 'idle' };
   } catch (error) {
-    return `scheduler.postTask is unavailable or throws (${String(error)})`;
+    return { kind: 'unavailable', reason: `scheduler.postTask is unavailable or throws (${String(error)})` };
   }
 }
 
 function posted(raw: string): Posted {
   const message = parseMessage(raw);
-  if (message === null) return { method: '?', params: raw, parses: false };
-  if ('cancel' in message) return { method: 'cancel', params: message.cancel, parses: true };
-  return { method: message.method, params: message.params, parses: message.params !== null };
+  if (message === null) return { kind: 'unreadable', text: raw };
+  if ('cancel' in message) return { kind: 'message', method: 'cancel', params: message.cancel, parses: true };
+  return { kind: 'message', method: message.method, params: message.params, parses: message.params !== null };
 }
 
 /** Playwright's `request.frame()` throws for a popup's first navigation, which is issued before the popup's frame exists. */
@@ -534,8 +484,9 @@ function preflightHeaders(headers: Record<string, string>): string[] {
     .sort();
 }
 
-/** A path with no extension, or an `.html` one: a route rather than a file such as `/report.pdf`. */
-const isPage = (pathname: string) => !/\.(?!html?$)[a-z0-9]+$/i.test(pathname);
+const EXTENSION_OTHER_THAN_HTML = /\.(?!html?$)[a-z0-9]+$/i;
+
+const isPage = (pathname: string) => !EXTENSION_OTHER_THAN_HTML.test(pathname);
 
 async function linkedRoutes(page: Page, origin: string, addRoute: (pathname: string) => void): Promise<void> {
   const hrefs = await page.locator('a[href]').evaluateAll((anchors) => anchors.map((a) => (a as HTMLAnchorElement).href));
@@ -545,7 +496,6 @@ async function linkedRoutes(page: Page, origin: string, addRoute: (pathname: str
   }
 }
 
-/** The origin a request to `url` reaches, with a WebSocket's `ws:` or `wss:` read as the `http:` or `https:` it upgrades from. */
 export function backendOrigin(url: string): string {
   const parsed = new URL(url);
   if (parsed.protocol === 'ws:') parsed.protocol = 'http:';
@@ -570,17 +520,24 @@ export async function withSession<T>(dist: string, kind: PageKind, work: (sessio
 }
 
 export interface Crawl {
+  root: Visit;
   visits: Visit[];
   routes: string[];
 }
 
 export async function crawl(session: Session): Promise<Crawl> {
+  const visitRoute = (route: string) => session.visit(route, { host: true, click: true, events: session.presentation === 'game' });
   const routes = ['/'];
-  const visits: Visit[] = [];
-  for (let next = 0; next < routes.length && visits.length < MAX_ROUTES; next++) {
-    const visit = await session.visit(routes[next]!, { host: true, click: true, events: session.presentation === 'game' });
-    visits.push(visit);
+  const root = await visitRoute('/');
+  const visits = [root];
+  const addRoutesOf = (visit: Visit) => {
     for (const route of visit.routes) if (!routes.includes(route)) routes.push(route);
+  };
+  addRoutesOf(root);
+  for (let next = 1; next < routes.length && visits.length < MAX_ROUTES; next++) {
+    const visit = await visitRoute(routes[next]!);
+    visits.push(visit);
+    addRoutesOf(visit);
   }
-  return { visits, routes };
+  return { root, visits, routes };
 }

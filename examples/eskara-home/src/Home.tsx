@@ -5,7 +5,6 @@ import { ARCHIVE_NOTICE, FESTIVAL, LINEUP, ROWS, type Row } from './festival';
 import { Marquee } from './marquee';
 import { ArchiveNotice, Card, Page } from './page';
 
-/** A tap is a haptic tick, then the row's action. A call the app does not serve is skipped: a plain browser has no app to hand an address to. */
 export function tapRow(row: Row): void {
   if (Haptic.isSupported()) Haptic.impact('light');
   if (row.action.kind === 'map') {
@@ -16,7 +15,6 @@ export function tapRow(row: Row): void {
 }
 
 export default function Home() {
-  // The map row renders only where the app grants a map.
   const canMap = useSupported(CampusMap);
   const rows = ROWS.filter((row) => row.action.kind !== 'map' || canMap);
 
@@ -58,7 +56,6 @@ export default function Home() {
   );
 }
 
-// Names run from "YB" to "ALLDAY PROJECT". A fixed width keeps the strip from pulsing as tiles of different widths pass.
 function ActTile({ name, day }: { name: string; day: string }) {
   const adaptive = useAdaptive();
   return (
@@ -86,7 +83,6 @@ function ActTile({ name, day }: { name: string; day: string }) {
   );
 }
 
-// ListRow.Texts sets nowrap on each line, so a sentence runs off the card. Two wrapping lines read better.
 function RowText({ title, description }: { title: string; description: string }) {
   const adaptive = useAdaptive();
   return (

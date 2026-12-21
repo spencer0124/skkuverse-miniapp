@@ -1,15 +1,3 @@
-/**
- * Rating — star rating, readable or editable.
- *
- * Editable ratings render real radio inputs behind the stars, so the control is
- * reachable by keyboard and announced as a group. A read-only rating is not a
- * control at all and renders as an image with a text alternative, rather than
- * five stars a screen reader would read one at a time.
- *
- * Usage:
- *   <Rating value={4} />
- *   <Rating value={score} editable onChange={setScore} />
- */
 import React, { useId } from 'react';
 import { SdsColors } from '@skkuverse/tokens';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';

@@ -1,15 +1,12 @@
 // @vitest-environment happy-dom
 import { act, type ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
+import { Button } from '@skkuverse/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App, CampusMap, Haptic, Link } from '../src';
 import { MiniappRoot, useCapabilities, useIsInApp, useSupported } from '../src/react';
 import { MapButton } from '../src/react/ui';
 import { createFakeHost, IPHONE_VIEWPORT, type FakeHost, type FakeHostOptions } from '../src/testing';
-
-// A client render, because what these cases check happens after the first render: a component that follows
-// readiness draws again when it changes. React draws into happy-dom's document, and the page talks to the app through
-// a window of its own per case, since the transport keeps its state per window.
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -50,14 +47,12 @@ async function render(element: ReactElement) {
   await act(async () => root.render(element));
 }
 
-/** The page's own root, as every miniapp renders it, outside a gate. */
 const inRoot = (children: ReactElement) => (
   <MiniappRoot id="mukja" browser="allow" dev={false}>
     {children}
   </MiniappRoot>
 );
 
-/** Three probes, one per domain, reading `useSupported` as a page would to decide whether to draw a button. */
 function Probes() {
   return (
     <p>
@@ -110,7 +105,6 @@ describe('useSupported', () => {
   });
 });
 
-/** What the hooks that read the host say, in one line. */
 function HostProbes() {
   const inApp = useIsInApp();
   const info = useCapabilities();
@@ -288,6 +282,24 @@ describe('MapButton', () => {
       button?.click();
     });
     expect(host.messages.at(-1)).toEqual({ method: 'map.openPlace', params: { place: 'event:42' } });
+  });
+
+  it('rounds its corners as the CTA button does, though it takes its height from a smaller size', async () => {
+    const host = app();
+    host.install();
+    await render(
+      inRoot(
+        <>
+          <MapButton place="event:42">Open the map</MapButton>
+          <Button size="xlarge">Continue</Button>
+        </>,
+      ),
+    );
+    const radiusOf = (button: Element | undefined) => (button?.firstElementChild as HTMLElement | null | undefined)?.style.borderRadius;
+    const [mapButton, cta] = container.querySelectorAll('button');
+
+    expect(radiusOf(cta)).not.toBe('');
+    expect(radiusOf(mapButton)).toBe(radiusOf(cta));
   });
 
   it('stays out of a page whose app does not serve the map', async () => {

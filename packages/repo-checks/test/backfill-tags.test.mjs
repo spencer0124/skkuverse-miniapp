@@ -1,9 +1,3 @@
-/**
- * The tag backfill on a fixture repository with a real pnpm workspace and a fake registry. In the fixture's history,
- * `packages/cli` holds 0.1.0 under an older name on day 1, then as `@skkuverse/miniapp-cli` holds 0.1.0 from day 2 to
- * day 4 (day 3 changes only the docs) and 0.2.0 on day 5. The fake registry serves 0.1.0 as built on day 2 and
- * published on day 4, 0.2.0 with one built byte changed, and a 0.0.0-stage that no commit holds.
- */
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -82,14 +76,11 @@ const SECRET = 'SECRET123';
 const pushLocal = (records, options = {}) => push(dir, records, { gh, allowLocalRemote: true, ...options });
 
 before(() => {
-  // Every remote the fixture names is on github.com; insteadOf sends origin to a local bare repository, and this keeps a
-  // broken guard from pushing anywhere else.
   process.env.GIT_ALLOW_PROTOCOL = 'file';
   work = fs.mkdtempSync(path.join(os.tmpdir(), 'backfill-test-'));
   dir = path.join(work, 'repo');
   fs.mkdirSync(dir);
   git(dir, 'init', '-q', '-b', 'main');
-  // A CI runner has no git identity, and push runs `git tag -a` in this repository, so `-c` flags on the test's own calls are not enough.
   for (const [key, value] of [['user.name', 'fixture'], ['user.email', 'fixture@example.com'], ['commit.gpgsign', 'false'], ['tag.gpgsign', 'false']]) {
     git(dir, 'config', key, value);
   }
@@ -118,7 +109,6 @@ before(() => {
   fs.copyFileSync(tampered, published[`${CLI}@0.2.0`]);
   tamper.dispose();
 
-  // origin names a GitHub repository, and git reaches it in a local bare repository.
   const remote = path.join(work, 'remote.git');
   git(work, 'init', '-q', '--bare', remote);
   git(dir, 'remote', 'add', 'origin', `https://github.com/${GH_REPO}.git`);
@@ -375,7 +365,7 @@ describe('backfill-tags', () => {
   it('as a command, needs BACKFILL_ALLOW_LOCAL_REMOTE=1 for a local remote, and prints no URL credential', () => {
     const copy = path.join(dir, 'packages/repo-checks');
     fs.mkdirSync(path.join(copy, 'scripts'), { recursive: true });
-    fs.copyFileSync(path.join(import.meta.dirname, '../scripts/backfill-tags.mjs'), path.join(copy, 'scripts/backfill-tags.mjs'));
+    for (const script of ['backfill-tags.mjs', 'entry.mjs']) fs.copyFileSync(path.join(import.meta.dirname, '../scripts', script), path.join(copy, 'scripts', script));
     fs.writeFileSync(path.join(copy, 'release-provenance.json'), '[]\n');
     const cli = (env) =>
       spawnSync('node', [path.join(copy, 'scripts/backfill-tags.mjs'), '--push'], { encoding: 'utf8', env: { ...process.env, PATH: `${work}:${process.env.PATH}`, ...env } });

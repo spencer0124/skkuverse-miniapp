@@ -7,8 +7,11 @@ import App from './App';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/** Renders the page in a fresh container, with the host installed first or none. The SDK keeps its handshake state per `window`, so each test file renders one page. */
+let pageRendered = false;
+
 export async function renderPage(host: FakeHost | null): Promise<HTMLElement> {
+  if (pageRendered) throw new Error('renderPage renders one page per test file: the SDK keeps one handshake per window, so a second page sends no app.ready');
+  pageRendered = true;
   host?.install();
   const container = document.createElement('div');
   document.body.append(container);

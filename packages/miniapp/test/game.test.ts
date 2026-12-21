@@ -10,7 +10,6 @@ let win: Page;
 let hosts: FakeHost[];
 let stops: (() => void)[];
 
-/** A fresh page with no host yet: a window to hold the page's listeners and the host's global. */
 beforeEach(() => {
   vi.useFakeTimers();
   win = new EventTarget() as Page;
@@ -38,10 +37,8 @@ function boot(handlers: Partial<GameHandlers> = {}) {
   return all;
 }
 
-/** Let the page's `app.ready` go out: `bootGame` sends it once the entry module has run to its end. */
 const settle = () => vi.advanceTimersByTimeAsync(0);
 
-/** Make `queueMicrotask` run at once, and collect what a task threw, as the page's error handling would see it. */
 function surfaced() {
   const errors: unknown[] = [];
   const spy = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation((task) => {
@@ -54,7 +51,6 @@ function surfaced() {
   return { errors, restore: () => spy.mockRestore() };
 }
 
-/** A trusted event, as the browser would deliver one. A test cannot make one otherwise. */
 function trusted(type: string) {
   const event = new Event(type, { cancelable: true });
   Object.defineProperty(event, 'isTrusted', { value: true });
@@ -120,7 +116,6 @@ describe('the handshake', () => {
   it('delivers what the host held after the entry module has run, so a handler may name what the module declares below', async () => {
     const host = app();
     host.install();
-    // The page was hidden while it loaded, so the host holds the event until app.ready.
     host.visibility(false);
     const calls: string[] = [];
     bootGame({ onPause: () => calls.push(`pause ${later}`) });
@@ -325,7 +320,6 @@ describe('stopping while the host has not come', () => {
     host.install();
     const stop = bootGame({ onPause: vi.fn() });
     await vi.advanceTimersByTimeAsync(HOST_WAIT_MS + 1_000);
-    // The slow search, and the fake host's own timer for the injection.
     expect(vi.getTimerCount()).toBe(2);
     stop();
     expect(vi.getTimerCount()).toBe(1);

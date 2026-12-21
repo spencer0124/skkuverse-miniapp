@@ -17,7 +17,6 @@ const origin = z
   .string()
   .regex(ORIGIN, 'must be a lowercase https origin with a DNS name and no path, such as https://api.example.com');
 
-/** Where a page's server side lives. */
 export const backendSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('none') }),
   z.strictObject({

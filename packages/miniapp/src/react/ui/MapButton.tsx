@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Button, type ButtonProps } from '@skkuverse/ui';
+import { Button, containerStylesBySize, type ButtonProps } from '@skkuverse/ui';
 import { CampusMap } from '../../sdk/campus-map';
 import { useSupported } from '../hooks';
 
@@ -23,16 +23,13 @@ export function MapButton({ place, children, ...rest }: MapButtonProps) {
   const canOpen = useSupported(CampusMap);
   if (!canOpen) return null;
   return (
-    // `block` at full width, as BottomCTA does it, rather than `display="full"`:
-    // that one squares the corners off for an edge-to-edge bar, and this sits
-    // inside the page's margins under a rounded CTA, so it takes the same 16.
     <Button
       color="primary"
       variant="weak"
       size="large"
       display="block"
       style={{ width: '100%' }}
-      containerStyle={{ borderRadius: 16 }}
+      containerStyle={{ borderRadius: containerStylesBySize.xlarge.borderRadius }}
       {...rest}
       onClick={() => CampusMap.openPlace(place)}
     >

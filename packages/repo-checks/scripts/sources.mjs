@@ -1,7 +1,3 @@
-/**
- * Reads the facts the docs state out of the code that owns them, without running that code. A type alias such as
- * `ErrorCode` has no runtime value, so the TypeScript compiler API reads it.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
@@ -43,7 +39,6 @@ function find(file, name, kinds) {
   return { node: found, checker };
 }
 
-/** The string literals of a type alias that is a union of them, in declaration order. */
 export function literalUnion(file, name) {
   const { node, checker } = find(file, name, [ts.SyntaxKind.TypeAliasDeclaration]);
   const type = checker.getTypeAtLocation(node);
@@ -53,7 +48,6 @@ export function literalUnion(file, name) {
   return literals;
 }
 
-/** The keys and string values of `export const NAME = { KEY: 'value', ... } as const`. */
 export function stringRecord(file, name) {
   const { node } = find(file, name, [ts.SyntaxKind.VariableDeclaration]);
   let init = node.initializer;
@@ -67,7 +61,6 @@ export function stringRecord(file, name) {
   });
 }
 
-/** A numeric constant: `const NAME = 180_000`, or an object property such as `testTimeout: 120_000`. */
 export function numberConstant(file, name) {
   const { source } = program(file);
   let value;
@@ -90,7 +83,6 @@ function summary(node) {
   return text.replace(/\s+/g, ' ').trim();
 }
 
-/** The first sentence of a doc comment, with no trailing full stop. */
 function firstSentence(text) {
   const match = /^(.*?[.!?])(?:\s|$)/.exec(text);
   return (match ? match[1] : text).replace(/\.$/, '');
@@ -111,13 +103,11 @@ function describeParams(type, checker, node) {
   return `{ ${parts.join(', ')} }`;
 }
 
-/** The property names of an interface, in order. */
 export function interfaceKeys(file, name) {
   const { node } = find(file, name, [ts.SyntaxKind.InterfaceDeclaration]);
   return node.members.map((member) => member.name.getText());
 }
 
-/** The bullet list in a type's doc comment: `- \`name\`: description`. */
 export function docBullets(file, name) {
   const { node } = find(file, name, [ts.SyntaxKind.TypeAliasDeclaration, ts.SyntaxKind.InterfaceDeclaration]);
   const doc = node.jsDoc?.at(-1);
@@ -137,7 +127,6 @@ export function readJson(file) {
   return JSON.parse(readText(file));
 }
 
-/** Every workspace package, by directory name, with its manifest. */
 export function packages() {
   return fs
     .readdirSync(path.join(root, 'packages'), { withFileTypes: true })
@@ -146,27 +135,24 @@ export function packages() {
     .sort((a, b) => a.manifest.name.localeCompare(b.manifest.name));
 }
 
-/** The packages npm gets: every one that is not private. */
 export const published = () => packages().filter(({ manifest }) => manifest.private !== true);
 
 function parsed(file) {
   return ts.createSourceFile(file, readText(file), ts.ScriptTarget.ES2022, true);
 }
 
-function sourceFiles(spec, base) {
-  if (!spec.endsWith('/')) return [spec];
+function sourceFiles(folder, base) {
   return fs
-    .readdirSync(path.join(base, spec))
+    .readdirSync(path.join(base, folder))
     .filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts'))
     .sort()
-    .map((name) => `${spec}${name}`);
+    .map((name) => `${folder}/${name}`);
 }
 
 const memberName = (node) => (node.name !== undefined && (ts.isIdentifier(node.name) || ts.isStringLiteralLike(node.name)) ? node.name.text : undefined);
 
 const isFunctionValue = (node) => node !== undefined && (ts.isArrowFunction(node) || ts.isFunctionExpression(node));
 
-/** The top-level functions of a file: `function f` and `const f = () => ...`, with whether the file exports each and under which name. */
 function topLevelFunctions(source, checker) {
   const exportedNames = new Map();
   for (const statement of source.statements) {
@@ -190,7 +176,6 @@ function topLevelFunctions(source, checker) {
   return found;
 }
 
-/** The top-level functions `node` calls directly, resolved by symbol so a local of the same name is not mistaken for one. */
 function calledTops(node, bySymbol, checker) {
   const callees = new Set();
   const visit = (child) => {
@@ -204,7 +189,6 @@ function calledTops(node, bySymbol, checker) {
   return callees;
 }
 
-/** The top-level functions each top-level function calls. */
 function callGraph(tops, checker) {
   const bySymbol = new Map([...tops].map(([node, top]) => [top.symbol, node]));
   return new Map([...tops.keys()].map((node) => [node, calledTops(node, bySymbol, checker)]));
@@ -214,10 +198,6 @@ const isObjectMember = (node) =>
   (ts.isMethodDeclaration(node) && ts.isObjectLiteralExpression(node.parent)) ||
   (ts.isPropertyAssignment(node) && ts.isObjectLiteralExpression(node.parent) && isFunctionValue(node.initializer));
 
-/**
- * What names the object an object-literal method belongs to: the type it is checked against, or the constant it
- * initializes (`export const Haptic = { impact() {} }`). `undefined` for an object docs-gen has no name for.
- */
 function ownerName(literal, checker) {
   const type = checker.getContextualType(literal);
   const typed = type?.aliasSymbol?.name ?? type?.getSymbol()?.name;
@@ -227,7 +207,6 @@ function ownerName(literal, checker) {
   return up !== undefined && ts.isVariableDeclaration(up) && ts.isIdentifier(up.name) ? up.name.text : undefined;
 }
 
-/** Where a call sits: an object method of a named object, or the top-level function around it. `undefined` when docs-gen has no name for it. */
 function enclosingFunction(node, tops, checker) {
   for (let up = node.parent; up !== undefined; up = up.parent) {
     if (isObjectMember(up)) {
@@ -239,7 +218,6 @@ function enclosingFunction(node, tops, checker) {
   return undefined;
 }
 
-/** Every method of a named object literal in the file, as `Owner.method()`. */
 function objectMembers(source, checker) {
   const found = [];
   const visit = (node) => {
@@ -253,10 +231,6 @@ function objectMembers(source, checker) {
   return found;
 }
 
-/**
- * Each entry of an array literal of method entries, such as `METHODS`: the params its `guard` returns, as a type is
- * printed in the docs, and the first sentence of the comment above it, by the entry's `name`.
- */
 export function registryEntries(file, name) {
   const { node, checker } = find(file, name, [ts.SyntaxKind.VariableDeclaration]);
   const { source } = program(file);
@@ -280,16 +254,17 @@ export function registryEntries(file, name) {
   return entries;
 }
 
-/**
- * The page-side functions that send each wire method: every `<callee>('<method>', ...)` call in the files, `notify` by
- * default, named by the exported function it sits in, by the exported functions that reach it through private helpers,
- * or `Owner.method()` for a method of an object, which is named by its type or by the constant it initializes, and
- * which a private helper's call is credited to as well. A call in a place docs-gen cannot name is an error. `spec` is a
- * file, or a folder ending in a slash for every `.ts` file in it.
- */
-export function methodSenders(spec, base = root, callees = ['notify']) {
+export function methodSenders(file, base = root, callees = ['notify']) {
+  return sendersIn([file], base, callees);
+}
+
+export function folderMethodSenders(folder, base = root, callees = ['notify']) {
+  return sendersIn(sourceFiles(folder, base), base, callees);
+}
+
+function sendersIn(files, base, callees) {
   const found = new Map();
-  for (const file of sourceFiles(spec, base)) {
+  for (const file of files) {
     const { source, checker } = program(file, base);
     const tops = topLevelFunctions(source, checker);
     const edges = callGraph(tops, checker);

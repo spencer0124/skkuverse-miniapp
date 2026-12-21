@@ -1,17 +1,3 @@
-/**
- * Radio — single-choice group.
- *
- * `Radio` owns the value and `Radio.Option` renders each choice. The options
- * share a generated `name`, so the browser enforces single selection and gives
- * arrow-key navigation within the group for free — behaviour the React Native
- * original had to implement.
- *
- * Usage:
- *   <Radio defaultValue="all" onChange={setScope}>
- *     <Radio.Option value="all">전체</Radio.Option>
- *     <Radio.Option value="mine">내 글</Radio.Option>
- *   </Radio>
- */
 import React, { createContext, useContext, useId, useMemo, type ReactNode } from 'react';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
@@ -70,8 +56,6 @@ function RadioRoot({ children, value, defaultValue, onChange, size = 24, disable
     </RadioContext.Provider>
   );
 }
-
-// ── Option ──
 
 export interface RadioOptionProps {
   children: ReactNode;

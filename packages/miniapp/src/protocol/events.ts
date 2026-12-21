@@ -2,8 +2,6 @@ import { PLACEMENT_PATTERN } from './ads';
 import { isRecord } from './params';
 import { isViewport, type Viewport } from './viewport';
 
-/** The events the host sends a page. */
-
 export type { HapticStyle } from './params';
 
 /**
@@ -36,11 +34,6 @@ export type PageHostEvent = keyof PageHostEvents;
 /** The DOM event the host's `receive` dispatches on `window`, with the message as `detail`. */
 export const MESSAGE_EVENT = 'skkuverse:message';
 
-/**
- * The data of one page event as the page receives it, validated and rebuilt, or
- * null. For the page: the host is trusted, but a malformed event is still
- * ignored rather than acted on.
- */
 export function parsePageEvent<E extends PageHostEvent>(event: E, data: unknown): PageHostEvents[E] | null;
 export function parsePageEvent(event: PageHostEvent, data: unknown): PageHostEvents[PageHostEvent] | null {
   switch (event) {

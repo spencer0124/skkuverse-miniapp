@@ -1,13 +1,3 @@
-/*
- * __ID__'s page. A starting point: tap as often as you can in ten seconds.
- *
- * The page draws every screen. The game is on the canvas, and the start, pause and result screens are the shared ones
- * from @skkuverse/miniapp/game/ui. The app draws only its bar with the close button.
- *
- * It boots through bootGame (spec G2): bootGame installs the page guard, sends app.ready and hands the page what the
- * app tells it, which is that the page was hidden or shown (pause and resume) and that the player pressed Android's
- * back button. Every other call is a domain, Haptic here, and its capability is in the manifest (spec C1).
- */
 import { App, Haptic, Viewport, type HapticStyle } from '@skkuverse/miniapp';
 import { bootGame } from '@skkuverse/miniapp/game';
 import { createPauseScreen, createResultScreen, createStartScreen } from '@skkuverse/miniapp/game/ui';
@@ -25,11 +15,9 @@ let run: Run = start();
 let last: number | null = null;
 let size = { width: 0, height: 0, dpr: 1 };
 
-/** A browser has no app to leave, and until the handshake is done a call to the app throws. */
 const leave = () => {
   if (App.canClose()) App.close();
 };
-/** Drawn only while `App.close()` works, so a player is never offered a button that does nothing. */
 const LEAVE = { label: 'Leave', onPress: leave, available: App.canClose };
 
 const startScreen = createStartScreen({
@@ -53,17 +41,14 @@ const resultScreen = createResultScreen({
 });
 
 bootGame({
-  // The page was hidden: stop the clock and wait behind the pause screen, which the player resumes by tapping.
   onPause: () => {
     if (run.phase === 'running') holdRun();
   },
-  // Taking the back button means offering a way out.
   onBack: () => {
     if (run.phase === 'running') holdRun();
     else if (run.phase === 'paused') resumeRun();
     else leave();
   },
-  // The app can come after the page has drawn a screen. Draw Leave on the one that is up.
   onReady: () => {
     pauseScreen.refresh();
     resultScreen.refresh();

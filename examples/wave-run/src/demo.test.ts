@@ -9,7 +9,6 @@ import { bootDemo } from './demo';
 
 const page = readFileSync(join(process.cwd(), 'index.html'), 'utf8');
 
-// happy-dom draws nothing, so the canvas gets a context that accepts every call.
 function noopContext(): CanvasRenderingContext2D {
   const fn: unknown = new Proxy(() => fn, { get: (_, key) => (key === 'canvas' ? document.createElement('canvas') : fn) });
   return fn as CanvasRenderingContext2D;
@@ -19,7 +18,6 @@ describe('the wave run demo on the fake host', () => {
   const host = createFakeHost({ manifest: parseManifest(manifest), viewport: IPHONE_VIEWPORT });
 
   beforeAll(async () => {
-    // The page guard pins the timers on its window for good, so the page gets a window of its own and the runner keeps its.
     const win = new Window({ settings: { disableJavaScriptEvaluation: true, disableJavaScriptFileLoading: true } });
     win.HTMLCanvasElement.prototype.getContext = noopContext as never;
     win.document.write(page);
@@ -52,7 +50,6 @@ describe('the wave run demo on the fake host', () => {
     });
   });
 
-  // The page guard drops a click a script made, so a press on a screen's button is played in the browser run, not here.
   it('draws no pause screen when the app hides the page before a run has begun', async () => {
     host.visibility(false);
     await host.flush();

@@ -3,6 +3,7 @@ import { ID_PATTERN, type Presentation } from '../protocol';
 import { backendSchema, type Backend } from './backend';
 import { CALLABLE_NAME_MAX_LENGTH, longCallables } from './callable';
 import { capabilitySchema } from './capability';
+import { backendCouplingProblem } from './coupling';
 import { shellSchema } from './shell';
 import { uniqueItems } from './unique-items';
 
@@ -21,30 +22,35 @@ const shellManifest = z.strictObject({
   shell: shellSchema,
 });
 
-/** The page draws every screen. The app draws a transparent bar with the close button, and nothing else. */
 const gameManifest = z.strictObject({
   ...common,
   presentation: z.literal('game').describe('The app draws a transparent bar with the close button only. The page draws everything else.'),
   shell: z.never({ error: 'is not allowed when presentation is "game"' }).optional(),
 });
 
-/**
- * The `backend` capability is the host calling the page's Firebase callables
- * for it, so it goes with `backend.kind` `firebase` and with nothing else.
- */
 function checkCoupling(
   manifest: { capabilities: readonly unknown[]; backend: { kind: string } },
   ctx: { addIssue(issue: { code: 'custom'; path: string[]; message: string }): void },
 ): void {
   const { kind } = manifest.backend;
-  const declared = manifest.capabilities.includes('backend');
-  if (kind === 'firebase' && !declared) {
+  const problem = backendCouplingProblem(kind, manifest.capabilities);
+  if (problem === 'undeclared') {
     ctx.addIssue({ code: 'custom', path: ['capabilities'], message: 'must include "backend" when backend.kind is "firebase"' });
   }
-  if (kind !== 'firebase' && declared) {
+  if (problem === 'unneeded') {
     ctx.addIssue({ code: 'custom', path: ['capabilities'], message: `"backend" needs backend.kind "firebase", and backend.kind is "${kind}"` });
   }
 }
+
+const couplingJsonSchema = {
+  if: {
+    type: 'object',
+    properties: { backend: { type: 'object', properties: { kind: { const: 'firebase' } }, required: ['kind'] } },
+    required: ['backend'],
+  },
+  then: { type: 'object', properties: { capabilities: { type: 'array', contains: { const: 'backend' } } }, required: ['capabilities'] },
+  else: { type: 'object', properties: { capabilities: { not: { type: 'array', contains: { const: 'backend' } } } } },
+};
 
 /**
  * The callable names the host derives from `id` and `backend.functions` must fit a
@@ -71,22 +77,12 @@ const hasCallables = z.looseObject({
 });
 const whenCallables = ({ value }: { value: unknown }) => hasCallables.safeParse(value).success;
 
-/**
- * The rule reads two fields, so it runs whenever `capabilities` is a list and
- * `backend.kind` is a kind it knows, even when another part of the manifest
- * is not valid, and one parse reports every problem.
- */
 const coupled = z.looseObject({
   capabilities: z.array(z.unknown()),
   backend: z.looseObject({ kind: z.literal(backendSchema.options.map((option) => option.shape.kind.value)) }),
 });
 const whenCoupled = ({ value }: { value: unknown }) => coupled.safeParse(value).success;
 
-/**
- * The fields every presentation shares, read on their own when `presentation`
- * cannot pick a branch. The backend rule is not repeated here: the union's own
- * check already runs on a manifest it could not branch.
- */
 const commonFields = z.looseObject(common);
 
 /**
@@ -100,14 +96,7 @@ export const manifestSchema = z
   .meta({
     title: 'skkuverse miniapp manifest',
     description: 'What a skkuverse miniapp declares: how it is presented, what the host may grant it, and where its backend lives.',
-    // The coupling rule, in JSON Schema: `backend` is in `capabilities` exactly when `backend.kind` is `firebase`.
-    if: {
-      type: 'object',
-      properties: { backend: { type: 'object', properties: { kind: { const: 'firebase' } }, required: ['kind'] } },
-      required: ['backend'],
-    },
-    then: { type: 'object', properties: { capabilities: { type: 'array', contains: { const: 'backend' } } }, required: ['capabilities'] },
-    else: { type: 'object', properties: { capabilities: { not: { type: 'array', contains: { const: 'backend' } } } } },
+    ...couplingJsonSchema,
   });
 
 export type Manifest = z.infer<typeof manifestSchema>;
@@ -134,7 +123,6 @@ export class ManifestError extends Error {
 
 const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
-/** `backend.functions[0]`. A key that is not an identifier is quoted, so `shell.bar` as a root key reads `["shell.bar"]`. */
 function formatPath(path: readonly PropertyKey[]): string {
   let out = '';
   for (const segment of path) {

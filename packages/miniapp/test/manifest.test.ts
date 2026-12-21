@@ -20,7 +20,6 @@ const read = (name: string): Json =>
 const shellApp = () => read('shell-stage-timetable');
 const gameApp = () => read('game-wave-run');
 
-/** `base` with `change` applied to a copy. */
 function edit(base: Json, change: (copy: Json) => void): Json {
   const copy = structuredClone(base);
   change(copy);
@@ -174,7 +173,6 @@ describe('backend', () => {
   });
 
   describe('callable names', () => {
-    // The host calls `callableName(id, fn)`, and a Cloud Functions name has at most 63 characters.
     const callables = (id: string, names: string[]) =>
       edit(withBackend({ kind: 'firebase', functions: names }, ['backend']), (m) => {
         m.id = id;

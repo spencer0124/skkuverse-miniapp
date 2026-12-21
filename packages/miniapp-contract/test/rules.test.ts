@@ -32,7 +32,6 @@ function contract(args: string[], env: NodeJS.ProcessEnv = process.env): Promise
   });
 }
 
-/** `--json` prints one array and nothing else, as `check --json` does; a run with nothing to say prints `[]`. */
 function parsed(run: Run) {
   const findings = run.status === 2 ? [] : (JSON.parse(run.stdout) as Record<string, string>[]);
   return { ...run, findings, rules: findings.map((f) => f.rule) };
@@ -45,14 +44,8 @@ async function judge(dir: string, id?: string) {
 const SHELL = { presentation: 'shell', capabilities: [], backend: { kind: 'none' }, shell: { bar: 'top', header: 'opaque', statusBar: 'dark', background: '#FFFFFF' } };
 const GAME = { presentation: 'game', capabilities: [], backend: { kind: 'none' } };
 
-/** A manifest the runner accepts, of the presentation `body` names. */
 const manifestOf = (body: Record<string, unknown>) => JSON.stringify({ id: 'page', ...body });
 
-/**
- * A built page with no bundler: `script` runs as its module. It marks `<html>`
- * the way `<MiniappRoot>` does outside the app, so N3 holds. `manifest` is the
- * package's manifest, a shell page's by default.
- */
 function page(script: string, env?: string, files: Record<string, string> = {}, manifest: Record<string, unknown> = SHELL): string {
   const dir = mkdtempSync(join(tmpdir(), 'miniapp-contract-page-'));
   mkdirSync(join(dir, 'dist', 'assets'), { recursive: true });
@@ -65,7 +58,6 @@ function page(script: string, env?: string, files: Record<string, string> = {}, 
   return dir;
 }
 
-/** A repository whose apps/<id> holds a copy of the build in `dir`, with `entry` as its deploy.config.json line. */
 function repository(dir: string, entry: Record<string, unknown>, id = basename(dir)): string {
   const root = mkdtempSync(join(tmpdir(), 'miniapp-contract-repo-'));
   cpSync(join(dir, 'dist'), join(root, 'apps', id, 'dist'), { recursive: true });
@@ -81,7 +73,6 @@ interface Sink {
   close(): Promise<void>;
 }
 
-/** A backend on 127.0.0.1 that logs every request and every WebSocket handshake that reaches it. */
 async function sink(answer: (request: IncomingMessage) => { status: number; headers?: Record<string, string> }): Promise<Sink> {
   const requests: string[] = [];
   const upgrades: string[] = [];
@@ -267,7 +258,6 @@ document.body.append(start);`;
     assert.deepEqual(run.rules, ['P2']);
   });
 
-  /** A game that is ready at load and posts `bad` when the app sends `event`. */
   const gameThatPostsOn = (event: string, bad = 'not json') => `window.ReactNativeWebView.postMessage('{"method":"app.ready","params":{}}');
 window.addEventListener('skkuverse:message', (e) => { if (e.detail.event === ${JSON.stringify(event)}) window.ReactNativeWebView.postMessage(${JSON.stringify(bad)}); });`;
 
@@ -310,6 +300,14 @@ document.body.append('x');`));
     assert.match(run.findings[0]!.message!, /^\/ posted link\.open, which the app refuses/);
   });
 
+  test.concurrent('a request for a method named ? is one the app refuses, not text it cannot read', async () => {
+    const run = await judge(page(`window.ReactNativeWebView.postMessage('{"id":"a","method":"?","params":{}}');
+document.body.append('x');`));
+    assert.equal(run.status, 1, run.stderr);
+    assert.deepEqual(run.rules, ['P1']);
+    assert.match(run.findings[0]!.message!, /^\/ posted \?, which the app refuses/);
+  });
+
   test.concurrent('the same fetch from a shell page is judged, because the shell headers do not refuse it', async () => {
     const run = await judge(page(`fetch('https://api.example.com/me').catch(() => {}); document.body.append('me');`));
     assert.equal(run.status, 1, run.stderr);
@@ -331,7 +329,6 @@ window.ReactNativeWebView.postMessage('{"method":"app.ready","params":{}}');`;
 });
 
 describe('one run holds both presentations', () => {
-  /** A repository whose apps/ holds a copy of each build in `builds`, by id. */
   function repositoryOf(builds: Record<string, string>): string {
     const root = mkdtempSync(join(tmpdir(), 'miniapp-contract-repo-'));
     const apps: Record<string, unknown> = {};
@@ -409,7 +406,7 @@ describe('N4 CORS', () => {
   const visitCalling = (url: string, method = 'PUT', preflightHeaders = ['authorization']): Visit => ({
     path: '/',
     posted: [],
-    loaded: [],
+    postedByLoad: [],
     csp: [],
     departures: [],
     outbound: [{ url, method, preflightHeaders, transport: 'http', trigger: 'the load of /' }],
@@ -621,13 +618,14 @@ document.body.append('items');`;
     assert.deepEqual(run.rules, ['N2']);
     assert.match(run.findings[0]!.message!, /query key "api": with \?api=1 the page requests other addresses \(GET http:\/\/127\.0\.0\.1:\d+\/1\/items\)/);
   });
+
+  test.concurrent('a page that draws Math.random() renders the same on every load, so a key it ignores passes', async () => {
+    const run = await judge(page(`new URLSearchParams(location.search).get('ref');
+document.body.append(String(Math.random()));`));
+    assert.deepEqual({ status: run.status, stdout: run.stdout }, { status: 0, stdout: '[]\n' }, run.stderr);
+  });
 });
 
-/**
- * Runs `done` after 600 ms of work split into 10 ms tasks, the way React's
- * scheduler splits a render, so the page sends nothing for longer than the
- * quiet window while it is still busy.
- */
 const AFTER_WORK = `const afterWork = (done) => {
   const channel = new MessageChannel();
   let tasks = 60;

@@ -18,7 +18,7 @@ import {
   type RewardOutcome,
   type Viewport,
 } from '../protocol';
-import { installHostGlobal, type HostDocument, type HostWindow } from './host-global';
+import { installHostGlobalWithoutEval, type HostDocument, type HostWindow } from './host-global';
 import { CallableError, checkFailures, resolveOptions, type FakeFailure, type FakeFailures, type FakeHostOptions, type HandlerContext } from './options';
 
 /**
@@ -85,7 +85,6 @@ export interface FakeHost {
   flush(): Promise<void>;
 }
 
-/** A `<html>` that only records its CSS variables, for a scope with no DOM. */
 function recordingDocument(css: Map<string, string>): HostDocument {
   return {
     documentElement: {
@@ -98,22 +97,16 @@ function recordingDocument(css: Map<string, string>): HostDocument {
   };
 }
 
-/** The error codes a host answers with and no ack, because it refuses the request instead of starting the work. */
 const REFUSALS: readonly ErrorCode[] = ['unsupported', 'not_declared', 'invalid_params', 'busy', 'rate_limited'];
 
-/** What the host answers, before the id that ties it to a request. */
 type Answer = { ok: true; result: unknown } | { ok: false; error: ProtocolError };
 
-/** How an ad ends on a host with nothing scripted: there is no ad to show. */
 const DECLINED: RewardOutcome = { granted: false, reason: 'unavailable' };
 
-/** What a request with no handler is answered. */
 const UNSCRIPTED: RequestResults = { 'backend.call': null, 'ads.showRewarded': DECLINED };
 
-/** Whether an ad ended because none was ready, so none is ready for the next ask either. */
 const endedNoFill = (answer: Answer) => answer.ok && (answer.result as { reason?: string }).reason === 'no_fill';
 
-/** The first message's method, for a log line: a cancellation has none. */
 function methodOf(message: PageMessage | null): string {
   if (message === null) return '?';
   return 'cancel' in message ? 'cancel' : message.method;
@@ -138,13 +131,10 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
   const listeners = new Set<(message: PageMessage | null, raw: string) => void>();
   const css = new Map<string, string>();
   const timers = new Set<ReturnType<typeof setTimeout>>();
-  /** Request ids the page cancelled, including ones the host has not seen yet. */
   const cancelled = new Set<string>();
   const grants: { placement: string; rewardId: string }[] = [];
-  /** The request whose ad holds the host: a concurrent show is refused `busy` until it ends. `started` is set once its ad shows. */
-  let ad: { id: string; started: boolean } | undefined;
+  let adInFlight: { id: string; started: boolean } | undefined;
   let page: PageGrants = { capabilities: resolveCapabilities([], []) };
-  /** Events the page may not hear yet: it has not sent `app.ready`. */
   const held: { event: string; data: unknown }[] = [];
   let pageReady = false;
   let intercepting = false;
@@ -160,7 +150,6 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
     return win;
   };
 
-  /** Run `fn` after `ms`, or on a microtask for 0, or never for `Infinity`. `dispose()` cancels it. */
   const after = (ms: number, fn: () => void) => {
     if (ms === Infinity) return;
     const born = epoch;
@@ -177,7 +166,6 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
     timers.add(timer);
   };
 
-  /** Hand the page one message, as the JSON `receive` takes, and log it with that JSON. */
   const send = (logged: string, data: unknown, wire: unknown) => {
     const win = scope();
     if (!installed || !win.skkuverse) throw new Error(`${logged} sent before the fake host was installed`);
@@ -192,7 +180,6 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
     else held.push({ event, data });
   };
 
-  /** The page said `app.ready`: the host delivers what it held, in order. */
   const release = () => {
     pageReady = true;
     for (const { event, data } of held.splice(0)) send(event, data, { event, data });
@@ -202,7 +189,6 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
 
   const acknowledge = (id: string) => send('ack', { ack: { id } }, { ack: { id } });
 
-  /** The failure that applies to the next request for `method`, consuming a `once` override. */
   const take = (method: string): FakeFailure | undefined => {
     const stack = overrides.get(method);
     const top = stack?.at(-1);
@@ -216,10 +202,6 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
   const refuse = (id: string, code: ErrorCode, message: string) =>
     after(0, () => respond({ id, ok: false, error: { code, message } }));
 
-  /**
-   * What the host's handler for `method` gives the page. A handler that throws or rejects is answered, never left to
-   * the page's timeout: `backend` for a `CallableError`, and `internal` for anything else.
-   */
   const perform = async (method: RequestMethod, params: Record<string, unknown>): Promise<Answer> => {
     try {
       const handler = options.handlers?.[method] as ((params: unknown, context: HandlerContext) => unknown) | undefined;
@@ -253,26 +235,24 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
     const lateMs = typeof failure === 'object' && 'lateMs' in failure ? failure.lateMs : 0;
     const showsAd = entry.name === 'ads.showRewarded' && works;
     const begin = () => {
-      // The channel keeps order, so a cancel can only beat a request the host has not got to yet: one it took late.
-      if (lateMs > 0 && cancelled.has(id)) return;
-      if (showsAd && ad) return refuse(id, 'busy', 'an ad is already showing');
+      const cancelledBeforeTaken = lateMs > 0 && cancelled.has(id);
+      if (cancelledBeforeTaken) return;
+      if (showsAd && adInFlight) return refuse(id, 'busy', 'an ad is already showing');
       if (typeof failure !== 'string' || !REFUSALS.includes(failure)) acknowledge(id);
       if (failure === 'timeout') return;
       if (typeof failure === 'string') return refuse(id, failure, `${method} was answered ${failure} by the fake host`);
-      if (showsAd) ad = { id, started: false };
+      if (showsAd) adInFlight = { id, started: false };
       after(slowMs, () => {
-        // An ad that has not started showing is dropped and frees its slot. One that has is kept and its grant recorded.
         if (showsAd && cancelled.has(id)) {
-          if (ad?.id === id) ad = undefined;
+          if (adInFlight?.id === id) adInFlight = undefined;
           return;
         }
-        if (ad?.id === id) ad.started = true;
+        if (adInFlight?.id === id) adInFlight.started = true;
         const placement = params.placement as string;
         const loaded = showsAd && options.adsAvailable?.[placement] === true;
         if (loaded) deliver('ads.availability', { placement, available: false });
         void perform(entry.name, params).then((outcome) => {
-          if (ad?.id === id) ad = undefined;
-          // The page stopped waiting for a cancelled request, so it hears nothing, whatever the ad granted.
+          if (adInFlight?.id === id) adInFlight = undefined;
           if (born === epoch && !cancelled.has(id)) respond({ id, ...outcome });
           if (loaded && born === epoch && !endedNoFill(outcome)) deliver('ads.availability', { placement, available: true });
         });
@@ -288,11 +268,10 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
     if (message === null) return;
     if ('cancel' in message) {
       cancelled.add(message.cancel.id);
-      if (ad?.id === message.cancel.id && !ad.started) ad = undefined;
+      if (adInFlight?.id === message.cancel.id && !adInFlight.started) adInFlight = undefined;
       return;
     }
     if (message.id !== undefined) return answer(message.id, message.method, message.params);
-    // A notification the page may not send is dropped: the host acts on nothing but a granted one.
     if (grantState(findMethod(message.method)!, page) !== 'granted') return;
     if (message.method === 'app.ready') release();
     if (message.method === 'app.interceptBack') intercepting = message.params.enabled;
@@ -310,7 +289,7 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
     (win as { ReactNativeWebView?: unknown }).ReactNativeWebView = {
       postMessage: (raw: unknown) => record(String(raw)),
     };
-    installHostGlobal(win, doc, { presentation, capabilities: page.capabilities, viewport });
+    installHostGlobalWithoutEval(win, doc, { presentation, capabilities: page.capabilities, viewport });
     installed = true;
     if (capabilityState(page.capabilities, 'ads.rewarded') === 'granted') {
       for (const [placement, available] of Object.entries(options.adsAvailable ?? {})) deliver('ads.availability', { placement, available });
@@ -391,7 +370,7 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
       timers.clear();
       held.length = 0;
       installScheduled = false;
-      ad = undefined;
+      adInFlight = undefined;
     },
     async flush() {
       for (let i = 0; i < 5; i++) await Promise.resolve();

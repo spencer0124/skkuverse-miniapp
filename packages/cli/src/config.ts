@@ -5,7 +5,6 @@ import type { Presentation } from '@skkuverse/miniapp/manifest';
 /** The one folder a repository keeps its packages in. The manifest says what each one is. */
 export const APPS_FOLDER = 'apps';
 
-/** The host every package of a presentation is served at, unless its entry names an exception (spec R4). */
 const HOST_SUFFIX: Record<Presentation, string> = { shell: 'mini.skkuverse.com', game: 'game.skkuverse.com' };
 
 /** The prefix of a Pages project, so no package deploys over one of the other presentation (spec R4). */
@@ -50,10 +49,8 @@ export function namedRoot(path: string): string {
   return dir;
 }
 
-/** `/admin` or `/admin/staff`: never `/` or the empty string, which would skip every route, or `admin`, which would skip none. */
 const OPERATOR_PATH = /^\/[^/?#\s][^?#\s]*$/;
 
-/** Why `path` can skip no route as it is written, or undefined. A route is the pathname a browser reports, so a path must be one. */
 function operatorPathProblem(path: string): string | undefined {
   if (!OPERATOR_PATH.test(path)) return 'must start with / and name at least one segment, such as "/admin"';
   if (path.includes('*')) return 'holds *, but each path is matched as written, not as a pattern';

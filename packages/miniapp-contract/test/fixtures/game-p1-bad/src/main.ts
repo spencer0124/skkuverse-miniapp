@@ -1,4 +1,3 @@
-/** Breaks P1: after it boots it posts a request for game.over, a method the registry no longer lists. */
 import { Haptic } from '@skkuverse/miniapp';
 import { bootGame } from '@skkuverse/miniapp/game';
 

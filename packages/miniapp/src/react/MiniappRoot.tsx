@@ -34,12 +34,7 @@ interface RootState {
 
 const RootContext = createContext<RootState | null>(null);
 
-/**
- * Whether the host is there, read again when the page becomes ready. Android can inject the host after the page has
- * rendered, and the handshake that follows is the one signal that says so.
- */
 export function useHostPresent(): boolean {
-  // WHY: a miniapp renders on the client only, so the server snapshot is the same read.
   return useSyncExternalStore(onReadyChange, isInApp, isInApp);
 }
 
@@ -67,12 +62,6 @@ function applyVars(vars: Record<string, string>, chrome: Viewport['chrome']): vo
   root.setAttribute('data-sv-chrome', chrome);
 }
 
-/**
- * Outside the app there is no app UI, and the device safe area is whatever the
- * browser reports: `env()`, which Safari fills in under `viewport-fit=cover`.
- * Setting the variables to `env()` rather than to zero keeps an allowed page
- * clear of the notch in a browser too.
- */
 function browserVars(): Record<string, string> {
   const vars: Record<string, string> = {};
   for (const edge of ['top', 'bottom', 'left', 'right']) {
@@ -84,7 +73,6 @@ function browserVars(): Record<string, string> {
   return vars;
 }
 
-/** A failed handshake leaves every call off, and no React render is the place to say so: it goes to the console. */
 function reportReadyFailure(error: unknown): void {
   console.warn('@skkuverse/miniapp: App.ready() failed, so calls to the app stay off.', error);
 }

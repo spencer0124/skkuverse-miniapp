@@ -1,13 +1,3 @@
-/**
- * Navbar — 56px top bar with back/close, a title, and a right slot.
- *
- * Renders as `<header>` with the title as `<h1>`, so the page has a real
- * landmark and heading rather than a styled row.
- *
- * Usage:
- *   <Navbar left={<Navbar.BackButton onClick={goBack} />}
- *           title={<Navbar.Title>알림 보내기</Navbar.Title>} />
- */
 import React, { type ReactNode } from 'react';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';

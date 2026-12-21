@@ -1,22 +1,9 @@
-/**
- * Records, for each version npm lists, the commit that rebuilds it byte for byte, or the closest commit and the files
- * that differ, or why no commit could be tried. A rebuild matches when its tarball holds the same files with the same
- * contents and modes as the one npm serves; the .tgz bytes themselves are not compared. Only a version that rebuilds
- * byte for byte gets a tag.
- *
- *     pnpm --filter repo-checks backfill-tags --dry-run   print the records and the tag plan, write nothing
- *     pnpm --filter repo-checks backfill-tags --write     write release-provenance.json
- *     pnpm --filter repo-checks backfill-tags --push      tag, push and release what release-provenance.json names
- *
- * `--ref <rev>` names the history the first two search, `origin/main` by default. `--push` refuses an origin that git
- * resolves to a local path unless BACKFILL_ALLOW_LOCAL_REMOTE=1, which only a rehearsal sets.
- */
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { runsAsScript } from './entry.mjs';
 
 export const RULE = 'rebuilds byte for byte';
 export const NO_COMMIT = 'no commit holds this version';
@@ -66,11 +53,6 @@ export function packageTable(repo, ref) {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/**
- * A version was built from a tree that existed when it was published, so the newest commit at or before the publish
- * time goes first, back to the oldest, and only then the later commits. Of commits with the same build inputs, only
- * the first is built.
- */
 export function candidates(repo, ref, { dir, name }, version, publishedAt) {
   const commits = git(repo, 'log', '--topo-order', '--reverse', '--format=%H %ct', ref)
     .split('\n')
@@ -144,7 +126,6 @@ export function differingFiles(a, b) {
   return [...all].filter((file) => left.get(file) !== right.get(file)).sort();
 }
 
-/** Each commit is exported with `git archive`, so an untracked or ignored file in the checkout never reaches a build. */
 export function createBuilder(repo, { afterBuild } = {}) {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'backfill-build-'));
   const trees = new Map();
@@ -259,7 +240,6 @@ export function changelogSection(text, version) {
     .trim();
 }
 
-/** Maps each remote tag to the commit it names, and whether it is annotated. */
 export function remoteTags(repo, remote) {
   const tags = new Map();
   for (const line of git(repo, 'ls-remote', '--tags', remote, `${TAG_PREFIX}*`).split('\n').filter(Boolean)) {
@@ -272,7 +252,6 @@ export function remoteTags(repo, remote) {
   return tags;
 }
 
-/** A pushed tag cannot move under the release-tags ruleset, so a remote tag that is not the one to push stops the plan. */
 export function tagPlan(records, remote) {
   const plan = { create: [], present: [] };
   for (const { tag, commit } of records.filter((record) => record.reproducible)) {
@@ -295,10 +274,8 @@ const GITHUB_URLS = [
   /^ssh:\/\/git@github\.com(?::\d+)?\/([\w.-]+\/[\w.-]+?)(?:\.git)?$/,
 ];
 
-/** A remote URL can carry a token, so every message prints it with the userinfo replaced. */
 const redact = (url) => url.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/]*@/i, '$1***@').replace(/^[^/:]+@/, '***@');
 
-/** The GitHub repository a remote URL names, so gh releases where git pushes, whatever `gh repo set-default` says. */
 export function githubRepo(url) {
   const repo = GITHUB_URLS.map((pattern) => pattern.exec(url)?.[1]).find((match) => match !== undefined);
   if (repo === undefined || repo.endsWith('.git')) throw new Error(`${redact(url)} is not a GitHub repository URL`);
@@ -307,14 +284,7 @@ export function githubRepo(url) {
 
 const isLocalPath = (url) => url.startsWith('file://') || !/^[^/]*:/.test(url);
 
-/**
- * The GitHub repository the remote's configured URL names, once git's own resolution shows the tags go there too.
- * A second URL, a pushurl and an insteadOf or pushInsteadOf rule can each send a push elsewhere, or make ls-remote read
- * another repository than the one pushed to. A rewrite to a local path is refused unless `allowLocalRemote` is set:
- * the tags then go to that path, and the check for a tag at another commit reads it, not GitHub, while
- * `gh release create --verify-tag` only asks GitHub whether the tag exists. Only the tests and the rehearsal set it.
- */
-export function releaseRepository(repo, remote, { allowLocalRemote = false } = {}) {
+function remoteUrls(repo, remote) {
   const urls = (...args) => {
     try {
       return git(repo, ...args).split('\n').filter(Boolean);
@@ -322,34 +292,55 @@ export function releaseRepository(repo, remote, { allowLocalRemote = false } = {
       return [];
     }
   };
-  const configured = urls('config', '--get-all', `remote.${remote}.url`);
   const pushes = urls('remote', 'get-url', '--push', '--all', remote);
-  const [fetched] = urls('remote', 'get-url', remote);
+  return {
+    configured: urls('config', '--get-all', `remote.${remote}.url`),
+    pushes,
+    pushed: pushes[0],
+    fetched: urls('remote', 'get-url', remote)[0],
+  };
+}
+
+function refuseExtraUrls(remote, { configured, pushes }) {
   if (configured.length === 0) throw new Error(`no remote named ${remote}`);
   if (configured.length > 1) throw new Error(`${remote} has ${configured.length} urls, and git pushes to every one`);
   if (pushes.length > 1) throw new Error(`${remote} has ${pushes.length} push URLs, and git pushes to every one`);
-  const ghRepo = githubRepo(configured[0]);
-  const place = (url) => {
-    if (isLocalPath(url)) return url;
-    try {
-      return githubRepo(url).toLowerCase();
-    } catch {
-      return url;
-    }
-  };
-  const [pushed] = pushes;
+}
+
+function refuseLocalPath(remote, { pushed, fetched }) {
   const local = [pushed, fetched].find(isLocalPath);
-  if (local !== undefined && !allowLocalRemote) {
-    throw new Error(`git pushes ${remote} to a local path ${redact(local)}, and BACKFILL_ALLOW_LOCAL_REMOTE=1 is for a rehearsal only`);
+  if (local !== undefined) throw new Error(`git pushes ${remote} to a local path ${redact(local)}, and BACKFILL_ALLOW_LOCAL_REMOTE=1 is for a rehearsal only`);
+}
+
+const place = (url) => {
+  if (isLocalPath(url)) return url;
+  try {
+    return githubRepo(url).toLowerCase();
+  } catch {
+    return url;
   }
+};
+
+function refusePushElsewhere(remote, { configured, pushed }, ghRepo) {
   if (!isLocalPath(pushed) && place(pushed) !== ghRepo.toLowerCase()) {
     throw new Error(`${remote} is ${redact(configured[0])}, but git pushes it to ${redact(pushed)}`);
   }
+}
+
+function refuseReadFromElsewhere(remote, { pushed, fetched }) {
   if (place(pushed) !== place(fetched)) throw new Error(`git pushes ${remote} to ${redact(pushed)}, but ls-remote reads ${redact(fetched)}`);
+}
+
+export function releaseRepository(repo, remote, { allowLocalRemote = false } = {}) {
+  const urls = remoteUrls(repo, remote);
+  refuseExtraUrls(remote, urls);
+  const ghRepo = githubRepo(urls.configured[0]);
+  if (!allowLocalRemote) refuseLocalPath(remote, urls);
+  refusePushElsewhere(remote, urls, ghRepo);
+  refuseReadFromElsewhere(remote, urls);
   return ghRepo;
 }
 
-/** A tag push is permanent, so gh must be able to release in the repository before the first one. */
 function checkCanRelease(gh, repo, ghRepo) {
   let canPush;
   try {
@@ -370,11 +361,7 @@ function hasRelease(gh, repo, ghRepo, tag) {
   }
 }
 
-/**
- * Every check runs before the first push: the release repository, each release's notes, each local tag that already
- * exists, and gh's push permission. A pushed tag is permanent, so a run that stops leaves nothing it would not push again.
- */
-export function push(repo, records, { remote = 'origin', gh = 'gh', log = () => {}, allowLocalRemote = false } = {}) {
+function preflight(repo, records, { remote, gh, allowLocalRemote }) {
   const ghRepo = releaseRepository(repo, remote, { allowLocalRemote });
   const table = packageTable(repo, 'HEAD');
   const plan = tagPlan(records, remoteTags(repo, remote));
@@ -393,6 +380,11 @@ export function push(repo, records, { remote = 'origin', gh = 'gh', log = () => 
     if (git(repo, 'rev-parse', `${tag}^{commit}`).trim() !== commit) throw new Error(`local ${tag} is not at ${commit}`);
   }
   checkCanRelease(gh, repo, ghRepo);
+  return { ghRepo, plan, notes };
+}
+
+export function push(repo, records, { remote = 'origin', gh = 'gh', log = () => {}, allowLocalRemote = false } = {}) {
+  const { ghRepo, plan, notes } = preflight(repo, records, { remote, gh, allowLocalRemote });
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'backfill-notes-'));
   const release = (tag) => {
     const file = path.join(work, 'notes.md');
@@ -420,6 +412,22 @@ export function push(repo, records, { remote = 'origin', gh = 'gh', log = () => 
   return plan;
 }
 
+const USAGE = `usage: backfill-tags.mjs (--dry-run | --write) [--ref <rev>] | --push
+
+  --dry-run    print the provenance records and the tag plan, and write nothing
+  --write      write ${PROVENANCE}
+  --push       tag, push and release what ${PROVENANCE} names
+  --ref <rev>  the history --dry-run and --write search, origin/main by default
+
+A record names, for a version npm lists, the commit that rebuilds it byte for
+byte, or the closest commit and the files that differ, or why no commit could be
+tried. A rebuild matches when its tarball holds the same files with the same
+contents and modes as the one npm serves. Only a version that rebuilds byte for
+byte gets a tag.
+
+--push refuses an origin that git resolves to a local path. Set
+BACKFILL_ALLOW_LOCAL_REMOTE=1 to allow one, for a rehearsal only.`;
+
 function main(argv) {
   const repo = path.resolve(import.meta.dirname, '../../..');
   const log = (line) => process.stderr.write(`backfill-tags: ${line}\n`);
@@ -427,7 +435,7 @@ function main(argv) {
   const refAt = argv.indexOf('--ref');
   const ref = refAt === -1 ? 'origin/main' : argv[refAt + 1];
   if (mode === undefined || (refAt !== -1 && (ref === undefined || mode === '--push'))) {
-    process.stderr.write('usage: backfill-tags.mjs (--dry-run | --write) [--ref <rev>] | --push\n');
+    process.stderr.write(`${USAGE}\n`);
     return 2;
   }
   if (mode === '--push') {
@@ -463,7 +471,4 @@ function main(argv) {
   }
 }
 
-// A symlink in the path would make the two URLs differ and the script exit 0 without running. A process that only
-// imports this module has no file in argv[1].
-const entry = process.argv[1] && fs.existsSync(process.argv[1]) ? pathToFileURL(fs.realpathSync(process.argv[1])).href : undefined;
-if (import.meta.url === entry) process.exitCode = main(process.argv.slice(2));
+if (runsAsScript(import.meta.url)) process.exitCode = main(process.argv.slice(2));

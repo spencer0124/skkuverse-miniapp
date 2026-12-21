@@ -1,18 +1,5 @@
 import { useEffect, useState } from 'react';
 
-/**
- * Fetch a Lottie animation from a URL.
- *
- * The design system's `lottie` prop is a URL. The player is handed parsed
- * `animationData` rather than a `path`, so the fetch, and its cache, happen here.
- *
- * Results are cached per URL for the life of the page. A toast that appears
- * repeatedly is the normal case, and refetching the same animation each time is
- * both wasteful and visible as a delay before the first frame.
- *
- * A failed fetch resolves to `undefined` rather than throwing. A decoration that
- * cannot load must not take the message down with it.
- */
 const cache = new Map<string, unknown>();
 const inflight = new Map<string, Promise<unknown>>();
 

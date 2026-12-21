@@ -4,7 +4,6 @@ body {
   height: 100%;
   overflow: hidden;
   background: #ffffff;
-  /* A game takes every touch itself: no selection, no callout, no zoom. */
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;

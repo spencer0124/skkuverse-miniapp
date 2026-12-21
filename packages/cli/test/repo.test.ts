@@ -19,19 +19,12 @@ function write(dir: string, files: Record<string, string>): void {
   }
 }
 
-/** A repository root with the given deploy config. */
 function repo(config: unknown, files: Record<string, string> = {}): string {
   const root = mkdtempSync(join(scratch, 'root-'));
   write(root, { 'deploy.config.json': JSON.stringify(config), ...files });
   return root;
 }
 
-/**
- * What `pnpm install` and `vite build` leave in a scaffolded package: the SDK
- * the catalog installs, the page with its module script (and a game's
- * stylesheet) emitted as hashed files under assets/, and `public/` copied to
- * `dist/`.
- */
 function installAndBuild(dir: string): void {
   const html = readFileSync(join(dir, 'index.html'), 'utf8')
     .replace(/<script type="module" src="\/src\/main\.tsx?"><\/script>/, '')

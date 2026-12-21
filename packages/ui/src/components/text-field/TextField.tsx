@@ -1,18 +1,3 @@
-/**
- * TextField — labelled text input.
- *
- * Built to the @toss/tds-mobile v2 contract: `variant` picks the shape, and
- * `labelOption` decides whether the label is always visible or only once the
- * field has a value.
- *
- * The floating label is a real `<label>` bound to the input by id, so clicking
- * it focuses the field and a screen reader announces the two together. The
- * React Native original drew a positioned Text, which had neither.
- *
- * Usage:
- *   <TextField variant="box" label="이름" labelOption="sustain"
- *              value={name} onChange={(e) => setName(e.target.value)} />
- */
 import React, {
   forwardRef,
   useId,
@@ -116,8 +101,6 @@ const TextFieldRoot = forwardRef<HTMLInputElement, TextFieldProps>(function Text
             lineHeight: `${typography.t7.lineHeight}px`,
             fontWeight: fontWeightMap.medium,
             color: hasError ? SdsColors.red500 : adaptive.grey600,
-            // Kept in the layout rather than unmounted, so `appear` does not
-            // shift everything below it when the first character is typed.
             opacity: labelVisible ? 1 : 0,
             transition: `opacity ${TRANSITION.quick}`,
             marginBottom: 4,
@@ -192,8 +175,6 @@ const TextFieldRoot = forwardRef<HTMLInputElement, TextFieldProps>(function Text
     </div>
   );
 });
-
-// ── TextField.Clearable ──
 
 export interface TextFieldClearableProps extends Omit<TextFieldProps, 'right'> {
   onClear?: () => void;

@@ -1,23 +1,9 @@
-/**
- * Checkbox — checkbox or radio input.
- *
- * Built to the @toss/tds-mobile v2 contract, where one component covers both
- * shapes through `inputType` and reports through `onCheckedChange` rather than
- * a change event.
- *
- * The mark is inline SVG. The React Native original used `react-native-svg`;
- * the browser draws the same paths natively.
- *
- * Usage:
- *   <Checkbox checked={agreed} onCheckedChange={setAgreed} />
- *   <Checkbox inputType="radio" defaultChecked />
- */
 import React, { forwardRef } from 'react';
 import { SdsColors } from '@skkuverse/tokens';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTheme } from '../../core/ThemeProvider';
 import { useControlled } from '../../utils/useControlled';
-import { mergeStyles, type Style } from '../../internal/style';
+import { mergeStyles, TRANSPARENT_INPUT_OVERLAY, type Style } from '../../internal/style';
 import { TRANSITION } from '../../internal/keyframes';
 
 export interface CheckboxProps {
@@ -71,7 +57,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Che
           setChecked(e.target.checked);
           onCheckedChange?.(e.target.checked);
         }}
-        style={{ position: 'absolute', opacity: 0, width: '100%', height: '100%', margin: 0, cursor: 'inherit' }}
+        style={TRANSPARENT_INPUT_OVERLAY}
       />
       <span
         aria-hidden

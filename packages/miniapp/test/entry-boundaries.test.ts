@@ -3,12 +3,6 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-// Each published entry promises what it does not pull in: `./protocol`,
-// `./game`, `./game/ui`, `./testing`, `./testing/firebase` and `.` have no dependencies at all, `./manifest`
-// imports `zod` and nothing else, and `./react` must work without
-// `@skkuverse/ui` installed. Each is checked on the source import graph, which
-// is what the bundler follows.
-
 const src = resolve(dirname(fileURLToPath(import.meta.url)), '../src');
 const IMPORT = /(?:import|export)\s[^'"]*?from\s+['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g;
 
@@ -21,7 +15,6 @@ function resolveLocal(from: string, spec: string): string {
   throw new Error(`cannot resolve ${spec} from ${from}`);
 }
 
-/** Every bare (package) import reachable from `entry`, following relative imports. */
 function externalImports(entry: string): Set<string> {
   const seen = new Set<string>();
   const external = new Set<string>();
@@ -40,7 +33,6 @@ function externalImports(entry: string): Set<string> {
 
 const TYPE_ONLY = /(?:import|export)\s+type\s[^'"]*?from\s+['"][^'"]+['"]/g;
 
-/** Every source file reachable from `entry`, following the imports a bundler keeps: a type-only import is erased. */
 function reachableFiles(entry: string): Set<string> {
   const seen = new Set<string>();
   const visit = (file: string) => {
@@ -107,9 +99,6 @@ describe('entry boundaries', () => {
     expect(externalImports(`${src}/react/ui/index.ts`).has('@skkuverse/ui')).toBe(true);
   });
 
-  // WHY: esbuild puts every file an entry reaches into the chunk the page entries share, so one import of
-  // `protocol/index.ts` carries the app's parser and the host scripts into every page's bundle. A page's modules import
-  // the file they need.
   it('a page never reaches the files only the app needs', () => {
     const appOnly = ['protocol/index.ts', 'protocol/messages.ts', 'protocol/host.ts'].map((file) => `${src}/${file}`);
     for (const entry of ['index', 'game/index', 'game/ui/index', 'react/index']) {

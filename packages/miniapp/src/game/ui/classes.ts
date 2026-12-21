@@ -1,7 +1,3 @@
-/**
- * The class names the screens draw with. `screens.ts` puts them on the DOM and `css.ts` writes the rules for them,
- * so the two cannot name a class the other lacks.
- */
 export const CLASS = {
   screen: 'sv-game-screen',
   card: 'sv-game-card',

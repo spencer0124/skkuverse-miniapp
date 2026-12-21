@@ -1,4 +1,3 @@
-/** The link rewrite on small fixtures: the edge cases a real checkout of this repository does not happen to hold. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';

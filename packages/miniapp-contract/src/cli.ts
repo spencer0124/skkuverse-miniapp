@@ -43,7 +43,6 @@ const require = createRequire(import.meta.url);
 interface Target {
   id: string;
   dir: string;
-  /** What the manifest says: the presentation picks the host the page runs against and the rules it is held to. */
   kind: PageKind;
   productionOrigin: string;
   operatorPaths: string[];
@@ -52,10 +51,8 @@ interface Target {
 
 class UsageError extends RunnerError {}
 
-/** The manifest `ship` and `check` read: the one in the source, which the build copies into `dist/`. */
 const MANIFEST_FILE = join('public', 'skkuverse.json');
 
-/** The presentation and backend the package's manifest declares. A package with no valid manifest is not judged: the runner cannot tell which rules apply. */
 function kindOf(id: string, dir: string): PageKind {
   distOf({ id, dir });
   const file = join(dir, MANIFEST_FILE);
@@ -89,7 +86,6 @@ function repositoryTargets(root: string, ids: string[]): Target[] {
   });
 }
 
-/** The repository `--root` names, or the nearest one above the working directory. */
 function rootOf(root: string | undefined): string {
   try {
     return root === undefined ? findRoot(process.cwd()) : namedRoot(root);
@@ -112,12 +108,12 @@ function distOf({ id, dir }: Pick<Target, 'id' | 'dir'>): string {
 interface Judging {
   target: Target;
   session: Session;
+  root: Visit;
   visits: Visit[];
   routes: string[];
   dist: string;
 }
 
-/** The observers behind each rule. N6 is N1 and N2 as the spec holds a game to them. */
 const OBSERVERS: Record<ContractRule, (judging: Judging) => Finding[] | Promise<Finding[]>> = {
   N1: ({ visits }) => judgeN1(visits, 'N1'),
   N2: ({ target, session, dist }) => judgeQueryKeys(target, session, dist, 'N2'),
@@ -125,7 +121,7 @@ const OBSERVERS: Record<ContractRule, (judging: Judging) => Finding[] | Promise<
   N4: ({ target, session }) => judgeN4(session.visits, backendOrigins(target.dir), target.productionOrigin),
   N6: async ({ target, session, visits, dist }) => [...judgeN1(visits, 'N6'), ...(await judgeQueryKeys(target, session, dist, 'N6'))],
   P1: ({ session }) => judgeP1(session.visits),
-  P2: ({ visits }) => judgeP2(visits[0]),
+  P2: ({ root }) => judgeP2(root),
 };
 
 async function judgeQueryKeys(target: Target, session: Session, dist: string, rule: 'N2' | 'N6'): Promise<Finding[]> {
@@ -145,9 +141,9 @@ async function judge(target: Target): Promise<Finding[]> {
   const { presentation } = target.kind;
   const held = (Object.keys(CONTRACT_APPLIES) as ContractRule[]).filter((rule) => CONTRACT_APPLIES[rule] === 'both' || CONTRACT_APPLIES[rule] === presentation);
   return withSession(dist, target.kind, async (session) => {
-    const { visits, routes } = await crawl(session);
+    const { root, visits, routes } = await crawl(session);
     const findings: Finding[] = [];
-    for (const rule of held) findings.push(...(await OBSERVERS[rule]({ target, session, visits, routes, dist })));
+    for (const rule of held) findings.push(...(await OBSERVERS[rule]({ target, session, root, visits, routes, dist })));
     return [...findings, ...unjudgedFindings(session.unjudged)];
   });
 }
@@ -156,7 +152,6 @@ function playwrightVersion(): string {
   return (JSON.parse(readFileSync(require.resolve('playwright/package.json'), 'utf8')) as { version: string }).version;
 }
 
-/** Downloads the headless Chromium this package's Playwright drives, and nothing else. */
 function install(): number {
   const cli = join(dirname(require.resolve('playwright/package.json')), 'cli.js');
   const result = spawnSync(process.execPath, [cli, 'install', '--only-shell', '--no-remove', 'chromium'], { stdio: 'inherit' });
@@ -175,7 +170,6 @@ function print(id: string, findings: Finding[]): void {
 const oneLine = (value: unknown) =>
   JSON.stringify(value).replace(/[\u0085\u2028\u2029]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
-/** Every finding of every package as one JSON array, a finding to a line: what `check --json` prints. */
 function printJson(reports: { id: string; findings: Finding[] }[]): void {
   const found = reports.flatMap(({ id, findings }) => findings.map((finding) => toJson(id, finding)));
   console.log(found.length === 0 ? '[]' : `[\n${found.map((f) => `  ${oneLine(f)}`).join(',\n')}\n]`);

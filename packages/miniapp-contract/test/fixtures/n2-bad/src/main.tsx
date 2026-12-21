@@ -1,4 +1,3 @@
-/** Breaks N2: `?debug=1` turns on a debug line in the production build, not only under import.meta.env.DEV. */
 import { createRoot } from 'react-dom/client';
 import { App, Haptic, Link } from '@skkuverse/miniapp';
 import { MiniappRoot } from '@skkuverse/miniapp/react';
@@ -49,5 +48,4 @@ createRoot(document.getElementById('root')!).render(
   </MiniappRoot>,
 );
 
-// A plain browser has no app to tell, which `ready()` reports by rejecting.
 App.ready().catch(() => {});

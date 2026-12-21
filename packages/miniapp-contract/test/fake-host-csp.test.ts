@@ -5,10 +5,6 @@ import { extname, join, resolve } from 'node:path';
 import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 
-// The fake host runs under a CSP with no `unsafe-eval` and no inline script: the page of `fixtures/fake-host-csp`
-// boots the host, completes the handshake, calls its backend and shows an ad, in a real Chromium that enforces the
-// policy. A control page that calls `new Function` under the same policy shows the policy bites.
-
 const CSP = "default-src 'self'";
 const FIXTURE = join(resolve(import.meta.dirname, 'fixtures/fake-host-csp'), 'dist');
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
@@ -18,7 +14,6 @@ const CONTROL: Record<string, string> = {
   '/control.js': `try { new Function('return 1')(); document.documentElement.setAttribute('data-result', 'ran'); } catch (error) { document.documentElement.setAttribute('data-result', error.name); }`,
 };
 
-/** Every file of the built fixture, by the path it is served at. */
 function files(dir = FIXTURE, prefix = ''): Record<string, string> {
   const found: Record<string, string> = {};
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -53,7 +48,6 @@ afterAll(async () => {
   });
 });
 
-/** Load `path` and read what the page reports, with every CSP violation and page error it raised. */
 async function load(path: string) {
   const page = await browser.newPage();
   const problems: string[] = [];

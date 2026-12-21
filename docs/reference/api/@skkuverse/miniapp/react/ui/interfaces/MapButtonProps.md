@@ -9,8 +9,6 @@ audience: public
 
 # Interface: MapButtonProps
 
-SDS-styled components. Needs `@skkuverse/ui`.
-
 ## Extends
 
 - `Omit`\<`ButtonProps`, `"onClick"` \| `"children"`\>

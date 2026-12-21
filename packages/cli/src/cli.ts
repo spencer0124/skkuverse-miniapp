@@ -1,18 +1,10 @@
 #!/usr/bin/env node
-/**
- * The miniapp CLI. It works on a repository of packages: the nearest folder at
- * or above the working directory that holds `deploy.config.json`, or the one
- * `--root` names. A `check --dir` of a package needs neither. `USAGE` lists the
- * commands. `check --dir` is for a package outside apps/, such as a club's
- * submission, and `ship` reads the presentation and the backend from the
- * package's manifest.
- */
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { checkApp } from './check.ts';
 import { findRoot, namedRoot, PROJECT_PREFIX } from './config.ts';
 import { parseBackend, parsePresentation, scaffold } from './new.ts';
-import { report, reportJson } from './report.ts';
+import { passes, report, reportJson } from './report.ts';
 import { checkRepo, type PackageReport } from './repo.ts';
 import { ship } from './ship.ts';
 
@@ -55,12 +47,13 @@ function main(argv: string[]): number {
       const reports: PackageReport[] = [];
       if (values.dir !== undefined) {
         if (values.id === undefined) throw new Error('--dir needs --id');
-        reports.push({ id: values.id, findings: checkApp({ id: values.id, dir: resolve(values.dir), config: null }) });
+        reports.push({ id: values.id, findings: checkApp({ id: values.id, dir: resolve(values.dir), config: 'unregistered' }) });
       } else {
         reports.push(...checkRepo(root(), { ids: positionals.length > 0 ? positionals : undefined }));
       }
-      const ok = values.json ? reportJson(reports) : reports.map(({ id, findings }) => report(id, findings)).every(Boolean);
-      return ok ? 0 : 1;
+      if (values.json) reportJson(reports);
+      else for (const { id, findings } of reports) report(id, findings);
+      return reports.every(({ findings }) => passes(findings)) ? 0 : 1;
     }
     case 'ship': {
       const [id] = positionals;

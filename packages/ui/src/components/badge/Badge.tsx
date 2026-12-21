@@ -1,14 +1,3 @@
-/**
- * Badge — small label component.
- *
- * Built to the @toss/tds-mobile v2 contract. The web Badge takes a **semantic**
- * colour name rather than SDS's free-form `color` / `backgroundColor` strings,
- * and derives both foreground and background from it, so a badge cannot be
- * given a combination the design system never sanctioned.
- *
- * Usage:
- *   <Badge color="blue" variant="fill" size="small">New</Badge>
- */
 import React from 'react';
 import { SdsColors } from '@skkuverse/tokens';
 import { useTypographyTheme } from '../../core/TypographyProvider';
@@ -27,10 +16,6 @@ export interface BadgeProps {
   style?: Style;
 }
 
-/**
- * `elephant` is the design system's neutral grey. The rest map onto the token
- * palette's 500 (fill) and 50 (weak) steps.
- */
 const palette: Record<BadgeColor, { strong: string; weak: string }> = {
   blue: { strong: SdsColors.blue500, weak: SdsColors.blue50 },
   teal: { strong: SdsColors.teal500, weak: SdsColors.teal50 },

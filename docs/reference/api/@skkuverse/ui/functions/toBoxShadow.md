@@ -11,13 +11,6 @@ audience: public
 
 > **toBoxShadow**(`color`, `offsetX`, `offsetY`, `blurRadius`, `opacity`): `string`
 
-Compose a React Native shadow config into a CSS `boxShadow`.
-
-React Native splits a shadow across four iOS properties plus an Android
-`elevation`; CSS states it in one string. Colour arrives as hex or `rgba()`,
-and opacity is a separate multiplier, so a hex colour is expanded here rather
-than at every call site.
-
 ## Parameters
 
 ### color

@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-// Publish every package whose version is not on npm yet, in dependency order.
-//
-// Changesets would run `pnpm publish`, but npm trusted publishing, which CI
-// publishing would use once npm accepts this repository's OIDC tokens
-// (npm/cli#9969), is an npm CLI feature. So each package is packed by pnpm, which
-// rewrites `workspace:` ranges to real versions, and the tarball is published by
-// npm.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -53,7 +46,6 @@ for (const { dir, json } of ordered) {
   try {
     execFileSync('pnpm', ['pack', '--pack-destination', out], { cwd: dir, stdio: 'inherit' });
     const tarball = join(out, `${name.replace('@', '').replace('/', '-')}-${version}.tgz`);
-    // verbose: when npm refuses a publish, it says why only at this level.
     execFileSync('npm', ['publish', tarball, '--access', 'public', '--loglevel', 'verbose'], { stdio: 'inherit' });
     console.log(`New tag: ${name}@${version}`);
   } catch (error) {

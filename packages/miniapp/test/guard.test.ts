@@ -41,7 +41,6 @@ describe('installGuard', () => {
 
     const paste = new Event('paste', { cancelable: true });
     target.dispatchEvent(paste);
-    // Constructed here, so untrusted.
     target.dispatchEvent(new Event('keydown', { cancelable: true }));
 
     expect(reached).toBe(0);
@@ -99,6 +98,37 @@ describe('lockGlobals', () => {
     expect(scope.Math).toBe(math);
   });
 
+  it('leaves a property the platform already made unredefinable as it is', () => {
+    const clock = () => 42;
+    const math = { random: () => 0.5 };
+    const scope = {};
+    Object.defineProperty(scope, 'clock', { value: clock, writable: false, configurable: false });
+    Object.defineProperty(scope, 'Math', { get: () => math, configurable: false });
+
+    expect(() =>
+      lockGlobals([
+        [scope, 'clock'],
+        [scope, 'Math'],
+      ]),
+    ).not.toThrow();
+
+    expect((scope as Record<string, unknown>).clock).toBe(clock);
+    expect((scope as Record<string, unknown>).Math).toBe(math);
+  });
+
+  it('still stops a property that cannot be redefined but is writable from being assigned', () => {
+    const clock = () => 42;
+    const scope: Record<string, unknown> = {};
+    Object.defineProperty(scope, 'clock', { value: clock, writable: true, configurable: false });
+
+    lockGlobals([[scope, 'clock']]);
+
+    expect(() => {
+      scope.clock = () => 0;
+    }).toThrow(TypeError);
+    expect(scope.clock).toBe(clock);
+  });
+
   it('skips a missing or non-function global rather than creating it', () => {
     const scope: Record<string, unknown> = { flag: 1 };
 
@@ -113,7 +143,6 @@ describe('lockGlobals', () => {
   });
 });
 
-/** A window with clocks of its own, so pinning them leaves the test runner's alone. */
 function pageWindow() {
   const win = Object.assign(new EventTarget(), {
     performance: { now: (): number => 1 },

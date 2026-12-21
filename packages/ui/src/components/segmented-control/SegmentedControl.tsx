@@ -1,20 +1,3 @@
-/**
- * SegmentedControl — pill selector with a sliding indicator.
- *
- * Built to the @toss/tds-mobile v2 contract: `SegmentedControl.Item` children,
- * `fixed` or `fluid` alignment, controlled or uncontrolled through
- * `value` / `defaultValue` / `onChange`.
- *
- * The indicator reads the selected button's own `offsetLeft` and `offsetWidth`
- * in a layout effect, which covers `fluid` — where items are as wide as their
- * text — with the same code as `fixed`, and needs no animation runtime.
- *
- * Usage:
- *   <SegmentedControl defaultValue="all" onChange={setTab}>
- *     <SegmentedControl.Item value="all">전체</SegmentedControl.Item>
- *     <SegmentedControl.Item value="mine">내 글</SegmentedControl.Item>
- *   </SegmentedControl>
- */
 import React, {
   Children,
   createContext,
@@ -150,8 +133,6 @@ function SegmentedControlRoot({
     </SegmentedControlContext.Provider>
   );
 }
-
-// ── Item ──
 
 export interface SegmentedControlItemProps {
   children: ReactNode;

@@ -1,16 +1,3 @@
-/**
- * ListHeader — section header above a list.
- *
- * Built to the @toss/tds-mobile v2 contract: a `title` node, an optional
- * `description` that can sit above or below it, and an optional `right`.
- * `titleWidthRatio` splits the row when both title and right are present.
- *
- * Usage:
- *   <ListHeader
- *     title={<ListHeader.TitleParagraph typography="t4" fontWeight="bold">알림</ListHeader.TitleParagraph>}
- *     right={<ListHeader.RightArrow typography="t6" onClick={openAll}>전체</ListHeader.RightArrow>}
- *   />
- */
 import React, { type ReactNode } from 'react';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
@@ -66,8 +53,6 @@ function ListHeaderRoot({
     </div>
   );
 }
-
-// ── Compounds ──
 
 type Weight = 'bold' | 'medium' | 'regular';
 

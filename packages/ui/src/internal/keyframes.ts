@@ -1,17 +1,6 @@
-/**
- * One-time keyframe injection.
- *
- * Inline styles cannot express `@keyframes`, and this package ships JavaScript
- * only, so there is no stylesheet for a consumer to import.
- * Injecting once at first use keeps the animations self-contained: a consumer
- * cannot forget an import and silently lose them.
- *
- * Guarded for environments without a document, so importing this package during
- * server rendering does nothing rather than throwing.
- */
-const STYLE_ID = 'skkuverse-ui-keyframes';
+const STYLE_ID = 'skkuverse-ui-styles';
 
-const KEYFRAMES = `
+const STYLESHEET = `
 @keyframes sds-dot-pulse {
   0%, 100% { opacity: 0.3; }
   50%      { opacity: 1; }
@@ -24,11 +13,17 @@ const KEYFRAMES = `
   from { transform: rotate(0deg); }
   to   { transform: rotate(360deg); }
 }
+input[data-sds-search-field] {
+  -webkit-appearance: none;
+}
+input[data-sds-search-field]::-webkit-search-cancel-button {
+  display: none;
+}
 `;
 
 let injected = false;
 
-export function ensureKeyframes(): void {
+export function ensureStylesheet(): void {
   if (injected || typeof document === 'undefined') return;
   if (document.getElementById(STYLE_ID)) {
     injected = true;
@@ -36,20 +31,12 @@ export function ensureKeyframes(): void {
   }
   const el = document.createElement('style');
   el.id = STYLE_ID;
-  el.textContent = KEYFRAMES;
+  el.textContent = STYLESHEET;
   document.head.appendChild(el);
   injected = true;
 }
 
-/**
- * Approximations of the Reanimated spring configs in
- * `sds/src/foundation/easings.ts`. A CSS transition cannot overshoot the way a
- * spring does, so these are durations and curves chosen to feel equivalent
- * rather than to reproduce the physics.
- */
 export const TRANSITION = {
-  /** springConfig('rapid') — press feedback */
   rapid: '150ms cubic-bezier(0.33, 1, 0.68, 1)',
-  /** springConfig('quick') — overlays and dims */
   quick: '200ms cubic-bezier(0.33, 1, 0.68, 1)',
 } as const;

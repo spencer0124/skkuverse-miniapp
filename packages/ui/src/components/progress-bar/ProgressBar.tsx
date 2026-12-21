@@ -1,14 +1,3 @@
-/**
- * ProgressBar — determinate progress track.
- *
- * Built to the @toss/tds-mobile v2 contract. `progress` is a 0–1 fraction, and
- * `animate` opts into a width transition rather than a jump. The React Native
- * original measured the track with onLayout and animated pixels, because
- * percentage widths were not available to it; CSS just takes a percentage.
- *
- * Usage:
- *   <ProgressBar progress={0.4} size="normal" animate />
- */
 import React from 'react';
 import { SdsColors } from '@skkuverse/tokens';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
@@ -45,8 +34,6 @@ export default function ProgressBar({
 }: ProgressBarProps) {
   const adaptive = useAdaptive();
   const height = sizeHeight[size];
-  // Clamp rather than trust the caller: a value outside 0–1 would otherwise
-  // paint outside the track.
   const pct = Math.max(0, Math.min(1, progress)) * 100;
 
   return (

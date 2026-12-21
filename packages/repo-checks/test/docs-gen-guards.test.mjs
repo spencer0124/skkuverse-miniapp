@@ -1,8 +1,3 @@
-/**
- * The generator fails loudly, and says which fix applies, in the places where it could instead write a wrong value or
- * nothing: a `notify` it cannot attribute, a table that lists what no longer exists, a failed write of the API
- * reference, and a process that imports it instead of running it.
- */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -243,7 +238,6 @@ describe('the API reference render', () => {
   it('fails when TypeDoc cannot write a page, so a partial tree is never taken for the whole', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-gen-out-'));
     const write = fs.writeFileSync;
-    // TypeDoc's markdown plugin logs a page it cannot write and carries on, which is the failure to simulate.
     const failing = mock.method(fs, 'writeFileSync', (file, ...rest) => {
       if (String(file).endsWith('.md')) throw new Error('no space left on device');
       return write(file, ...rest);

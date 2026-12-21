@@ -1,19 +1,3 @@
-/**
- * Tab — underlined tab strip.
- *
- * Same indicator technique as SegmentedControl: the selected button's own
- * offsetLeft and offsetWidth drive it, so `fluid` — items sized to their text,
- * scrolling horizontally — needs no separate measurement path.
- *
- * A selected tab is scrolled into view, which matters in `fluid` where the
- * active tab can start off-screen.
- *
- * Usage:
- *   <Tab value={tab} onChange={setTab}>
- *     <Tab.Item value="all">전체</Tab.Item>
- *     <Tab.Item value="unread" redBean>안 읽음</Tab.Item>
- *   </Tab>
- */
 import React, {
   Children,
   createContext,
@@ -132,8 +116,6 @@ function TabRoot({ children, value, defaultValue, onChange, alignment = 'fixed',
     </TabContext.Provider>
   );
 }
-
-// ── Item ──
 
 export interface TabItemProps {
   children: ReactNode;

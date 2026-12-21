@@ -1,10 +1,5 @@
 import { z } from 'zod';
 
-/**
- * An array whose items are all different. JSON Schema states it as
- * `uniqueItems`, so an editor flags a repeat too. A repeat is reported even
- * when another item is invalid, so one parse names both.
- */
 export function uniqueItems<T extends z.ZodType<string>>(item: T) {
   return z
     .array(item)

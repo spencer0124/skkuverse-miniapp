@@ -1,14 +1,3 @@
-/**
- * BadgeNavRow — a navigable row led by a badge.
- *
- * A `Badge` for the category, a label, and a trailing caret. Rendered as a
- * button so it is reachable by keyboard, which a tappable div is not.
- *
- * Usage:
- *   <BadgeNavRow badgeColor="blue" badgeLabel="공지" onClick={open}>
- *     학사일정 안내
- *   </BadgeNavRow>
- */
 import React, { useState, type ReactNode } from 'react';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';

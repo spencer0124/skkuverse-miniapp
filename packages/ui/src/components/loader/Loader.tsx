@@ -1,13 +1,3 @@
-/**
- * Loader — spinner with an optional label.
- *
- * Built to the @toss/tds-mobile v2 contract. The React Native original drew an
- * SVG arc animated by Reanimated; here it is a bordered circle rotated by a CSS
- * keyframe, which needs no animation runtime at all.
- *
- * Usage:
- *   <Loader size="large" type="primary" label="불러오는 중이에요" />
- */
 import React, { type CSSProperties } from 'react';
 import { SdsColors } from '@skkuverse/tokens';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
@@ -15,7 +5,7 @@ import { useTheme } from '../../core/ThemeProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
 import { FONT_FAMILY, fontWeightMap } from '../../foundation/typography';
 import { mergeStyles, withAlpha } from '../../internal/style';
-import { ensureKeyframes } from '../../internal/keyframes';
+import { ensureStylesheet } from '../../internal/keyframes';
 
 export type LoaderSize = 'small' | 'medium' | 'large';
 export type LoaderType = 'primary' | 'dark' | 'light';
@@ -39,7 +29,7 @@ const sizePx: Record<LoaderSize, { box: number; stroke: number }> = {
 };
 
 export default function Loader({ size = 'medium', type = 'primary', label, style, className, id }: LoaderProps) {
-  ensureKeyframes();
+  ensureStylesheet();
   const adaptive = useAdaptive();
   const { token } = useTheme();
   const { typography } = useTypographyTheme();
@@ -72,8 +62,6 @@ export default function Loader({ size = 'medium', type = 'primary', label, style
           height: dim.box,
           borderRadius: '50%',
           boxSizing: 'border-box',
-          // A full ring in a faded tint with one solid quadrant reads as an arc
-          // once it spins, and costs nothing but a border.
           border: `${dim.stroke}px solid ${withAlpha(color, 0.18)}`,
           borderTopColor: color,
           animation: 'sds-spin 700ms linear infinite',

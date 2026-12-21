@@ -83,7 +83,7 @@ What unlocks a method: a capability the page's manifest declares, or
 `every-page`, which no manifest has to declare because the host serves it
 to any page it hosts. The presentation grants nothing: it only picks the
 host's bar.
-WHY: a page cannot detect `every-page`, because the host's map has no key for it. Protocol 3 therefore closes the
+A page cannot detect `every-page`, because the host's map has no key for it. Protocol 3 therefore closes the
 set: a host that speaks protocol 3 serves every `every-page` method. A later method that every page may use takes
 a capability key of its own, which a page reads from the host's map, and `test/methods.test.ts` pins the set.
 
@@ -92,15 +92,6 @@ a capability key of its own, which a page reads from the host's map, and `test/m
 ### HostEvent
 
 > **HostEvent** = keyof [`HostEvents`](#hostevents)
-
-The miniapp ↔ app contract, and nothing else: no DOM at import time, no
-React, no dependencies. The app imports it for the parser and the scripts it
-injects, skkuverse-server for the manifest parser, and the SDK for the types.
-
-The methods are in `methods.ts`, the messages around them in `messages.ts`
-and `events.ts`, the shell manifest in `shell.ts`, capabilities in
-`capability.ts`, safe areas in `viewport.ts`, and the injected
-`window.skkuverse` in `host.ts`.
 
 ***
 
@@ -147,15 +138,6 @@ The params each notification carries, keyed by method.
 ### PageHostEvent
 
 > **PageHostEvent** = keyof [`PageHostEvents`](interfaces/PageHostEvents.md)
-
-The miniapp ↔ app contract, and nothing else: no DOM at import time, no
-React, no dependencies. The app imports it for the parser and the scripts it
-injects, skkuverse-server for the manifest parser, and the SDK for the types.
-
-The methods are in `methods.ts`, the messages around them in `messages.ts`
-and `events.ts`, the shell manifest in `shell.ts`, capabilities in
-`capability.ts`, safe areas in `viewport.ts`, and the injected
-`window.skkuverse` in `host.ts`.
 
 ***
 
@@ -208,10 +190,7 @@ The `result` of each request's successful response, keyed by method.
 The shell a miniapp asks the app to draw around it.
 
 A miniapp declares it in `public/skkuverse.json`, served from its own
-origin. skkuverse-server fetches that file for first-party miniapps and
-merges it into the registry's `GET /miniapps/:id`, so the app knows the shell
-before it creates the WebView and the first frame is already right.
-`shell.set` changes the parts that may change mid-session.
+origin. `shell.set` changes the parts that may change mid-session.
 
 Parsing is tolerant everywhere: an unknown key or a bad value is dropped and
 the default takes its place. A miniapp with a broken manifest still opens.
@@ -235,9 +214,6 @@ the default takes its place. A miniapp with a broken manifest still opens.
 > `const` **ACK\_TIMEOUT\_MS**: `2000` = `2_000`
 
 How long a page waits for the app to ack a request before it gives up on it.
-EVIDENCE: `@webview-bridge/web` 1.9.0, the bridge under Apps in Toss's web SDK, defaults its call timeout to 2 s
-(`linkBridge`, `timeout: 2e3`) and ends it when native emits `nativeCallAck`. Apps in Toss itself passes `timeout: 0`,
-so the figure is that library's default and not one measured here. The bridge round trip is local.
 
 ***
 
@@ -307,10 +283,6 @@ from it, and the docs list it, so none of them can disagree about a method.
 
 The name a page gives one place it offers a rewarded ad, such as `revive`. The host maps a placement to an ad unit
 it holds for the miniapp, and a placement it has no unit for answers `unavailable`.
-WHY: the manifest does not declare placements. The ad units and what they reward are the owner's revenue
-configuration, held outside this repository like the rest of a miniapp's registry entry, and a list in the manifest
-would be a second copy that drifts from it. A placement is a label, never an ad unit id, so a page holds nothing
-that a test or a production host must tell apart.
 
 ***
 

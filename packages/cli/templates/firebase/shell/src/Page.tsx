@@ -4,11 +4,8 @@ import { useSupported } from '@skkuverse/miniapp/react';
 
 export default function Page() {
   const [status, setStatus] = useState<'idle' | 'sent' | 'failed'>('idle');
-  // MiniappRoot calls App.ready(). A domain answers isSupported() once it resolves, and this draws again then,
-  // however late the app comes. Outside the app the button stays off.
   const canSend = useSupported(Backend);
 
-  // The app calls the callable for the page, so the page imports no Firebase SDK and holds no credential.
   async function send() {
     if (Haptic.isSupported()) Haptic.impact('light');
     try {

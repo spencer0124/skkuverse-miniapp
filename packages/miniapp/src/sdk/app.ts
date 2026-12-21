@@ -1,5 +1,5 @@
 import type { PageHostEvents } from '../protocol/events';
-import { channel, handshake, host, hostInfo, isCallable, isGranted, listenerCount, MiniappError, notify, subscribe, surface, type HostInfo } from '../transport';
+import { channel, handshake, host, hostInfo, isCallable, isGranted, listenerCount, MiniappError, notify, subscribe, throwOnMicrotask, type HostInfo } from '../transport';
 import { watchHost, type HostWatchOptions } from '../watch-host';
 
 /** How long `App.ready` looks for the host, and how often. */
@@ -8,14 +8,10 @@ export type ReadyOptions = HostWatchOptions;
 /** The events the host sends every page about the app around it. */
 export type AppEvent = 'app.back' | 'app.visibility';
 
-/**
- * Tell the host whether the page handles the back button, when that differs from what it was last told. Not before
- * `ready()`: until then the host keeps its default, and `ready()` announces a subscriber that came first.
- */
 function syncInterception(): void {
   const ch = channel();
   const wanted = listenerCount('app.back') > 0;
-  if (!ch.readied || wanted === ch.intercepting) return;
+  if (!ch.gateOpen || wanted === ch.intercepting) return;
   notify('app.interceptBack', { enabled: wanted });
   ch.intercepting = wanted;
 }
@@ -67,19 +63,18 @@ export const App = {
     const ch = channel();
     if (ch.ready) return ch.ready;
     ch.stopSearch?.();
-    // Whether a caller still awaits this search's promise. It stops once the promise settles, and the search goes on.
-    let waiting = true;
+    let callerAwaits = true;
     const promise = new Promise<HostInfo>((resolve, reject) => {
       const giveUp = (message: string) => {
-        if (!waiting) return;
-        waiting = false;
+        if (!callerAwaits) return;
+        callerAwaits = false;
         reject(new MiniappError({ code: 'unsupported', message }));
       };
       const stop = watchHost(
         host,
         () => {
-          const awaited = waiting;
-          waiting = false;
+          const awaited = callerAwaits;
+          callerAwaits = false;
           try {
             handshake(() => {
               syncInterception();
@@ -87,7 +82,7 @@ export const App = {
             });
           } catch (error) {
             if (awaited) reject(error);
-            else surface(error);
+            else throwOnMicrotask(error);
             return;
           }
           if (awaited) resolve(hostInfo());
@@ -143,11 +138,6 @@ export const App = {
   },
 };
 
-/**
- * End the search for the host when nothing follows its outcome: no `onReadyChange` listener. A call to `ready()` still
- * waiting then rejects with `unsupported`. For `bootGame`'s stop, which a page does not call, and which is for tests
- * and hot reloads.
- */
 export function releaseHostSearch(): void {
   const ch = channel();
   if (ch.readyListeners.size === 0) ch.stopSearch?.();

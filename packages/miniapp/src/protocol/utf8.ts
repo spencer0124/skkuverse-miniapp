@@ -1,5 +1,4 @@
-/** The length of `text` in UTF-8 bytes. `TextEncoder` is not in every JavaScript engine the app runs. */
-export function utf8Bytes(text: string): number {
+export function exceedsUtf8Bytes(text: string, limit: number): boolean {
   let bytes = 0;
   for (let i = 0; i < text.length; i += 1) {
     const unit = text.charCodeAt(i);
@@ -9,6 +8,7 @@ export function utf8Bytes(text: string): number {
       bytes += 4;
       i += 1;
     } else bytes += 3;
+    if (bytes > limit) return true;
   }
-  return bytes;
+  return false;
 }

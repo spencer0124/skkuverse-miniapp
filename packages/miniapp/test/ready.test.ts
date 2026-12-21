@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App, Haptic, MiniappError, Viewport } from '../src';
 import { HOST_WAIT_MS } from '../src/watch-host';
 import { createFakeHost, IPHONE_VIEWPORT, type FakeHost, type FakeHostOptions } from '../src/testing';
-import { listenerCount, onReadyChange } from '../src/transport';
+import { MESSAGE_EVENT } from '../src/protocol';
+import { channel, handshake, listenerCount, onReadyChange } from '../src/transport';
 
 type Page = EventTarget & Record<string, unknown>;
 let win: Page;
@@ -26,7 +27,6 @@ function app(options: FakeHostOptions = {}): FakeHost {
   return host;
 }
 
-/** What a rejected promise rejected with, without failing the test on the rejection itself. */
 const rejection = (promise: Promise<unknown>) => promise.then(() => undefined, (caught: unknown) => caught);
 
 describe('App.ready', () => {
@@ -150,7 +150,6 @@ describe('App.canClose', () => {
 });
 
 describe('a host that comes after ready() gave up', () => {
-  /** Reach the moment `App.ready()` rejects, with the host not there. */
   async function giveUp(options?: Parameters<typeof App.ready>[0]) {
     const outcome = rejection(App.ready(options));
     await vi.advanceTimersByTimeAsync((options?.waitMs ?? HOST_WAIT_MS) + 100);
@@ -301,6 +300,20 @@ describe('a host that comes after ready() gave up', () => {
   });
 });
 
+describe('handshake', () => {
+  it('opens the calls and listens for the host before its sends run, because the host delivers what it held while it takes app.ready', () => {
+    let openDuringSends: boolean | undefined;
+
+    handshake(() => {
+      openDuringSends = channel().gateOpen;
+      win.dispatchEvent(new CustomEvent(MESSAGE_EVENT, { detail: { event: 'ads.availability', data: { placement: 'revive', available: true } } }));
+    });
+
+    expect(openDuringSends).toBe(true);
+    expect(channel().adsAvailable.get('revive')).toBe(true);
+  });
+});
+
 describe('the readiness signal', () => {
   it('tells a listener once, when ready() resolves, and not before', async () => {
     vi.useFakeTimers();
@@ -434,7 +447,6 @@ describe('events the host holds until app.ready', () => {
 });
 
 describe('back interception', () => {
-  /** The `app.interceptBack` messages the page sent, as the flags they carried. */
   const interceptions = (host: FakeHost) =>
     host.messages.flatMap((message) =>
       message !== null && 'method' in message && message.method === 'app.interceptBack' ? [(message.params as { enabled: boolean }).enabled] : [],

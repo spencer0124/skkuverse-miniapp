@@ -1,8 +1,3 @@
-/**
- * For tests, never for a page: a fake host built from one manifest, with handlers
- * for the requests it answers, the protocol contract every game keeps, and the
- * pinned bound points of the ranked games.
- */
 export { createFakeHost, type ContractEntry, type FakeHost } from './fake-host';
 export {
   CallableError,

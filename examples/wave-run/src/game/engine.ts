@@ -1,12 +1,12 @@
 import {
-  ACCELERATION,
+  ACCELERATION_PX_PER_TICK2,
   CLEAR_TICKS,
-  MAX_SPEED,
-  MILESTONE,
-  NIGHT_EVERY,
+  MAX_SPEED_PX_PER_TICK,
+  MILESTONE_POINTS,
+  NIGHT_EVERY_POINTS,
   NIGHT_FADE_TICKS,
-  PROGRESS_COEFFICIENT,
-  START_SPEED,
+  POINTS_PER_PX,
+  START_SPEED_PX_PER_TICK,
 } from './constants';
 import { anyOverlap } from './collision';
 import { obstacleBoxes, updateObstacles, type Obstacle, type ObstacleKind } from './obstacles';
@@ -25,9 +25,7 @@ export type Input = 'jump' | 'jumpEnd' | 'duck' | 'duckEnd';
 
 export type GameEvent =
   | { type: 'jump'; double: boolean }
-  /** Ducking in the air: the runner starts to plunge. */
   | { type: 'dive' }
-  /** Back on the ground; `hard` when it came down in a dive. */
   | { type: 'land'; hard: boolean }
   | { type: 'milestone'; at: number }
   | { type: 'crash'; into: ObstacleKind };
@@ -38,23 +36,17 @@ export interface GameState {
   seed: number;
   rng: number;
   status: Status;
-  /** Ticks since the run started. */
   tick: number;
   speed: number;
   distance: number;
   prevDistance: number;
-  /** Distance in points: it paces the milestones and the day and night swap. */
   progress: number;
   player: Player;
   obstacles: Obstacle[];
   history: ObstacleKind[];
-  /** What ended the run. */
   hit: ObstacleKind | null;
-  /** Nothing spawns before this tick. */
   graceUntil: number;
-  /** 0 = day, 1 = night; eases toward the phase the progress calls for. */
   night: number;
-  /** What happened during the last step, for the shell to react to. */
   events: GameEvent[];
 }
 
@@ -64,7 +56,7 @@ export function createGame(seed: number): GameState {
     rng: seed,
     status: 'ready',
     tick: 0,
-    speed: START_SPEED,
+    speed: START_SPEED_PX_PER_TICK,
     distance: 0,
     prevDistance: 0,
     progress: 0,
@@ -78,7 +70,6 @@ export function createGame(seed: number): GameState {
   };
 }
 
-/** Leave the title pose and start running. */
 export function beginRun(s: GameState): void {
   if (s.status === 'ready') s.status = 'running';
 }
@@ -110,11 +101,6 @@ function applyInput(s: GameState, input: Input): void {
   }
 }
 
-/**
- * Advance one tick. Inputs apply first, so a press lands on the tick it is
- * given for; a replay that feeds the same inputs on the same ticks reproduces
- * the run exactly.
- */
 export function step(s: GameState, inputs: readonly Input[] = []): void {
   s.events = [];
   if (s.status !== 'running') return;
@@ -141,21 +127,20 @@ export function step(s: GameState, inputs: readonly Input[] = []): void {
 
   s.prevDistance = s.distance;
   s.distance += s.speed;
-  const progress = Math.floor(s.distance * PROGRESS_COEFFICIENT);
-  if (Math.floor(progress / MILESTONE) > Math.floor(s.progress / MILESTONE)) {
-    s.events.push({ type: 'milestone', at: Math.floor(progress / MILESTONE) * MILESTONE });
+  const progress = Math.floor(s.distance * POINTS_PER_PX);
+  if (Math.floor(progress / MILESTONE_POINTS) > Math.floor(s.progress / MILESTONE_POINTS)) {
+    s.events.push({ type: 'milestone', at: Math.floor(progress / MILESTONE_POINTS) * MILESTONE_POINTS });
   }
   s.progress = progress;
-  if (s.speed < MAX_SPEED) s.speed = Math.min(MAX_SPEED, s.speed + ACCELERATION);
+  if (s.speed < MAX_SPEED_PX_PER_TICK) s.speed = Math.min(MAX_SPEED_PX_PER_TICK, s.speed + ACCELERATION_PX_PER_TICK2);
 
-  const nightTarget = Math.floor(s.progress / NIGHT_EVERY) % 2;
+  const nightTarget = Math.floor(s.progress / NIGHT_EVERY_POINTS) % 2;
   const fade = 1 / NIGHT_FADE_TICKS;
   s.night = nightTarget > s.night ? Math.min(1, s.night + fade) : Math.max(0, s.night - fade);
 
   s.tick++;
 }
 
-/** What a finished run hands on: how long it lasted and what it hit. */
 export interface GameResult {
   ticks: number;
   hit: ObstacleKind | null;

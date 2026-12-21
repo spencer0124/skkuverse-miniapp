@@ -5,8 +5,7 @@ import { RunnerError, type Session, type Visit } from '../session.ts';
 
 const READS_QUERY = /URLSearchParams|searchParams|location\.search/;
 const KEY_READ = /\.(?:get|getAll|has)\(\s*(["'`])([^"'`\\$]{1,64})\1\s*\)/g;
-/** The values each key is loaded with: one a number reads, one a flag compared to "true" reads. */
-const VALUES = ['1', 'true'];
+const PROBES = { number: '1', flag: 'true' };
 
 export function queryKeys(dist: string): string[] {
   const keys = new Set<string>();
@@ -29,7 +28,6 @@ function firstNewLine(base: string, text: string): string {
   return line.length > 60 ? `${line.slice(0, 57)}...` : line;
 }
 
-/** What the page does differently in `other` than in `base`, or undefined when nothing differs. */
 function difference(base: Snapshot, other: Snapshot): string | undefined {
   if (other.text !== base.text) return `shows other text ("${firstNewLine(base.text, other.text)}")`;
   if (other.posted !== base.posted) return 'posts other messages to the host';
@@ -38,7 +36,6 @@ function difference(base: Snapshot, other: Snapshot): string | undefined {
   return `requests other addresses (${changed ?? 'the same ones, a different number of times'})`;
 }
 
-/** `rule` is N2 for a shell page and N6 for a game, which the spec holds to the same thing. */
 export async function judgeN2(session: Session, keys: readonly string[], rule: 'N2' | 'N6'): Promise<Finding[]> {
   if (keys.length === 0) return [];
   const plain = snapshot(await session.visit('/', { host: true, click: false }));
@@ -48,7 +45,7 @@ export async function judgeN2(session: Session, keys: readonly string[], rule: '
   }
   const findings: Finding[] = [];
   for (const key of keys) {
-    for (const value of VALUES) {
+    for (const value of Object.values(PROBES)) {
       const query = `?${encodeURIComponent(key)}=${value}`;
       const what = difference(plain, snapshot(await session.visit(`/${query}`, { host: true, click: false })));
       if (what === undefined) continue;

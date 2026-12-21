@@ -1,22 +1,3 @@
-/**
- * Every link to a skkuverse repository on GitHub names the owner that
- * repo-links.json holds and a repository on its `public` list. Moving the
- * repositories to another owner is one edit to that file, and the failure
- * prints the command that rewrites each link to match.
- *
- * The scan reads each text file `git ls-files` lists and finds the https form
- * of a repository link, the `git@` clone form, the `raw.githubusercontent.com`
- * and `api.github.com/repos` forms and the `github.io` Pages form,
- * where the repository name starts with `skkuverse`. A link to a repository
- * outside `public` fails under any owner, because a public repository must
- * not send its readers to a private one. The package.json `repository.url`
- * and `homepage` fields, the README badges and the issue template are plain
- * text in tracked files, so the same scan covers them.
- *
- * Every case builds its URLs around a variable owner. A literal URL that the
- * scan rejects would sit in this tracked file and fail the scan on its own
- * cases.
- */
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -31,10 +12,6 @@ const REPO_NAME = 'skkuverse[A-Za-z0-9_.-]*';
 const GITHUB_HOSTS = 'github[.]com[:/]|raw[.]githubusercontent[.]com/|api[.]github[.]com/repos/';
 export const GITHUB_SOURCE = `(${GITHUB_HOSTS})(${OWNER_NAME})/(${REPO_NAME})`;
 export const PAGES_SOURCE = `(${OWNER_NAME})[.]github[.]io/(${REPO_NAME})`;
-/**
- * Valid as a `git grep -E -i` pattern, so `git grep -h -o -i -E "$pattern" | wc -l` counts what the scan counts.
- * It holds no backslash, because a printed backslash doubles on its way through pnpm and a pasted `\\.` matches nothing.
- */
 export const GREP_PATTERN = `${GITHUB_SOURCE}|${PAGES_SOURCE}`;
 
 const OWNER_SHAPE = /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/;
@@ -56,7 +33,6 @@ export function parseRepoLinks(text) {
 const repoName = (token) => token.replace(/\.+$/, '').replace(/\.git$/i, '').toLowerCase();
 
 export function linkHits(text) {
-  // Most files hold no link, so two tests of the whole text spare splitting them into lines.
   if (!/skkuverse/i.test(text) || !/github(?:usercontent)?\.(?:com|io)/i.test(text)) return [];
   return text.split('\n').flatMap((lineText, i) =>
     [
@@ -73,12 +49,6 @@ export function linkHits(text) {
   );
 }
 
-/**
- * No backslash: a copy from a terminal or a CI log can double each one, and a copied `\\.` matches nothing.
- * A name ends where `repoName` ends the token: at an optional `.git` and sentence dots, never at a dot that leads into more name.
- * `git grep -I -l` hands perl only the tracked text files that hold a link, the files the scan reads, so a binary fixture is never rewritten.
- * The `--` ends perl's options, so a tracked file named like `-i.md` is a file.
- */
 export function rewriteCommand(links, oldOwners) {
   const old = oldOwners.length === 1 ? oldOwners[0] : `(?:${oldOwners.join('|')})`;
   const names = `(${links.public.join('|')})(?=(?:[.]git)?[.]*(?![A-Za-z0-9_.-]))`;
@@ -121,7 +91,6 @@ function readUnlessDeleted(file) {
   }
 }
 
-// The rewrite command picks files with this same git grep, so the scan and the rewrite agree on which files are binary.
 function trackedTextFiles(cwd = root) {
   const run = spawnSync('git', ['grep', '-I', '-l', '-z', '-i', '-E', GREP_PATTERN], {
     cwd,
