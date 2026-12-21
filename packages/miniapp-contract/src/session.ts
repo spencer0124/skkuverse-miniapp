@@ -55,7 +55,7 @@ export interface Visit {
   cookieAsks: CookieAsk[];
   routes: string[];
   text: string;
-  rootMarked: boolean;
+  rootMarked?: boolean;
   unclicked: number;
 }
 
@@ -275,7 +275,7 @@ export class Session {
 
   async visit(path: string, { host, click, events = false }: VisitOptions): Promise<Visit> {
     const { origin, unjudged } = this;
-    const visit: Visit = { path, posted: [], postedByLoad: [], csp: [], departures: [], outbound: [], requests: [], cookieAsks: [], routes: [], text: '', rootMarked: false, unclicked: 0 };
+    const visit: Visit = { path, posted: [], postedByLoad: [], csp: [], departures: [], outbound: [], requests: [], cookieAsks: [], routes: [], text: '', unclicked: 0 };
     const routes = new Set<string>();
     const addRoute = (pathname: string) => {
       if (isPage(pathname)) routes.add(pathname);
