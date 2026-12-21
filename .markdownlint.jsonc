@@ -1,15 +1,15 @@
 {
   "default": true,
 
-  "MD013": false,
-  "MD033": false,
-  "MD024": { "siblings_only": true },
-  "MD036": false,
-  "MD028": false,
+  "line-length": false,
+  "no-inline-html": false,
+  "no-duplicate-heading": { "siblings_only": true },
+  "no-emphasis-as-heading": false,
+  "no-blanks-blockquote": false,
 
-  "MD001": true,
-  "MD003": { "style": "atx" },
-  "MD025": { "front_matter_title": "" },
-  "MD040": true,
-  "MD041": false
+  "heading-increment": true,
+  "heading-style": { "style": "atx" },
+  "single-title": { "front_matter_title": "" },
+  "fenced-code-language": true,
+  "first-line-heading": false
 }
