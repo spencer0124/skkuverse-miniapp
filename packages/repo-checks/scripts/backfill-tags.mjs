@@ -284,7 +284,7 @@ export function githubRepo(url) {
 
 const isLocalPath = (url) => url.startsWith('file://') || !/^[^/]*:/.test(url);
 
-export function releaseRepository(repo, remote, { allowLocalRemote = false } = {}) {
+function remoteUrls(repo, remote) {
   const urls = (...args) => {
     try {
       return git(repo, ...args).split('\n').filter(Boolean);
@@ -292,30 +292,52 @@ export function releaseRepository(repo, remote, { allowLocalRemote = false } = {
       return [];
     }
   };
-  const configured = urls('config', '--get-all', `remote.${remote}.url`);
   const pushes = urls('remote', 'get-url', '--push', '--all', remote);
-  const [fetched] = urls('remote', 'get-url', remote);
+  return {
+    configured: urls('config', '--get-all', `remote.${remote}.url`),
+    pushes,
+    pushed: pushes[0],
+    fetched: urls('remote', 'get-url', remote)[0],
+  };
+}
+
+function refuseExtraUrls(remote, { configured, pushes }) {
   if (configured.length === 0) throw new Error(`no remote named ${remote}`);
   if (configured.length > 1) throw new Error(`${remote} has ${configured.length} urls, and git pushes to every one`);
   if (pushes.length > 1) throw new Error(`${remote} has ${pushes.length} push URLs, and git pushes to every one`);
-  const ghRepo = githubRepo(configured[0]);
-  const place = (url) => {
-    if (isLocalPath(url)) return url;
-    try {
-      return githubRepo(url).toLowerCase();
-    } catch {
-      return url;
-    }
-  };
-  const [pushed] = pushes;
+}
+
+function refuseLocalPath(remote, { pushed, fetched }) {
   const local = [pushed, fetched].find(isLocalPath);
-  if (local !== undefined && !allowLocalRemote) {
-    throw new Error(`git pushes ${remote} to a local path ${redact(local)}, and BACKFILL_ALLOW_LOCAL_REMOTE=1 is for a rehearsal only`);
+  if (local !== undefined) throw new Error(`git pushes ${remote} to a local path ${redact(local)}, and BACKFILL_ALLOW_LOCAL_REMOTE=1 is for a rehearsal only`);
+}
+
+const place = (url) => {
+  if (isLocalPath(url)) return url;
+  try {
+    return githubRepo(url).toLowerCase();
+  } catch {
+    return url;
   }
+};
+
+function refusePushElsewhere(remote, { configured, pushed }, ghRepo) {
   if (!isLocalPath(pushed) && place(pushed) !== ghRepo.toLowerCase()) {
     throw new Error(`${remote} is ${redact(configured[0])}, but git pushes it to ${redact(pushed)}`);
   }
+}
+
+function refuseReadFromElsewhere(remote, { pushed, fetched }) {
   if (place(pushed) !== place(fetched)) throw new Error(`git pushes ${remote} to ${redact(pushed)}, but ls-remote reads ${redact(fetched)}`);
+}
+
+export function releaseRepository(repo, remote, { allowLocalRemote = false } = {}) {
+  const urls = remoteUrls(repo, remote);
+  refuseExtraUrls(remote, urls);
+  const ghRepo = githubRepo(urls.configured[0]);
+  if (!allowLocalRemote) refuseLocalPath(remote, urls);
+  refusePushElsewhere(remote, urls, ghRepo);
+  refuseReadFromElsewhere(remote, urls);
   return ghRepo;
 }
 
