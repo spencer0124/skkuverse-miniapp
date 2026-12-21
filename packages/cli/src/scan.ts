@@ -149,6 +149,27 @@ export function scriptFacts(sf: ts.SourceFile): ScriptFacts {
   return facts;
 }
 
+export interface JsxTag {
+  hasSpread: boolean;
+  props: ReadonlyMap<string, string | undefined>;
+}
+
+export function jsxTags(sf: ts.SourceFile, tagName: string): JsxTag[] {
+  const tags: JsxTag[] = [];
+  const visit = (node: ts.Node): void => {
+    if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && ts.isIdentifier(node.tagName) && node.tagName.text === tagName) {
+      const props = new Map<string, string | undefined>();
+      for (const prop of node.attributes.properties) {
+        if (ts.isJsxAttribute(prop)) props.set(prop.name.getText(sf), literalText(prop.initializer));
+      }
+      tags.push({ hasSpread: node.attributes.properties.some(ts.isJsxSpreadAttribute), props });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return tags;
+}
+
 const SDK_ENTRY = '@skkuverse/miniapp';
 
 export function sdkDomainUses(sf: ts.SourceFile, domains: ReadonlySet<string>): Map<string, Spot> {

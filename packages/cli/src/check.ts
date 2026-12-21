@@ -1,12 +1,13 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 import { ID_PATTERN, type Manifest, type Presentation } from '@skkuverse/miniapp/manifest';
+import type ts from 'typescript';
 import { checkBundleTrust, checkFrames, isFirebaseModule } from './bundle.ts';
 import { checkCapabilities, domainCapabilities, type DomainUses } from './capabilities.ts';
 import { hostFor, PROJECT_PREFIX, type AppConfig } from './config.ts';
 import { MANIFEST_BUILT, MANIFEST_SOURCE, readManifest } from './manifest.ts';
 import { attribute, blankHtmlComments, originOf, shorten } from './markup.ts';
-import { parseScript, scriptFacts, sdkDomainUses } from './scan.ts';
+import { jsxTags, parseScript, scriptFacts, sdkDomainUses } from './scan.ts';
 
 export const RULE_SECTIONS = {
   R1: 'identity', R2: 'identity', R3: 'identity', R4: 'identity',
@@ -114,8 +115,9 @@ export function checkApp(target: CheckTarget): Finding[] {
   }
 
   if (presentation === 'shell') {
-    const main = readText(join(dir, ENTRY_FILE.shell));
-    if (main !== null) checkRoot(main, id, add);
+    const entry = join(dir, ENTRY_FILE.shell);
+    const main = readText(entry);
+    if (main !== null) checkRoot(parseScript(entry, main), id, add);
   }
 
   if (config !== 'unregistered' && presentation !== undefined) {
@@ -177,19 +179,18 @@ function checkSources(dir: string, manifest: Manifest | undefined, add: Add): vo
 
 export type Add = (rule: RuleId, message: string, level?: Finding['level']) => void;
 
-function checkRoot(source: string, id: string, add: Add): void {
-  const tags = [...blankComments(source).matchAll(/<MiniappRoot\b([^>]*)>/g)];
+function checkRoot(main: ts.SourceFile, id: string, add: Add): void {
+  const tags = jsxTags(main, 'MiniappRoot');
   if (tags.length === 0) {
     add('R2', 'src/main.tsx does not render <MiniappRoot>');
     return;
   }
-  for (const tag of tags) {
-    const props = tag[1] ?? '';
-    if (/\{\s*\.\.\./.test(props)) add('R2', '<MiniappRoot> takes no spread props; a spread could replace its literal id');
-    const rootId = /\bid=["']([^"']*)["']/.exec(props)?.[1];
+  for (const { hasSpread, props } of tags) {
+    if (hasSpread) add('R2', '<MiniappRoot> takes no spread props; a spread could replace its literal id');
+    const rootId = props.get('id');
     if (rootId === undefined) add('R2', '<MiniappRoot> needs a string literal id');
     else if (rootId !== id) add('R2', `<MiniappRoot id="${rootId}"> does not match the id "${id}"`);
-    const browser = /\bbrowser=["']([^"']*)["']/.exec(props)?.[1];
+    const browser = props.get('browser');
     if (browser === undefined) add('R3', '<MiniappRoot> needs an explicit browser="block" or browser="allow"');
     else if (browser !== 'block' && browser !== 'allow') add('R3', `browser="${browser}" is neither "block" nor "allow"`);
   }
