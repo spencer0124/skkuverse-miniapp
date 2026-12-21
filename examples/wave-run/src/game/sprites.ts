@@ -290,31 +290,77 @@ function waveArt(curl: Curl): WaveArt {
 export const RIPPLE = waveArt({ R: 5.5, r: 2.4, cy: 6, spacing: 11, tail: 5 });
 export const BIG_WAVE = waveArt({ R: 9, r: 4.2, cy: 11, spacing: 17, tail: 7 });
 
+function fillBody(g: Grid): void {
+  fill(g, 1, 4, 22, 7, 'S');
+}
+
+function fillRouteBoard(g: Grid): void {
+  fill(g, 1, 4, 3, 1, 'N');
+}
+
+function fillWindscreen(g: Grid): void {
+  fill(g, 1, 5, 3, 4, 'Q');
+}
+
+function fillGlare(g: Grid): void {
+  fill(g, 2, 6, 1, 2, 'q');
+}
+
+function fillBlueBand(g: Grid): void {
+  fill(g, 1, 8, 22, 1, 'B');
+}
+
+function fillSkirt(g: Grid): void {
+  fill(g, 1, 10, 22, 1, 'D');
+}
+
+function fillHeadlight(g: Grid): void {
+  fill(g, 1, 9, 1, 1, 'H');
+}
+
+function fillSideWindows(g: Grid): void {
+  for (let x = 6; x < 22; x += 4) fill(g, x, 5, 3, 2, 'Q');
+}
+
+function fillSwoosh(g: Grid): void {
+  for (let x = 1; x < 23; x++) fill(g, x, 9, 1, 1, x % 3 === 0 ? 'Y' : 'O');
+}
+
+function fillWheels(g: Grid, frame: 0 | 1): void {
+  for (const cx of [6, 18]) {
+    const hubX = frame === 0 ? cx : cx - 1;
+    fill(g, cx - 1, 10, 3, 3, 'K');
+    fill(g, hubX, 11, 1, 1, 'h');
+  }
+}
+
+function fillWingsRaised(g: Grid): void {
+  fill(g, 11, 3, 5, 1, 'W');
+  fill(g, 13, 2, 5, 1, 'W');
+  fill(g, 15, 1, 5, 1, 'W');
+  fill(g, 17, 0, 3, 1, 'W');
+}
+
+function fillWingsLevel(g: Grid): void {
+  fill(g, 11, 3, 15, 1, 'W');
+  fill(g, 12, 2, 4, 1, 'W');
+  fill(g, 24, 4, 3, 1, 'W');
+}
+
 function busRows(frame: 0 | 1): string[] {
   const g = grid(28, 14);
-  fill(g, 1, 4, 22, 7, 'S');
-  fill(g, 1, 4, 3, 1, 'N');
-  fill(g, 1, 5, 3, 4, 'Q');
-  fill(g, 2, 6, 1, 2, 'q');
-  for (let x = 6; x < 22; x += 4) fill(g, x, 5, 3, 2, 'Q');
-  fill(g, 1, 8, 22, 1, 'B');
-  for (let x = 1; x < 23; x++) fill(g, x, 9, 1, 1, x % 3 === 0 ? 'Y' : 'O');
-  fill(g, 1, 10, 22, 1, 'D');
-  fill(g, 1, 9, 1, 1, 'H');
-  for (const cx of [6, 18]) {
-    fill(g, cx - 1, 10, 3, 3, 'K');
-    fill(g, frame === 0 ? cx : cx - 1, 11, 1, 1, 'h');
-  }
-  if (frame === 0) {
-    fill(g, 11, 3, 5, 1, 'W');
-    fill(g, 13, 2, 5, 1, 'W');
-    fill(g, 15, 1, 5, 1, 'W');
-    fill(g, 17, 0, 3, 1, 'W');
-  } else {
-    fill(g, 11, 3, 15, 1, 'W');
-    fill(g, 12, 2, 4, 1, 'W');
-    fill(g, 24, 4, 3, 1, 'W');
-  }
+  fillBody(g);
+  fillRouteBoard(g);
+  fillWindscreen(g);
+  fillGlare(g);
+  fillSideWindows(g);
+  fillBlueBand(g);
+  fillSwoosh(g);
+  fillSkirt(g);
+  fillHeadlight(g);
+  fillWheels(g, frame);
+  if (frame === 0) fillWingsRaised(g);
+  else fillWingsLevel(g);
   return outline(g);
 }
 
