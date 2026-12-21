@@ -33,9 +33,7 @@ export class GameLoop {
       onPhase: () => {},
       begin: () => this.begin(),
       fresh: () => this.fresh(),
-      pause: () => {
-        this.queue.push('jumpEnd', 'duckEnd');
-      },
+      pause: () => this.releaseHeldInputsOnNextTick(),
       resume: () => this.clock.restart(),
     });
   }
@@ -67,6 +65,10 @@ export class GameLoop {
     if (this.phase === 'paused') return;
     if (this.phase === 'ready') return;
     this.queue.push(i);
+  }
+
+  private releaseHeldInputsOnNextTick(): void {
+    this.queue.push('jumpEnd', 'duckEnd');
   }
 
   private begin(): void {
