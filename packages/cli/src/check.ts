@@ -7,6 +7,7 @@ import { checkCapabilities, domainCapabilities, type DomainUses } from './capabi
 import { hostFor, PROJECT_PREFIX, type AppConfig } from './config.ts';
 import { MANIFEST_BUILT, MANIFEST_SOURCE, readManifest } from './manifest.ts';
 import { attribute, blankHtmlComments, originOf, shorten } from './markup.ts';
+import { GAME_CONTENT_SECURITY_POLICY } from './platform.ts';
 import { jsxTags, parseScript, scriptFacts, sdkDomainUses } from './scan.ts';
 
 export const RULE_SECTIONS = {
@@ -58,16 +59,30 @@ const HOST_REACH: readonly { pattern: RegExp; what: string }[] = [
   },
 ];
 const GAME_HEADER_FILES = ['_headers', 'public/_headers'] as const;
-const GAME_URL_ATTRIBUTES: ReadonlyMap<string, readonly { attr: string; data: boolean; list?: boolean }[]> = new Map([
-  ['img', [{ attr: 'src', data: true }, { attr: 'srcset', data: true, list: true }]],
-  ['input', [{ attr: 'src', data: true }]],
-  ['audio', [{ attr: 'src', data: true }]],
-  ['video', [{ attr: 'src', data: true }, { attr: 'poster', data: true }]],
-  ['source', [{ attr: 'src', data: true }, { attr: 'srcset', data: true, list: true }]],
-  ['track', [{ attr: 'src', data: true }]],
-  ['link', [{ attr: 'href', data: false }]],
+type GameDirective = 'default-src' | 'img-src' | 'media-src' | 'frame-src' | 'object-src';
+const GAME_POLICY: ReadonlyMap<string, readonly string[]> = new Map(
+  GAME_CONTENT_SECURITY_POLICY.split(';').map((directive): [string, string[]] => {
+    const [name = '', ...sources] = directive.trim().split(/\s+/);
+    return [name, sources];
+  }),
+);
+const gameSources = (directive: GameDirective) => GAME_POLICY.get(directive) ?? GAME_POLICY.get('default-src') ?? [];
+const GAME_SOURCE_KEYWORD = { self: "'self'", data: 'data:' } as const;
+const GAME_URL_ATTRIBUTES: ReadonlyMap<string, readonly { attr: string; directive: GameDirective; list?: boolean }[]> = new Map([
+  ['img', [{ attr: 'src', directive: 'img-src' }, { attr: 'srcset', directive: 'img-src', list: true }]],
+  ['input', [{ attr: 'src', directive: 'img-src' }]],
+  ['audio', [{ attr: 'src', directive: 'media-src' }]],
+  ['video', [{ attr: 'src', directive: 'media-src' }, { attr: 'poster', directive: 'img-src' }]],
+  ['source', [{ attr: 'src', directive: 'media-src' }, { attr: 'srcset', directive: 'img-src', list: true }]],
+  ['track', [{ attr: 'src', directive: 'media-src' }]],
+  ['link', [{ attr: 'href', directive: 'default-src' }]],
 ]);
-const GAME_CLOSED_ELEMENTS = new Set(['iframe', 'frame', 'object', 'embed']);
+const GAME_EMBEDS: ReadonlyMap<string, GameDirective> = new Map([
+  ['iframe', 'frame-src'],
+  ['frame', 'frame-src'],
+  ['object', 'object-src'],
+  ['embed', 'object-src'],
+]);
 
 export function checkApp(target: CheckTarget): Finding[] {
   const out: Finding[] = [];
@@ -309,18 +324,19 @@ function checkGameHtml(rel: string, source: string, add: Add): void {
     if (attribute(attrs, 'style') !== undefined) {
       add('G5', `${rel}: a style= attribute on <${name}> is blocked by the game headers; style it from a .css file`);
     }
-    if (GAME_CLOSED_ELEMENTS.has(name)) {
-      add('G5', `${rel}: <${name}> is blocked by the game headers (frame-src and object-src 'none')`);
+    const embed = GAME_EMBEDS.get(name);
+    if (embed !== undefined && gameSources(embed).includes("'none'")) {
+      add('G5', `${rel}: <${name}> is blocked by the game headers (${embed} 'none')`);
       continue;
     }
-    for (const { attr, data, list } of GAME_URL_ATTRIBUTES.get(name) ?? []) {
+    for (const { attr, directive, list } of GAME_URL_ATTRIBUTES.get(name) ?? []) {
       const value = attribute(attrs, attr);
       if (value === undefined) continue;
-      const allowData = data || (name === 'link' && /\bicon\b/i.test(attribute(attrs, 'rel') ?? ''));
+      const sources = gameSources(name === 'link' && /\bicon\b/i.test(attribute(attrs, 'rel') ?? '') ? 'img-src' : directive);
       for (const url of list ? srcsetUrls(value) : [value]) {
         const where = originOf(url);
-        if (where === 'other' || (where === 'data' && !allowData)) {
-          add('G5', `${rel}: <${name} ${attr}="${shorten(url)}"> is blocked by the game headers; load it from the game's own origin${data ? ' or inline it as data' : ''}`);
+        if (where === 'other' || !sources.includes(GAME_SOURCE_KEYWORD[where])) {
+          add('G5', `${rel}: <${name} ${attr}="${shorten(url)}"> is blocked by the game headers; load it from the game's own origin${sources.includes('data:') ? ' or inline it as data' : ''}`);
         }
       }
     }
