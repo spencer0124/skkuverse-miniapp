@@ -101,28 +101,30 @@ function tent(ctx: CanvasRenderingContext2D, x: number, base: number, u: number,
   }
 }
 
-function stage(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  base: number,
-  u: number,
-  body: string,
-  detail: string,
-  night: number,
-  t: number,
-): void {
-  const w = 150;
+const STAGE_WIDTH = 150;
+
+function stageFrame(ctx: CanvasRenderingContext2D, x: number, base: number, u: number, body: string): void {
+  const w = STAGE_WIDTH;
   ctx.fillStyle = body;
   ctx.fillRect(x, base - 14 * u, w * u, 14 * u);
   ctx.fillRect(x + 6 * u, base - 84 * u, 6 * u, 84 * u);
   ctx.fillRect(x + (w - 12) * u, base - 84 * u, 6 * u, 84 * u);
   ctx.fillRect(x + 6 * u, base - 84 * u, (w - 12) * u, 6 * u);
+}
+
+function stageSpeakers(ctx: CanvasRenderingContext2D, x: number, base: number, u: number, detail: string): void {
+  const w = STAGE_WIDTH;
   ctx.fillStyle = detail;
   ctx.fillRect(x + 16 * u, base - 40 * u, 14 * u, 26 * u);
   ctx.fillRect(x + (w - 30) * u, base - 40 * u, 14 * u, 26 * u);
-  for (let i = 0; i < 12; i++) ctx.fillRect(x + (9 + i * 6) * u, base - 82 * u, 2 * u, 2 * u);
+}
 
-  if (night <= 0) return;
+function beamStuds(ctx: CanvasRenderingContext2D, x: number, base: number, u: number, detail: string): void {
+  ctx.fillStyle = detail;
+  for (let i = 0; i < 12; i++) ctx.fillRect(x + (9 + i * 6) * u, base - 82 * u, 2 * u, 2 * u);
+}
+
+function stageLightShow(ctx: CanvasRenderingContext2D, x: number, base: number, u: number, night: number, t: number): void {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 4; i++) {
@@ -145,6 +147,22 @@ function stage(
     ctx.fill();
   }
   ctx.restore();
+}
+
+function stage(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  base: number,
+  u: number,
+  body: string,
+  detail: string,
+  night: number,
+  t: number,
+): void {
+  stageFrame(ctx, x, base, u, body);
+  stageSpeakers(ctx, x, base, u, detail);
+  beamStuds(ctx, x, base, u, detail);
+  if (night > 0) stageLightShow(ctx, x, base, u, night, t);
 }
 
 export function drawSkyline(ctx: CanvasRenderingContext2D, L: Layout, night: number, scroll: number, t: number): void {
