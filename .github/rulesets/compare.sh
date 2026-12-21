@@ -4,7 +4,12 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: compare.sh <owner>/<repo> [--keep-bypass | --write]" >&2
+  cat >&2 <<'EOF'
+usage: compare.sh <owner>/<repo> [--keep-bypass | --write]
+  (no flag)      compare without bypass_actors
+  --keep-bypass  compare bypass_actors too
+  --write        write each live ruleset into <name>.json, bypass_actors included
+EOF
   exit 2
 }
 [ $# -ge 1 ] && [ $# -le 2 ] || usage
