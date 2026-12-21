@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Ads, App, Backend } from '../src';
 import { hostBootstrapScript, hostDeliverScript, MESSAGE_EVENT, resolveCapabilities, type HostMessage, type Viewport } from '../src/protocol';
 import { createFakeHost, IPHONE_VIEWPORT, type FakeHost } from '../src/testing';
-import { installHostGlobal, type HostWindow } from '../src/testing/host-global';
+import { installHostGlobalWithoutEval, type HostWindow } from '../src/testing/host-global';
 
 type Page = EventTarget & Record<string, unknown>;
 let win: Page;
@@ -149,7 +149,7 @@ function bothWays(options: { presentation: 'shell' | 'game'; capabilities: Retur
   const script = scope();
   new Function('window', 'document', 'location', hostBootstrapScript(options))(script.window, script.document, script.location);
   const direct = scope();
-  installHostGlobal(direct.window as unknown as HostWindow, direct.document, options);
+  installHostGlobalWithoutEval(direct.window as unknown as HostWindow, direct.document, options);
   return { script, direct };
 }
 
@@ -194,7 +194,7 @@ describe('the host global the fake host defines', () => {
       expect(Object.getOwnPropertyDescriptor(s.window, 'skkuverse')).toMatchObject({ writable: false, configurable: false });
       expect(s.window.skkuverse).toBe(before);
     }
-    installHostGlobal(direct.window as unknown as HostWindow, direct.document, { ...OPTIONS, presentation: 'shell' });
+    installHostGlobalWithoutEval(direct.window as unknown as HostWindow, direct.document, { ...OPTIONS, presentation: 'shell' });
     expect(direct.window.skkuverse).toMatchObject({ presentation: 'game' });
   });
 

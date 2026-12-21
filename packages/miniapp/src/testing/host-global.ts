@@ -12,7 +12,7 @@ export type HostWindow = Window & { skkuverse?: HostGlobal };
 
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
-export function installHostGlobal(win: HostWindow, doc: HostDocument, options: Omit<HostBootstrapOptions, 'origin'>): void {
+export function installHostGlobalWithoutEval(win: HostWindow, doc: HostDocument, options: Omit<HostBootstrapOptions, 'origin'>): void {
   if (win.skkuverse) return;
   let viewport: Viewport = copy(options.viewport);
   const apply = () => {

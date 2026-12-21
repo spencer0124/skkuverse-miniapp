@@ -18,7 +18,7 @@ import {
   type RewardOutcome,
   type Viewport,
 } from '../protocol';
-import { installHostGlobal, type HostDocument, type HostWindow } from './host-global';
+import { installHostGlobalWithoutEval, type HostDocument, type HostWindow } from './host-global';
 import { CallableError, checkFailures, resolveOptions, type FakeFailure, type FakeFailures, type FakeHostOptions, type HandlerContext } from './options';
 
 /**
@@ -288,7 +288,7 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
     (win as { ReactNativeWebView?: unknown }).ReactNativeWebView = {
       postMessage: (raw: unknown) => record(String(raw)),
     };
-    installHostGlobal(win, doc, { presentation, capabilities: page.capabilities, viewport });
+    installHostGlobalWithoutEval(win, doc, { presentation, capabilities: page.capabilities, viewport });
     installed = true;
     if (capabilityState(page.capabilities, 'ads.rewarded') === 'granted') {
       for (const [placement, available] of Object.entries(options.adsAvailable ?? {})) deliver('ads.availability', { placement, available });
