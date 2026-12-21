@@ -13,10 +13,16 @@ const IGNORE_MARKER = 'ts-docs-verifier:ignore';
 const COMPILED_OPENER = /^[ \t]*```(?:typescript|tsx?)\r?$/i;
 const ANY_TS_OPENER = /^[ \t]*(?:`{3,}|~{3,})[ \t]*(?:typescript|tsx?|mts|cts)\b/i;
 
-const RUNS = [
-  { cwd: 'packages/miniapp', covers: ['docs/', 'README.md', 'packages/miniapp/README.md', 'packages/tokens/README.md'] },
-  { cwd: 'packages/ui', covers: ['packages/ui/README.md'] },
-];
+const hasEntryPoints = (dir) =>
+  fs.existsSync(path.join(root, dir, 'tsconfig.json')) && JSON.parse(fs.readFileSync(path.join(root, dir, 'package.json'), 'utf8')).exports !== undefined;
+
+const SHARED_DOCS = { cwd: 'packages/miniapp', covers: ['docs/', 'README.md'] };
+
+const RUNS = fs
+  .readdirSync(path.join(root, 'packages'))
+  .map((name) => `packages/${name}`)
+  .filter(hasEntryPoints)
+  .map((cwd) => ({ cwd, covers: [`${cwd}/README.md`, ...(cwd === SHARED_DOCS.cwd ? SHARED_DOCS.covers : [])] }));
 
 const isCovered = (file, covers) => covers.some((entry) => (entry.endsWith('/') ? file.startsWith(entry) : file === entry));
 
@@ -115,7 +121,7 @@ describe('every TypeScript fence in the docs compiles', () => {
     assert.deepEqual(
       uncovered,
       [],
-      'no run compiles these documents (packages/cli and packages/miniapp-contract have no `exports`, and changelogs and changesets are generated); use another fence language or move the example into a covered document',
+      'no run compiles these documents (a package with no `exports` or no tsconfig.json has no run, and changelogs and changesets are generated); use another fence language or move the example into a covered document',
     );
   });
 });
