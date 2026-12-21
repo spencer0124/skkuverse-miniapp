@@ -37,7 +37,14 @@ const STAND_TOP = topOf(PLAYER_RUN_BOXES, PLAYER_RUN[0]!.h);
 const DUCK_TOP = topOf(PLAYER_DUCK_BOXES, PLAYER_DUCK[0]!.h);
 const BUS_UNDER = Math.min(...BUS_BOXES.map((b) => BUS[0]!.h - b.y - b.h));
 
-export const BUS_ALTITUDES = [0, DUCK_TOP - BUS_UNDER + 2, STAND_TOP - BUS_UNDER + 2] as const;
+const BUS_CLEARANCE = 2;
+
+export const BUS_ALTITUDE = {
+  jumpOver: 0,
+  duckUnder: DUCK_TOP - BUS_UNDER + BUS_CLEARANCE,
+  runUnder: STAND_TOP - BUS_UNDER + BUS_CLEARANCE,
+} as const;
+const BUS_ALTITUDES = Object.values(BUS_ALTITUDE);
 const BUS_DRIFT = 0.8;
 
 export const OBSTACLE_TYPES: readonly ObstacleType[] = [
