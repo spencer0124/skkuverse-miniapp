@@ -2,7 +2,7 @@ import React, { type ReactNode } from 'react';
 import { SdsColors } from '@skkuverse/tokens';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
-import { FONT_FAMILY, fontWeightMap } from '../../foundation/typography';
+import { FONT_STACK, fontWeightMap } from '../../foundation/typography';
 import { mergeStyles, type Style } from '../../internal/style';
 import { CaretRightIcon } from '../../internal/icons';
 
@@ -59,7 +59,7 @@ export default function StepperRow({
             flexShrink: 0,
             backgroundColor: done ? adaptive.grey300 : adaptive.grey900,
             color: SdsColors.background,
-            fontFamily: FONT_FAMILY,
+            fontFamily: FONT_STACK,
             fontSize: typography.st11.fontSize,
             fontWeight: fontWeightMap.bold,
           }}
@@ -72,7 +72,7 @@ export default function StepperRow({
       <div style={{ flex: 1, minWidth: 0, paddingBottom: isLast ? 0 : 24 }}>
         <p style={{
           margin: 0,
-          fontFamily: FONT_FAMILY,
+          fontFamily: FONT_STACK,
           fontSize: typography.st10.fontSize,
           lineHeight: `${typography.st10.lineHeight}px`,
           fontWeight: fontWeightMap.semiBold,
@@ -83,7 +83,7 @@ export default function StepperRow({
         {description != null && (
           <p style={{
             margin: '4px 0 0',
-            fontFamily: FONT_FAMILY,
+            fontFamily: FONT_STACK,
             fontSize: typography.st11.fontSize,
             lineHeight: `${typography.st11.lineHeight}px`,
             color: adaptive.grey600,

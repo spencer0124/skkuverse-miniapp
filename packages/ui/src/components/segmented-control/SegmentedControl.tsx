@@ -13,7 +13,7 @@ import React, {
 import { SdsColors } from '@skkuverse/tokens';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
-import { FONT_FAMILY, fontWeightMap } from '../../foundation/typography';
+import { FONT_STACK, fontWeightMap } from '../../foundation/typography';
 import { useControlled } from '../../utils/useControlled';
 import { mergeStyles, toBoxShadow, type Style } from '../../internal/style';
 import { TRANSITION } from '../../internal/keyframes';
@@ -168,7 +168,7 @@ function SegmentedControlItem({ children, value, size }: SegmentedControlItemPro
         background: 'none',
         cursor: 'pointer',
         whiteSpace: 'nowrap',
-        fontFamily: FONT_FAMILY,
+        fontFamily: FONT_STACK,
         fontSize: typo.fontSize,
         lineHeight: `${typo.lineHeight}px`,
         fontWeight: isSelected ? fontWeightMap.bold : fontWeightMap.medium,

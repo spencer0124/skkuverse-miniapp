@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { SdsColors } from '@skkuverse/tokens';
 import { useTypographyTheme } from '../../core/TypographyProvider';
-import { FONT_FAMILY, fontWeightMap } from '../../foundation/typography';
+import { FONT_STACK, fontWeightMap } from '../../foundation/typography';
 import { TRANSITION } from '../../internal/keyframes';
 import { CheckCircleIcon, InfoIcon, WarningCircleIcon, WarningIcon } from '../../internal/icons';
 import { LottiePlayer } from '../../internal/LottiePlayer';
@@ -110,7 +110,7 @@ export function Toast({
       <span
         style={{
           flex: 1,
-          fontFamily: FONT_FAMILY,
+          fontFamily: FONT_STACK,
           fontSize: typo.fontSize,
           lineHeight: `${typo.lineHeight}px`,
           fontWeight: fontWeightMap.medium,
@@ -128,7 +128,7 @@ export function Toast({
             border: 'none',
             padding: 0,
             cursor: 'pointer',
-            fontFamily: FONT_FAMILY,
+            fontFamily: FONT_STACK,
             fontSize: typo.fontSize,
             fontWeight: fontWeightMap.bold,
             color: SdsColors.blue200,

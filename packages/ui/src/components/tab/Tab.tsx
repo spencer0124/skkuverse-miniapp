@@ -14,7 +14,7 @@ import { SdsColors } from '@skkuverse/tokens';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTheme } from '../../core/ThemeProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
-import { FONT_FAMILY, fontWeightMap } from '../../foundation/typography';
+import { FONT_STACK, fontWeightMap } from '../../foundation/typography';
 import { useControlled } from '../../utils/useControlled';
 import { mergeStyles, type Style } from '../../internal/style';
 import { TRANSITION } from '../../internal/keyframes';
@@ -156,7 +156,7 @@ function TabItem({ children, value, redBean = false, disabled = false }: TabItem
         whiteSpace: 'nowrap',
         cursor: disabled ? 'default' : 'pointer',
         opacity: disabled ? 0.38 : 1,
-        fontFamily: FONT_FAMILY,
+        fontFamily: FONT_STACK,
         fontSize: typo.fontSize,
         lineHeight: `${typo.lineHeight}px`,
         fontWeight: isSelected ? fontWeightMap.bold : fontWeightMap.medium,

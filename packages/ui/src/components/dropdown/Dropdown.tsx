@@ -12,7 +12,7 @@ import React, {
 } from 'react';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
-import { FONT_FAMILY, fontWeightMap } from '../../foundation/typography';
+import { FONT_STACK, fontWeightMap } from '../../foundation/typography';
 import { useControlled } from '../../utils/useControlled';
 import { mergeStyles, toBoxShadow, type Style } from '../../internal/style';
 import { TRANSITION } from '../../internal/keyframes';
@@ -108,7 +108,7 @@ function DropdownRoot({ children, value, defaultValue, onChange, placeholder, di
             backgroundColor: adaptive.grey100,
             cursor: disabled ? 'default' : 'pointer',
             opacity: disabled ? 0.38 : 1,
-            fontFamily: FONT_FAMILY,
+            fontFamily: FONT_STACK,
             fontSize: typo.fontSize,
             lineHeight: `${typo.lineHeight}px`,
             fontWeight: fontWeightMap.medium,
@@ -180,7 +180,7 @@ function DropdownItem({ children, value }: DropdownItemProps) {
           cursor: 'pointer',
           textAlign: 'left',
           whiteSpace: 'nowrap',
-          fontFamily: FONT_FAMILY,
+          fontFamily: FONT_STACK,
           fontSize: typo.fontSize,
           lineHeight: `${typo.lineHeight}px`,
           fontWeight: isSelected ? fontWeightMap.bold : fontWeightMap.regular,

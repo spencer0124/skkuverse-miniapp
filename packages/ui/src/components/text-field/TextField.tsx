@@ -10,7 +10,7 @@ import React, {
 import { SdsColors } from '@skkuverse/tokens';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
-import { FONT_FAMILY, fontWeightMap, type TypographyKeys } from '../../foundation/typography';
+import { FONT_STACK, fontWeightMap, type TypographyKeys } from '../../foundation/typography';
 import { useControlled } from '../../utils/useControlled';
 import { mergeStyles, type Style } from '../../internal/style';
 import { TRANSITION } from '../../internal/keyframes';
@@ -96,7 +96,7 @@ const TextFieldRoot = forwardRef<HTMLInputElement, TextFieldProps>(function Text
         <label
           htmlFor={id}
           style={{
-            fontFamily: FONT_FAMILY,
+            fontFamily: FONT_STACK,
             fontSize: typography.t7.fontSize,
             lineHeight: `${typography.t7.lineHeight}px`,
             fontWeight: fontWeightMap.medium,
@@ -147,7 +147,7 @@ const TextFieldRoot = forwardRef<HTMLInputElement, TextFieldProps>(function Text
             outline: 'none',
             background: 'transparent',
             padding: 0,
-            fontFamily: FONT_FAMILY,
+            fontFamily: FONT_STACK,
             fontSize: typo.fontSize,
             lineHeight: `${typo.lineHeight}px`,
             fontWeight: variant === 'big' || variant === 'hero' ? fontWeightMap.bold : fontWeightMap.regular,
@@ -162,7 +162,7 @@ const TextFieldRoot = forwardRef<HTMLInputElement, TextFieldProps>(function Text
       {help != null && (
         <span
           style={{
-            fontFamily: FONT_FAMILY,
+            fontFamily: FONT_STACK,
             fontSize: typography.t7.fontSize,
             lineHeight: `${typography.t7.lineHeight}px`,
             color: hasError ? SdsColors.red500 : adaptive.grey500,

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { SdsColors } from '@skkuverse/tokens';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
-import { FONT_FAMILY, fontWeightMap } from '../../foundation/typography';
+import { FONT_STACK, fontWeightMap } from '../../foundation/typography';
 import { mergeStyles, type Style } from '../../internal/style';
 import { TRANSITION } from '../../internal/keyframes';
 import { useExitTransition } from '../../internal/useExitTransition';
@@ -108,7 +108,7 @@ function BottomSheetHeader({ children, description }: BottomSheetHeaderProps) {
       <h2
         style={{
           margin: 0,
-          fontFamily: FONT_FAMILY,
+          fontFamily: FONT_STACK,
           fontSize: typography.t3.fontSize,
           lineHeight: `${typography.t3.lineHeight}px`,
           fontWeight: fontWeightMap.bold,
@@ -121,7 +121,7 @@ function BottomSheetHeader({ children, description }: BottomSheetHeaderProps) {
         <p
           style={{
             margin: '8px 0 0',
-            fontFamily: FONT_FAMILY,
+            fontFamily: FONT_STACK,
             fontSize: typography.t6.fontSize,
             lineHeight: `${typography.t6.lineHeight}px`,
             color: adaptive.grey600,

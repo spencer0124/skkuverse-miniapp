@@ -2,7 +2,7 @@ import React, { forwardRef, type AnchorHTMLAttributes, type CSSProperties, type 
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
 import {
-  FONT_FAMILY,
+  FONT_STACK,
   fontWeightMap,
   type TypographyKeys,
 } from '../../foundation/typography';
@@ -38,7 +38,7 @@ function useParagraphStyle(
   const { typography: theme } = useTypographyTheme();
   const typo = theme[typography];
   return {
-    fontFamily: FONT_FAMILY,
+    fontFamily: FONT_STACK,
     fontSize: typo.fontSize,
     // React leaves lineHeight unitless, where the token's absolute 25.5 would
     // mean 25.5x the font size.

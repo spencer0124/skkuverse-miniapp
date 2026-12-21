@@ -1,7 +1,7 @@
 import React, { type ReactNode } from 'react';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
-import { FONT_FAMILY, fontWeightMap, type TypographyKeys } from '../../foundation/typography';
+import { FONT_STACK, fontWeightMap, type TypographyKeys } from '../../foundation/typography';
 import { mergeStyles, type Style } from '../../internal/style';
 import { CaretRightIcon } from '../../internal/icons';
 
@@ -76,7 +76,7 @@ function TitleParagraph({ children, typography, fontWeight, color }: ListHeaderT
   return (
     <p style={{
       margin: 0,
-      fontFamily: FONT_FAMILY,
+      fontFamily: FONT_STACK,
       fontSize: typo.fontSize,
       lineHeight: `${typo.lineHeight}px`,
       fontWeight: weightValue[fontWeight],
@@ -93,7 +93,7 @@ function DescriptionParagraph({ children }: { children: ReactNode }) {
   return (
     <p style={{
       margin: 0,
-      fontFamily: FONT_FAMILY,
+      fontFamily: FONT_STACK,
       fontSize: typography.t7.fontSize,
       lineHeight: `${typography.t7.lineHeight}px`,
       color: adaptive.grey500,
@@ -115,7 +115,7 @@ function RightText({ children, typography, color }: ListHeaderRightTextProps) {
   const typo = theme[typography];
   return (
     <span style={{
-      fontFamily: FONT_FAMILY,
+      fontFamily: FONT_STACK,
       fontSize: typo.fontSize,
       lineHeight: `${typo.lineHeight}px`,
       color: color ?? adaptive.grey700,
@@ -149,7 +149,7 @@ function RightArrow({ children, typography, color, textColor, onClick }: ListHea
         border: 'none',
         padding: 0,
         cursor: onClick ? 'pointer' : 'default',
-        fontFamily: FONT_FAMILY,
+        fontFamily: FONT_STACK,
         fontSize: typo.fontSize,
         lineHeight: `${typo.lineHeight}px`,
         color: textColor ?? adaptive.grey700,

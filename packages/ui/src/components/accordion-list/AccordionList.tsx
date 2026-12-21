@@ -1,7 +1,7 @@
 import React, { useState, type ReactNode } from 'react';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
-import { FONT_FAMILY, fontWeightMap } from '../../foundation/typography';
+import { FONT_STACK, fontWeightMap } from '../../foundation/typography';
 import { mergeStyles, HAIRLINE, type Style } from '../../internal/style';
 import { TRANSITION } from '../../internal/keyframes';
 import { CaretDownIcon } from '../../internal/icons';
@@ -43,7 +43,7 @@ function AccordionListItem({ title, children, defaultOpen = false, disabled = fa
           padding: '18px 4px',
           cursor: disabled ? 'default' : 'pointer',
           opacity: disabled ? 0.38 : 1,
-          fontFamily: FONT_FAMILY,
+          fontFamily: FONT_STACK,
           fontSize: typography.t5.fontSize,
           lineHeight: `${typography.t5.lineHeight}px`,
           fontWeight: fontWeightMap.semiBold,
@@ -69,7 +69,7 @@ function AccordionListItem({ title, children, defaultOpen = false, disabled = fa
           <div
             style={{
               paddingBottom: 18,
-              fontFamily: FONT_FAMILY,
+              fontFamily: FONT_STACK,
               fontSize: typography.t6.fontSize,
               lineHeight: `${typography.t6.lineHeight}px`,
               color: adaptive.grey700,

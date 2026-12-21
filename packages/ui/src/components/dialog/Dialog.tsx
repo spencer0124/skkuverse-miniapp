@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { SdsColors } from '@skkuverse/tokens';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
-import { FONT_FAMILY, fontWeightMap, type TypographyKeys } from '../../foundation/typography';
+import { FONT_STACK, fontWeightMap, type TypographyKeys } from '../../foundation/typography';
 import { mergeStyles } from '../../internal/style';
 import { TRANSITION } from '../../internal/keyframes';
 import { useCloseOnBack } from '../../internal/useCloseOnBack';
@@ -128,7 +128,7 @@ function DialogTitle({ children, as = 'h3', color, typography = 't4', fontWeight
   return (
     <Tag style={mergeStyles({
       margin: 0,
-      fontFamily: FONT_FAMILY,
+      fontFamily: FONT_STACK,
       fontSize: typo.fontSize,
       lineHeight: `${typo.lineHeight}px`,
       fontWeight: weightValue[fontWeight],
@@ -147,7 +147,7 @@ function DialogDescription({ children, as = 'p', color, typography = 't6', fontW
   return (
     <Tag style={mergeStyles({
       margin: '8px 0 0',
-      fontFamily: FONT_FAMILY,
+      fontFamily: FONT_STACK,
       fontSize: typo.fontSize,
       lineHeight: `${typo.lineHeight}px`,
       fontWeight: weightValue[fontWeight],
@@ -177,7 +177,7 @@ function DialogButton({ children, onClick, color, fontWeight = 'bold' }: DialogB
         border: 'none',
         padding: '8px 12px',
         cursor: 'pointer',
-        fontFamily: FONT_FAMILY,
+        fontFamily: FONT_STACK,
         fontSize: typo.fontSize,
         lineHeight: `${typo.lineHeight}px`,
         fontWeight: weightValue[fontWeight],

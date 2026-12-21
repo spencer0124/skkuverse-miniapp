@@ -1,7 +1,7 @@
 import React, { forwardRef, type ChangeEvent, type InputHTMLAttributes } from 'react';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
-import { FONT_FAMILY } from '../../foundation/typography';
+import { FONT_STACK } from '../../foundation/typography';
 import { useControlled } from '../../utils/useControlled';
 import { mergeStyles, type Style } from '../../internal/style';
 import { MagnifyingGlassIcon, XCircleIcon } from '../../internal/icons';
@@ -65,7 +65,7 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
           outline: 'none',
           background: 'transparent',
           padding: 0,
-          fontFamily: FONT_FAMILY,
+          fontFamily: FONT_STACK,
           fontSize: typo.fontSize,
           lineHeight: `${typo.lineHeight}px`,
           color: adaptive.grey900,

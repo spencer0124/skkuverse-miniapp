@@ -73,6 +73,9 @@ export const typographyMap: Record<TypographyKeys, TypographyStyle> = {
 
 export const FONT_FAMILY = 'WantedSans';
 
+/** The `font-family` every component sets: WantedSans, then the system's sans-serif face on a page that loads no WantedSans. */
+export const FONT_STACK = `${FONT_FAMILY}, system-ui, sans-serif`;
+
 export const fontFamilyByWeight: Record<FontWeightKeys, string> = {
   thin: FONT_FAMILY,
   extraLight: FONT_FAMILY,
