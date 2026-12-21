@@ -218,16 +218,22 @@ function build<Content>(
   for (const type of KEPT_FROM_PAGE) root.addEventListener(type, (event) => event.stopPropagation());
   (options.parent ?? document.body).append(root);
 
-  const guardKeys = (event: KeyboardEvent) => {
+  const swallowStrayKeys = (event: KeyboardEvent) => {
     const { target } = event;
     if (target === document.body || target === document.documentElement) event.stopPropagation();
+  };
+
+  const trapTab = (event: KeyboardEvent) => {
     if (event.key !== 'Tab') return;
+    const { target } = event;
     const shown = [...actions.querySelectorAll('button:not(:disabled)')] as HTMLButtonElement[];
     const edge = event.shiftKey ? shown[0] : shown.at(-1);
     if (target instanceof Node && root.contains(target) && target !== edge) return;
     event.preventDefault();
     (event.shiftKey ? shown.at(-1) : shown[0])?.focus({ preventScroll: true });
   };
+
+  const keyGuards = [swallowStrayKeys, trapTab];
 
   const drawActions = () => {
     const wanted = [main, ...extras.filter(({ action }) => action.available?.() ?? true).map(({ button }) => button)];
@@ -255,7 +261,7 @@ function build<Content>(
     const holdsFocus = !active || active === document.body || root.contains(active);
     const back = focusTarget(previousFocus.get(root));
     root.hidden = true;
-    document.removeEventListener('keydown', guardKeys, true);
+    for (const guard of keyGuards) document.removeEventListener('keydown', guard, true);
     if (!holdsFocus) return;
     previousFocus.delete(root);
     if (back) back.focus({ preventScroll: true });
@@ -275,7 +281,7 @@ function build<Content>(
         const active = document.activeElement;
         if (active && active !== document.body) previousFocus.set(root, active);
         else previousFocus.delete(root);
-        document.addEventListener('keydown', guardKeys, true);
+        for (const guard of keyGuards) document.addEventListener('keydown', guard, true);
       }
       root.hidden = false;
       focusFirst();
