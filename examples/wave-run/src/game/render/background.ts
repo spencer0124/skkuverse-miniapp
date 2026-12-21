@@ -219,6 +219,31 @@ export function drawField(ctx: CanvasRenderingContext2D, L: Layout, night: numbe
   }
 }
 
+function shoulders(ctx: CanvasRenderingContext2D, cx: number, top: number, p: number, height: number): void {
+  ctx.fillRect(cx - p * 3, top + p * 3, p * 6, height);
+}
+
+function head(ctx: CanvasRenderingContext2D, cx: number, top: number, p: number): void {
+  ctx.fillRect(cx - p, top, p * 3, p * 3);
+}
+
+function bandana(ctx: CanvasRenderingContext2D, cx: number, top: number, p: number): void {
+  ctx.fillRect(cx - p, top, p * 3, p);
+}
+
+function raisedArms(ctx: CanvasRenderingContext2D, cx: number, top: number, p: number): void {
+  ctx.fillRect(cx - p * 2, top - p * 2, p, p * 5);
+  ctx.fillRect(cx + p * 2, top - p * 2, p, p * 5);
+}
+
+function phoneLights(ctx: CanvasRenderingContext2D, cx: number, top: number, p: number, night: number): void {
+  ctx.globalAlpha = night;
+  ctx.fillStyle = BRAND.lime2;
+  ctx.fillRect(cx - p * 2, top - p * 3, p, p);
+  ctx.fillRect(cx + p * 2, top - p * 3, p, p);
+  ctx.globalAlpha = 1;
+}
+
 export function drawCrowd(ctx: CanvasRenderingContext2D, L: Layout, night: number, scroll: number, t: number): void {
   const fieldH = L.h - L.groundY;
   for (let row = 0; row < CROWD.length; row++) {
@@ -235,22 +260,15 @@ export function drawCrowd(ctx: CanvasRenderingContext2D, L: Layout, night: numbe
       const top = Math.round(baseY - up);
 
       ctx.fillStyle = body;
-      ctx.fillRect(cx - p * 3, top + p * 3, p * 6, fieldH);
-      ctx.fillRect(cx - p, top, p * 3, p * 3);
+      shoulders(ctx, cx, top, p, fieldH);
+      head(ctx, cx, top, p);
       ctx.fillStyle = BRAND.lime;
-      ctx.fillRect(cx - p, top, p * 3, p);
+      bandana(ctx, cx, top, p);
 
       if (lift > 0.35) {
         ctx.fillStyle = body;
-        ctx.fillRect(cx - p * 2, top - p * 2, p, p * 5);
-        ctx.fillRect(cx + p * 2, top - p * 2, p, p * 5);
-        if (night > 0.3) {
-          ctx.globalAlpha = night;
-          ctx.fillStyle = BRAND.lime2;
-          ctx.fillRect(cx - p * 2, top - p * 3, p, p);
-          ctx.fillRect(cx + p * 2, top - p * 3, p, p);
-          ctx.globalAlpha = 1;
-        }
+        raisedArms(ctx, cx, top, p);
+        if (night > 0.3) phoneLights(ctx, cx, top, p, night);
       }
     }
   }
