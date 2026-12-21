@@ -4,7 +4,7 @@ import { CLASS } from './classes';
 const text = (style: SdsTextStyle, weight: string = style.fontWeight) =>
   `font-size: ${style.fontSize}px; line-height: ${style.lineHeight}px; font-weight: ${weight};`;
 
-const TOP_LAYER = 2_147_483_647;
+const MAX_Z_INDEX = 2_147_483_647;
 
 const TOUCH_TARGET = 48;
 
@@ -13,7 +13,7 @@ export function gameUiCss(): string {
   return `.${screen} {
   position: fixed;
   inset: 0;
-  z-index: ${TOP_LAYER};
+  z-index: ${MAX_Z_INDEX};
   box-sizing: border-box;
   display: flex;
   align-items: center;
