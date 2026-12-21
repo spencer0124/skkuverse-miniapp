@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useMemo } from 'react';
 import { SdsColors } from '@skkuverse/tokens';
 import { colorSeeds } from '../foundation/colors';
+import { withAlpha } from '../internal/style';
 
 export interface SeedToken {
   color: {
@@ -29,21 +30,6 @@ export interface DerivedToken {
   button: ButtonDerivedTheme;
 }
 
-function hexToRgba(hex: string, alpha: number): string {
-  let r = 0, g = 0, b = 0;
-  const h = hex.replace('#', '');
-  if (h.length === 3) {
-    r = parseInt(h.slice(0, 1).repeat(2), 16);
-    g = parseInt(h.slice(1, 2).repeat(2), 16);
-    b = parseInt(h.slice(2, 3).repeat(2), 16);
-  } else if (h.length >= 6) {
-    r = parseInt(h.slice(0, 2), 16);
-    g = parseInt(h.slice(2, 4), 16);
-    b = parseInt(h.slice(4, 6), 16);
-  }
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
 function deriveButtonTheme(seed: SeedToken): ButtonDerivedTheme {
   const primary = seed.color.primary;
   return {
@@ -51,7 +37,7 @@ function deriveButtonTheme(seed: SeedToken): ButtonDerivedTheme {
     textFillColor: SdsColors.background,
     backgroundWeakColor: SdsColors.grey100,
     textWeakColor: primary,
-    dimFillColor: hexToRgba(primary, 0.25),
+    dimFillColor: withAlpha(primary, 0.25),
     dimWeakColor: SdsColors.greyOpacity50,
     loaderFillColor: SdsColors.background,
     loaderWeakColor: primary,
