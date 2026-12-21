@@ -54,7 +54,16 @@ export function toBoxShadow(
   blurRadius: number,
   opacity: number,
 ): string {
-  return `${offsetX}px ${offsetY}px ${blurRadius}px ${withAlpha(color, opacity)}`;
+  return `${offsetX}px ${offsetY}px ${blurRadius}px ${shadowColor(color, opacity)}`;
+}
+
+const RGB_FUNCTION = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\)$/i;
+
+function shadowColor(color: string, opacity: number): string {
+  const rgb = RGB_FUNCTION.exec(color);
+  if (!rgb) return withAlpha(color, opacity);
+  const [, r, g, b, alpha = '1'] = rgb;
+  return `rgba(${r}, ${g}, ${b}, ${Number(alpha) * opacity})`;
 }
 
 /** Apply an alpha to a `#RGB` or `#RRGGBB` colour. Non-hex input is returned unchanged. */
