@@ -3,13 +3,14 @@ import type { PackageReport } from './repo.ts';
 
 const SPEC_FILE = 'docs/reference/miniapp-spec.md';
 
+export const passes = (findings: readonly Finding[]) => findings.every((f) => f.level !== 'error');
+
 export function report(id: string, findings: Finding[]): boolean {
-  const errors = findings.filter((f) => f.level === 'error');
   for (const f of findings) {
     console.log(`${f.level === 'error' ? '✗' : '!'} ${id} ${f.rule} ${f.message}`);
   }
-  if (errors.length === 0) console.log(`✓ ${id}`);
-  return errors.length === 0;
+  if (passes(findings)) console.log(`✓ ${id}`);
+  return passes(findings);
 }
 
 export interface JsonFinding {
@@ -32,8 +33,7 @@ export function toJson({ id, findings }: PackageReport): JsonFinding[] {
 const oneLine = (value: unknown) =>
   JSON.stringify(value).replace(/[\u0085\u2028\u2029]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
-export function reportJson(reports: PackageReport[]): boolean {
+export function reportJson(reports: PackageReport[]): void {
   const found = reports.flatMap(toJson);
   console.log(found.length === 0 ? '[]' : `[\n${found.map((f) => `  ${oneLine(f)}`).join(',\n')}\n]`);
-  return reports.every(({ findings }) => findings.every((f) => f.level !== 'error'));
 }

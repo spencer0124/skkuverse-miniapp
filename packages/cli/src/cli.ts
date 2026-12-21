@@ -4,7 +4,7 @@ import { parseArgs } from 'node:util';
 import { checkApp } from './check.ts';
 import { findRoot, namedRoot, PROJECT_PREFIX } from './config.ts';
 import { parseBackend, parsePresentation, scaffold } from './new.ts';
-import { report, reportJson } from './report.ts';
+import { passes, report, reportJson } from './report.ts';
 import { checkRepo, type PackageReport } from './repo.ts';
 import { ship } from './ship.ts';
 
@@ -51,8 +51,9 @@ function main(argv: string[]): number {
       } else {
         reports.push(...checkRepo(root(), { ids: positionals.length > 0 ? positionals : undefined }));
       }
-      const ok = values.json ? reportJson(reports) : reports.map(({ id, findings }) => report(id, findings)).every(Boolean);
-      return ok ? 0 : 1;
+      if (values.json) reportJson(reports);
+      else for (const { id, findings } of reports) report(id, findings);
+      return reports.every(({ findings }) => passes(findings)) ? 0 : 1;
     }
     case 'ship': {
       const [id] = positionals;
