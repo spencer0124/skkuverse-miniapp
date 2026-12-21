@@ -1,6 +1,6 @@
 name: Checks
 
-# A copy of checks.yml from skkuverse/.github v1.0.1 (285b822).
+# A copy of checks.yml from skkuverse/.github. The release is in .github/checks/upstream.env.
 on:
   workflow_call:
     inputs:
