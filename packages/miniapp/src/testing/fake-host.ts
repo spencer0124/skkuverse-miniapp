@@ -51,7 +51,8 @@ export interface FakeHost {
   onMessage(callback: (message: PageMessage | null, raw: string) => void): () => void;
   /**
    * Called for each entry as it joins `log`, in either direction: a page message as it arrives, and an event when the
-   * host delivers it, so one it held until `app.ready` comes then. Returns the unsubscribe function.
+   * host delivers it, so one it held until `app.ready` comes then. An error a callback throws does not stop delivery or
+   * the other callbacks: it is thrown again from a microtask. Returns the unsubscribe function.
    */
   onLog(callback: (entry: ContractEntry) => void): () => void;
   /**
@@ -137,7 +138,15 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
   const logListeners = new Set<(entry: ContractEntry) => void>();
   const append = (entry: ContractEntry) => {
     log.push(entry);
-    for (const listener of logListeners) listener(entry);
+    for (const listener of logListeners) {
+      try {
+        listener(entry);
+      } catch (error) {
+        queueMicrotask(() => {
+          throw error;
+        });
+      }
+    }
   };
   const css = new Map<string, string>();
   const timers = new Set<ReturnType<typeof setTimeout>>();
