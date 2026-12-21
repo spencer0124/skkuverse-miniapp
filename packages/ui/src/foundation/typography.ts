@@ -1,3 +1,5 @@
+import { SdsTypo, type SdsTextStyle } from '@skkuverse/tokens';
+
 export const fontWeightMap = {
   thin: '100',
   extraLight: '200',
@@ -43,28 +45,30 @@ export interface TypographyStyle {
   lineHeight: number;
 }
 
+const sizeOf = ({ fontSize, lineHeight }: SdsTextStyle): TypographyStyle => ({ fontSize, lineHeight });
+
 export const typographyMap: Record<TypographyKeys, TypographyStyle> = {
-  t1: { fontSize: 30, lineHeight: 40 },
-  t2: { fontSize: 26, lineHeight: 35 },
-  t3: { fontSize: 22, lineHeight: 31 },
-  t4: { fontSize: 20, lineHeight: 29 },
-  t5: { fontSize: 17, lineHeight: 25.5 },
-  t6: { fontSize: 15, lineHeight: 22.5 },
-  t7: { fontSize: 13, lineHeight: 19.5 },
+  t1: sizeOf(SdsTypo.t1),
+  t2: sizeOf(SdsTypo.t2),
+  t3: sizeOf(SdsTypo.t3),
+  t4: sizeOf(SdsTypo.t4),
+  t5: sizeOf(SdsTypo.t5),
+  t6: sizeOf(SdsTypo.t6),
+  t7: sizeOf(SdsTypo.t7),
 
   st1: { fontSize: 28, lineHeight: 38 },
   st2: { fontSize: 27, lineHeight: 37 },
-  st3: { fontSize: 26, lineHeight: 35 },
-  st4: { fontSize: 24, lineHeight: 33 },
+  st3: sizeOf(SdsTypo.t2),
+  st4: sizeOf(SdsTypo.sub5),
   st5: { fontSize: 23, lineHeight: 32 },
-  st6: { fontSize: 22, lineHeight: 31 },
+  st6: sizeOf(SdsTypo.t3),
   st7: { fontSize: 21, lineHeight: 30 },
-  st8: { fontSize: 19, lineHeight: 28 },
+  st8: sizeOf(SdsTypo.sub8),
   st9: { fontSize: 18, lineHeight: 27 },
-  st10: { fontSize: 16, lineHeight: 24 },
+  st10: sizeOf(SdsTypo.sub10),
   st11: { fontSize: 14, lineHeight: 21 },
-  st12: { fontSize: 12, lineHeight: 18 },
-  st13: { fontSize: 11, lineHeight: 16.5 },
+  st12: sizeOf(SdsTypo.sub12),
+  st13: sizeOf(SdsTypo.sub13),
 };
 
 export const FONT_FAMILY = 'WantedSans';
