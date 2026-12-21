@@ -15,7 +15,7 @@ export function shorten(url: string): string {
   return url.length > 60 ? `${url.slice(0, 57)}...` : url;
 }
 
-export function withoutHtmlComments(source: string): string {
+export function blankHtmlComments(source: string): string {
   return source.replace(/<!--[\s\S]*?-->/g, ' ');
 }
 

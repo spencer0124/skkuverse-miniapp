@@ -1,5 +1,5 @@
 import type { Add } from './check.ts';
-import { attribute, isForeignModule, leavesOrigin, shorten, withoutHtmlComments } from './markup.ts';
+import { attribute, blankHtmlComments, isForeignModule, leavesOrigin, shorten } from './markup.ts';
 import type { ScriptFacts } from './scan.ts';
 
 const PER_RULE_LIMIT = 5;
@@ -30,7 +30,7 @@ export function checkBundleTrust(file: string, facts: ScriptFacts, add: Add): vo
 }
 
 export function checkFrames(file: string, source: string, add: Add): void {
-  for (const match of withoutHtmlComments(source).matchAll(/<iframe\b([^>]*)>/gi)) {
+  for (const match of blankHtmlComments(source).matchAll(/<iframe\b([^>]*)>/gi)) {
     const src = attribute(match[1] ?? '', 'src');
     if (src !== undefined && leavesOrigin(src)) add('T3', `${file}: <iframe src="${shorten(src)}"> embeds another origin; a page leaves its origin only through Link.open`);
   }

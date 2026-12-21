@@ -5,7 +5,7 @@ import { checkBundleTrust, checkFrames, isFirebaseModule } from './bundle.ts';
 import { checkCapabilities, domainCapabilities, type DomainUses } from './capabilities.ts';
 import { hostFor, PROJECT_PREFIX, type AppConfig } from './config.ts';
 import { MANIFEST_BUILT, MANIFEST_SOURCE, readManifest } from './manifest.ts';
-import { attribute, originOf, shorten, withoutHtmlComments } from './markup.ts';
+import { attribute, blankHtmlComments, originOf, shorten } from './markup.ts';
 import { parseScript, scriptFacts, sdkDomainUses } from './scan.ts';
 
 export const RULE_SECTIONS = {
@@ -178,7 +178,7 @@ function checkSources(dir: string, manifest: Manifest | undefined, add: Add): vo
 export type Add = (rule: RuleId, message: string, level?: Finding['level']) => void;
 
 function checkRoot(source: string, id: string, add: Add): void {
-  const tags = [...stripComments(source).matchAll(/<MiniappRoot\b([^>]*)>/g)];
+  const tags = [...blankComments(source).matchAll(/<MiniappRoot\b([^>]*)>/g)];
   if (tags.length === 0) {
     add('R2', 'src/main.tsx does not render <MiniappRoot>');
     return;
@@ -204,7 +204,7 @@ function checkGameSource(dir: string, add: Add): void {
   let boots = false;
   for (const file of walk(src)) {
     if (!SOURCE_FILE.test(file)) continue;
-    const text = stripComments(readText(file) ?? '');
+    const text = blankComments(readText(file) ?? '');
     if (callsBootGame(text)) boots = true;
     const lines = text.split('\n');
     for (const { pattern, what } of HOST_REACH) {
@@ -234,7 +234,7 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 }
 
-function stripComments(source: string): string {
+function blankComments(source: string): string {
   const blank = (text: string) => text.replace(/[^\n]/g, ' ');
   return source
     .replace(/\/\*[\s\S]*?\*\//g, blank)
@@ -300,7 +300,7 @@ function checkGameOutput(dist: string, files: readonly string[], add: Add): void
 }
 
 function checkGameHtml(rel: string, source: string, add: Add): void {
-  const html = withoutHtmlComments(source);
+  const html = blankHtmlComments(source);
   if (/<style\b/i.test(html)) add('G5', `${rel}: an inline <style> is blocked by the game headers (default-src 'self'); move it to a .css file`);
   for (const match of html.matchAll(/<([a-z][a-z0-9-]*)\b([^>]*)>/gi)) {
     const name = (match[1] ?? '').toLowerCase();
