@@ -1,9 +1,9 @@
 import { animate, FixedStep, PhaseMachine, strongerHaptic, type HapticStyle, type Phase } from '../kit/loop';
+import { newSeed } from '../kit/rng';
 import type { CueName } from '../sound/sfx';
 import { BIG_MILESTONE, TICK_MS } from './constants';
 import { beginRun, createGame, resultOf, step, type GameResult, type GameState, type Input } from './engine';
 import { Renderer, type Overlay } from './render/draw';
-import { newSeed } from './rng';
 
 export type { Phase };
 

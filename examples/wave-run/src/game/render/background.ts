@@ -1,5 +1,5 @@
+import { nextRandom } from '../../kit/rng';
 import { VIEW_HEIGHT } from '../constants';
-import { nextRandom } from '../rng';
 import type { Layout } from './layout';
 import { BRAND, CROWD, FIELD, GROUND_LINE, LIGHT_DOT, SKY, SKYLINE, SKYLINE_DETAIL, phase } from './palette';
 

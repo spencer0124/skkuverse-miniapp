@@ -1,3 +1,4 @@
+import { nextRandom, randomInt } from '../kit/rng';
 import {
   GAP_COEFFICIENT,
   MAX_GAP_COEFFICIENT,
@@ -6,7 +7,6 @@ import {
   VIEW_WIDTH,
 } from './constants';
 import { toWorld, type WorldBox } from './collision';
-import { nextRandom, randomInt } from './rng';
 import {
   BIG_WAVE,
   BUS,
