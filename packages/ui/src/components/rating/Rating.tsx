@@ -2,7 +2,7 @@ import React, { useId } from 'react';
 import { SdsColors } from '@skkuverse/tokens';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
-import { FONT_FAMILY, fontWeightMap } from '../../foundation/typography';
+import { FONT_STACK, fontWeightMap } from '../../foundation/typography';
 import { useControlled } from '../../utils/useControlled';
 import { mergeStyles, type Style } from '../../internal/style';
 import { StarIcon } from '../../internal/icons';
@@ -83,7 +83,7 @@ export default function Rating({
       {variant !== 'iconOnly' && (
         <span
           style={{
-            fontFamily: FONT_FAMILY,
+            fontFamily: FONT_STACK,
             fontSize: typo.fontSize,
             lineHeight: `${typo.lineHeight}px`,
             fontWeight: fontWeightMap.medium,

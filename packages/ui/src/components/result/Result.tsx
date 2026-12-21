@@ -1,7 +1,7 @@
 import React, { type ReactNode } from 'react';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
-import { FONT_FAMILY, fontWeightMap } from '../../foundation/typography';
+import { FONT_STACK, fontWeightMap } from '../../foundation/typography';
 import { mergeStyles, type Style } from '../../internal/style';
 import { Button, type ButtonProps } from '../button';
 
@@ -36,7 +36,7 @@ function ResultRoot({ figure, title, description, button, style }: ResultProps) 
       {figure ? <div style={{ marginBottom: 8 }}>{figure}</div> : null}
       <h2 style={{
         margin: 0,
-        fontFamily: FONT_FAMILY,
+        fontFamily: FONT_STACK,
         fontSize: typography.t3.fontSize,
         lineHeight: `${typography.t3.lineHeight}px`,
         fontWeight: fontWeightMap.bold,
@@ -47,7 +47,7 @@ function ResultRoot({ figure, title, description, button, style }: ResultProps) 
       {description != null && (
         <p style={{
           margin: 0,
-          fontFamily: FONT_FAMILY,
+          fontFamily: FONT_STACK,
           fontSize: typography.t5.fontSize,
           lineHeight: `${typography.t5.lineHeight}px`,
           color: adaptive.grey600,

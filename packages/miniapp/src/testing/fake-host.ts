@@ -50,6 +50,12 @@ export interface FakeHost {
   /** Called for each page message as it arrives. Returns the unsubscribe function. */
   onMessage(callback: (message: PageMessage | null, raw: string) => void): () => void;
   /**
+   * Called for each entry as it joins `log`, in either direction: a page message as it arrives, and an event when the
+   * host delivers it, so one it held until `app.ready` comes then. An error a callback throws does not stop delivery or
+   * the other callbacks: it is thrown again from a microtask. Returns the unsubscribe function.
+   */
+  onLog(callback: (entry: ContractEntry) => void): () => void;
+  /**
    * Deliver an event, the way the app does, as the JSON `window.skkuverse.receive` takes, or hold it until the page
    * sends `app.ready`, which is when the app delivers what it held.
    */
@@ -129,6 +135,19 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
   const overrides = new Map<string, { failure: FakeFailure; once: boolean }[]>();
   const log: ContractEntry[] = [];
   const listeners = new Set<(message: PageMessage | null, raw: string) => void>();
+  const logListeners = new Set<(entry: ContractEntry) => void>();
+  const append = (entry: ContractEntry) => {
+    log.push(entry);
+    for (const listener of logListeners) {
+      try {
+        listener(entry);
+      } catch (error) {
+        queueMicrotask(() => {
+          throw error;
+        });
+      }
+    }
+  };
   const css = new Map<string, string>();
   const timers = new Set<ReturnType<typeof setTimeout>>();
   const cancelled = new Set<string>();
@@ -170,7 +189,7 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
     const win = scope();
     if (!installed || !win.skkuverse) throw new Error(`${logged} sent before the fake host was installed`);
     const raw = JSON.stringify(wire);
-    log.push({ from: 'host', event: logged, data, raw });
+    append({ from: 'host', event: logged, data, raw });
     win.skkuverse.receive(raw);
   };
 
@@ -263,7 +282,7 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
 
   const record = (raw: string) => {
     const message = parseMessage(raw);
-    log.push({ from: 'page', raw, message });
+    append({ from: 'page', raw, message });
     for (const listener of listeners) listener(message, raw);
     if (message === null) return;
     if ('cancel' in message) {
@@ -328,6 +347,12 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
       listeners.add(callback);
       return () => {
         listeners.delete(callback);
+      };
+    },
+    onLog(callback) {
+      logListeners.add(callback);
+      return () => {
+        logListeners.delete(callback);
       };
     },
     send(event, data) {

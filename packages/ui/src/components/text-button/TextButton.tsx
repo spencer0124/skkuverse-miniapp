@@ -1,7 +1,7 @@
 import React, { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
-import { FONT_FAMILY, fontWeightMap, type TypographyKeys } from '../../foundation/typography';
+import { FONT_STACK, fontWeightMap, type TypographyKeys } from '../../foundation/typography';
 import { mergeStyles, type Style } from '../../internal/style';
 import type { ParagraphFontWeight } from '../paragraph/Paragraph';
 
@@ -62,7 +62,7 @@ export const TextButton = forwardRef<HTMLButtonElement, TextButtonProps>(functio
           border: 'none',
           padding: 0,
           cursor: disabled ? 'default' : 'pointer',
-          fontFamily: FONT_FAMILY,
+          fontFamily: FONT_STACK,
           fontSize: typo.fontSize,
           lineHeight: `${typo.lineHeight}px`,
           fontWeight: weightValue[fontWeight],

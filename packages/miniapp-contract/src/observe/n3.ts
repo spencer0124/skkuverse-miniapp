@@ -1,12 +1,13 @@
+import type { OperatorPath } from '@skkuverse/miniapp-cli/config';
 import type { Finding } from '../rules.ts';
 import { MAX_ROUTES, type Session } from '../session.ts';
 
-const under = (route: string, path: string) => {
+const under = (route: string, path: OperatorPath) => {
   const base = path.replace(/\/+$/, '');
   return route === base || route.startsWith(`${base}/`);
 };
 
-export async function judgeN3(session: Session, routes: readonly string[], operatorPaths: readonly string[]): Promise<Finding[]> {
+export async function judgeN3(session: Session, routes: readonly string[], operatorPaths: readonly OperatorPath[]): Promise<Finding[]> {
   const findings: Finding[] = operatorPaths.map((path) => {
     const skipped = routes.filter((route) => under(route, path));
     return {

@@ -3,7 +3,7 @@ import { SdsColors } from '@skkuverse/tokens';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTheme } from '../../core/ThemeProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
-import { FONT_FAMILY, fontWeightMap } from '../../foundation/typography';
+import { FONT_STACK, fontWeightMap } from '../../foundation/typography';
 import { mergeStyles, withAlpha } from '../../internal/style';
 import { ensureStylesheet } from '../../internal/keyframes';
 
@@ -70,7 +70,7 @@ export default function Loader({ size = 'medium', type = 'primary', label, style
       {label ? (
         <span
           style={{
-            fontFamily: FONT_FAMILY,
+            fontFamily: FONT_STACK,
             fontSize: typo.fontSize,
             lineHeight: `${typo.lineHeight}px`,
             fontWeight: fontWeightMap.medium,

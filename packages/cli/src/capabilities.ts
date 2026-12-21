@@ -1,8 +1,6 @@
-import { CAPABILITIES, METHODS, type Capability } from '@skkuverse/miniapp/protocol';
+import { CAPABILITIES, METHODS, SDK_DOMAINS, type Capability } from '@skkuverse/miniapp/protocol';
 import type { Add } from './check.ts';
 import type { Spot } from './scan.ts';
-
-const DOMAIN_NAMES: Readonly<Record<string, string>> = { map: 'CampusMap' };
 
 interface MethodGrant {
   readonly name: string;
@@ -17,7 +15,8 @@ export function domainCapabilities(
   for (const { name, grant } of methods) {
     const namespace = name.slice(0, name.indexOf('.'));
     if (!known.includes(grant)) continue;
-    const domain = DOMAIN_NAMES[namespace] ?? namespace.charAt(0).toUpperCase() + namespace.slice(1);
+    if (!Object.hasOwn(SDK_DOMAINS, namespace)) throw new Error(`${name}: SDK_DOMAINS has no domain for the namespace "${namespace}"`);
+    const domain = SDK_DOMAINS[namespace as keyof typeof SDK_DOMAINS];
     const capabilities = domains.get(domain) ?? [];
     if (!capabilities.includes(grant as Capability)) capabilities.push(grant as Capability);
     domains.set(domain, capabilities);

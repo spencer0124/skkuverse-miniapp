@@ -3,9 +3,10 @@ import { createPortal } from 'react-dom';
 import { SdsColors } from '@skkuverse/tokens';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
-import { FONT_FAMILY, fontWeightMap, type TypographyKeys } from '../../foundation/typography';
+import { FONT_STACK, fontWeightMap, type TypographyKeys } from '../../foundation/typography';
 import { mergeStyles } from '../../internal/style';
 import { TRANSITION } from '../../internal/keyframes';
+import { useCloseOnBack } from '../../internal/useCloseOnBack';
 import { useExitTransition } from '../../internal/useExitTransition';
 import type { ParagraphFontWeight } from '../paragraph/Paragraph';
 
@@ -57,13 +58,7 @@ function DialogShell({
   const adaptive = useAdaptive();
   const mounted = useExitTransition(open, EXIT_MS, onEntered, onExited);
 
-  useEffect(() => {
-    if (!open || !closeOnBackEvent || typeof window === 'undefined') return;
-    const onPop = () => onClose?.();
-    window.history.pushState({ sdsDialog: true }, '');
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
-  }, [open, closeOnBackEvent, onClose]);
+  useCloseOnBack(open && closeOnBackEvent, onClose);
 
   useEffect(() => {
     if (!open || typeof document === 'undefined') return;
@@ -133,7 +128,7 @@ function DialogTitle({ children, as = 'h3', color, typography = 't4', fontWeight
   return (
     <Tag style={mergeStyles({
       margin: 0,
-      fontFamily: FONT_FAMILY,
+      fontFamily: FONT_STACK,
       fontSize: typo.fontSize,
       lineHeight: `${typo.lineHeight}px`,
       fontWeight: weightValue[fontWeight],
@@ -152,7 +147,7 @@ function DialogDescription({ children, as = 'p', color, typography = 't6', fontW
   return (
     <Tag style={mergeStyles({
       margin: '8px 0 0',
-      fontFamily: FONT_FAMILY,
+      fontFamily: FONT_STACK,
       fontSize: typo.fontSize,
       lineHeight: `${typo.lineHeight}px`,
       fontWeight: weightValue[fontWeight],
@@ -182,7 +177,7 @@ function DialogButton({ children, onClick, color, fontWeight = 'bold' }: DialogB
         border: 'none',
         padding: '8px 12px',
         cursor: 'pointer',
-        fontFamily: FONT_FAMILY,
+        fontFamily: FONT_STACK,
         fontSize: typo.fontSize,
         lineHeight: `${typo.lineHeight}px`,
         fontWeight: weightValue[fontWeight],
@@ -212,9 +207,19 @@ function ConfirmDialog({ cancelButton, confirmButton, ...rest }: ConfirmDialogPr
   );
 }
 
+/** `Dialog.Alert` or `Dialog.Confirm`. The dimmer, Escape and the back button close it through `onClose`. */
+export interface DialogComponent<P extends DialogBaseProps> {
+  (props: P & { onClose: () => void }): React.JSX.Element;
+  /** @deprecated Pass `onClose`. Without it, the dimmer, Escape and the back button cannot close the dialog. */
+  (props: P): React.JSX.Element;
+}
+
+const Alert: DialogComponent<AlertDialogProps> = AlertDialog;
+const Confirm: DialogComponent<ConfirmDialogProps> = ConfirmDialog;
+
 export const Dialog = {
-  Alert: AlertDialog,
-  Confirm: ConfirmDialog,
+  Alert,
+  Confirm,
   Title: DialogTitle,
   Description: DialogDescription,
   AlertButton: DialogButton,

@@ -31,6 +31,7 @@ export type LogEntry =
 
 export interface PanelHost {
   readonly log: readonly LogEntry[];
+  onLog(callback: (entry: LogEntry) => void): () => void;
   visibility(visible: boolean): void;
 }
 
@@ -62,7 +63,6 @@ export interface PanelHandle {
   dispose(): void;
 }
 
-const POLL_MS = 50;
 const SHAKE_MS = 400;
 const TOAST_MS = 1800;
 const DEFAULT_MAX = 200;
@@ -104,7 +104,6 @@ export function mountHostPanel(options: PanelOptions): PanelHandle {
   const max = options.maxEntries ?? DEFAULT_MAX;
   const started = performance.now();
   const entries: PanelEntry[] = [];
-  let seen = 0;
   let sheet: HTMLElement | null = null;
   let toast: HTMLElement | null = null;
   const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -198,11 +197,10 @@ export function mountHostPanel(options: PanelOptions): PanelHandle {
     }
   };
 
-  const poll = () => {
-    if (!host || host.log.length === seen) return;
+  const show = (logged: readonly LogEntry[]) => {
+    if (logged.length === 0) return;
     const msSinceMount = performance.now() - started;
-    const fresh = host.log.slice(seen).map((entry) => toPanelEntry(entry, msSinceMount));
-    seen = host.log.length;
+    const fresh = logged.map((entry) => toPanelEntry(entry, msSinceMount));
     empty.hidden = true;
     for (const entry of fresh) {
       entries.push(entry);
@@ -227,13 +225,13 @@ export function mountHostPanel(options: PanelOptions): PanelHandle {
     }
   };
 
-  const interval = setInterval(poll, POLL_MS);
-  poll();
+  show(host?.log ?? []);
+  const off = host?.onLog((entry) => show([entry]));
 
   return {
     entries: () => entries,
     dispose() {
-      clearInterval(interval);
+      off?.();
       for (const timer of timers) clearTimeout(timer);
       timers.clear();
       closeSheet();

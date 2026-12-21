@@ -3,6 +3,7 @@ import { mountHostPanel, toPanelEntry, type LogEntry, type PanelHandle, type Pan
 
 describe('host panel', () => {
   let log: LogEntry[];
+  let listeners: Set<(entry: LogEntry) => void>;
   let host: PanelHost;
   let frame: HTMLElement;
   let panel: HTMLElement;
@@ -11,7 +12,15 @@ describe('host panel', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     log = [];
-    host = { log, visibility: vi.fn() };
+    listeners = new Set();
+    host = {
+      log,
+      onLog: (callback) => {
+        listeners.add(callback);
+        return () => listeners.delete(callback);
+      },
+      visibility: vi.fn(),
+    };
     frame = document.createElement('div');
     panel = document.createElement('div');
     handle = mountHostPanel({ frame, panel, host });
@@ -22,9 +31,13 @@ describe('host panel', () => {
     vi.useRealTimers();
   });
 
+  const emit = (entry: LogEntry) => {
+    log.push(entry);
+    for (const listener of listeners) listener(entry);
+  };
+
   it('renders the raw name of a method it has no note for', () => {
-    log.push({ from: 'page', raw: '{}', message: { method: 'vendor.unheard-of', params: { a: 1 } } });
-    vi.advanceTimersByTime(60);
+    emit({ from: 'page', raw: '{}', message: { method: 'vendor.unheard-of', params: { a: 1 } } });
     const item = panel.querySelector<HTMLElement>('.hp-entry')!;
     expect(item.dataset.method).toBe('vendor.unheard-of');
     expect(item.querySelector('.hp-method')!.textContent).toBe('vendor.unheard-of');
@@ -33,8 +46,7 @@ describe('host panel', () => {
   });
 
   it('renders an entry from the host with the direction app-to-page', () => {
-    log.push({ from: 'host', event: 'response', data: {} });
-    vi.advanceTimersByTime(60);
+    emit({ from: 'host', event: 'response', data: {} });
     const item = panel.querySelector<HTMLElement>('.hp-entry')!;
     expect(item.dataset.direction).toBe('app-to-page');
     expect(item.querySelector('.hp-method')!.textContent).toBe('response');
@@ -52,10 +64,8 @@ describe('host panel', () => {
   it('shows the newest message in the latest bar, and the list keeps them all', () => {
     const bar = panel.querySelector<HTMLElement>('.hp-latest')!;
     expect(bar.hidden).toBe(true);
-    log.push({ from: 'page', raw: '{}', message: { method: 'app.ready' } });
-    vi.advanceTimersByTime(60);
-    log.push({ from: 'page', raw: '{}', message: { method: 'link.open', params: {} } });
-    vi.advanceTimersByTime(60);
+    emit({ from: 'page', raw: '{}', message: { method: 'app.ready' } });
+    emit({ from: 'page', raw: '{}', message: { method: 'link.open', params: {} } });
     expect(bar.hidden).toBe(false);
     expect(bar.dataset.method).toBe('link.open');
     expect(bar.textContent).toBe('page to applink.open');
@@ -84,19 +94,16 @@ describe('host panel', () => {
       sheet: () => ({ title: 'Crashed', action: { label: 'Again', run } }),
       closeSheetOn: ['app.close'],
     });
-    log.push({ from: 'page', raw: '{}', message: { method: 'link.open', params: {} } });
-    vi.advanceTimersByTime(60);
+    emit({ from: 'page', raw: '{}', message: { method: 'link.open', params: {} } });
     expect(frame.querySelector('.hp-sheet-title')!.textContent).toBe('Crashed');
     frame.querySelector<HTMLButtonElement>('.hp-sheet .hp-button')!.click();
     expect(run).toHaveBeenCalledTimes(1);
-    log.push({ from: 'page', raw: '{}', message: { method: 'app.close', params: {} } });
-    vi.advanceTimersByTime(60);
+    emit({ from: 'page', raw: '{}', message: { method: 'app.close', params: {} } });
     expect(frame.querySelector('.hp-sheet')).toBeNull();
   });
 
   it('shakes the frame for a haptic tap', () => {
-    log.push({ from: 'page', raw: '{}', message: { method: 'haptic.impact', params: { style: 'light' } } });
-    vi.advanceTimersByTime(60);
+    emit({ from: 'page', raw: '{}', message: { method: 'haptic.impact', params: { style: 'light' } } });
     expect(frame.classList.contains('hp-shake')).toBe(true);
     vi.advanceTimersByTime(500);
     expect(frame.classList.contains('hp-shake')).toBe(false);
@@ -110,13 +117,11 @@ describe('host panel', () => {
       host,
       sheet: (entry) => ({ title: entry.method, detail: JSON.stringify(entry.params), dismiss: 'Close' }),
     });
-    log.push({ from: 'page', raw: '{}', message: { method: 'link.open', params: { url: 'https://skkuverse.com/p/m/x' } } });
-    vi.advanceTimersByTime(60);
+    emit({ from: 'page', raw: '{}', message: { method: 'link.open', params: { url: 'https://skkuverse.com/p/m/x' } } });
     expect(frame.querySelector('.hp-sheet-title')!.textContent).toBe('link.open');
     expect(frame.querySelector('.hp-map')).toBeNull();
 
-    log.push({ from: 'page', raw: '{}', message: { method: 'map.openPlace', params: { place: 'event:a' } } });
-    vi.advanceTimersByTime(60);
+    emit({ from: 'page', raw: '{}', message: { method: 'map.openPlace', params: { place: 'event:a' } } });
     expect(frame.querySelectorAll('.hp-sheet')).toHaveLength(1);
     expect(frame.querySelector('.hp-map')).not.toBeNull();
     expect(frame.querySelector('.hp-sheet-detail')!.textContent).toBe('{"place":"event:a"}');
@@ -125,11 +130,24 @@ describe('host panel', () => {
     expect(frame.querySelector('.hp-sheet')).toBeNull();
   });
 
+  it('lists what the host logged before the panel mounted, then each entry as it is logged', () => {
+    handle.dispose();
+    log.push({ from: 'page', raw: '{}', message: { method: 'app.ready' } });
+    handle = mountHostPanel({ frame, panel, host });
+    emit({ from: 'host', event: 'app.visibility', data: { visible: false } });
+    expect([...panel.querySelectorAll<HTMLElement>('.hp-entry')].map((i) => i.dataset.method)).toEqual(['app.ready', 'app.visibility']);
+  });
+
+  it('stops listing once disposed', () => {
+    handle.dispose();
+    emit({ from: 'host', event: 'app.visibility', data: { visible: false } });
+    expect(panel.querySelectorAll('.hp-entry')).toHaveLength(0);
+  });
+
   it('keeps no more entries than the limit', () => {
     handle.dispose();
     handle = mountHostPanel({ frame, panel, host, maxEntries: 2 });
-    for (const event of ['a', 'b', 'c']) log.push({ from: 'host', event, data: null });
-    vi.advanceTimersByTime(60);
+    for (const event of ['a', 'b', 'c']) emit({ from: 'host', event, data: null });
     expect([...panel.querySelectorAll<HTMLElement>('.hp-entry')].map((i) => i.dataset.method)).toEqual(['b', 'c']);
   });
 });

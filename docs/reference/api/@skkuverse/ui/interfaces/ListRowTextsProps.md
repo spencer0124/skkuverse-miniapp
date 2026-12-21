@@ -11,9 +11,25 @@ audience: public
 
 ## Properties
 
+### align?
+
+> `optional` **align?**: `"left"` \| `"right"`
+
+#### Default
+
+`'left'`
+
+***
+
 ### bottom?
 
 > `optional` **bottom?**: `ReactNode`
+
+***
+
+### bottomProps?
+
+> `optional` **bottomProps?**: [`ListRowTextLineProps`](../README.md#listrowtextlineprops)
 
 ***
 
@@ -29,14 +45,29 @@ audience: public
 
 ***
 
+### middleProps?
+
+> `optional` **middleProps?**: [`ListRowTextLineProps`](../README.md#listrowtextlineprops)
+
+***
+
 ### top?
 
 > `optional` **top?**: `ReactNode`
 
 ***
 
-### type
+### topProps?
 
-> **type**: `string`
+> `optional` **topProps?**: [`ListRowTextLineProps`](../README.md#listrowtextlineprops)
 
-e.g. `1RowTypeA`, `2RowTypeB`, `Right2RowTypeA`.
+***
+
+### ~~type?~~
+
+> `optional` **type?**: `string`
+
+#### Deprecated
+
+Use `align`, and pass only the lines to show: `Right2RowTypeA` is `align="right"` with `top` and
+`bottom`. With a `type`, its digit says how many lines show and `Right` aligns them right.

@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { CONFIG_FILE, entryOf, findRoot, hostFor, loadConfig, namedRoot } from '@skkuverse/miniapp-cli/config';
+import { CONFIG_FILE, entryOf, findRoot, hostFor, loadConfig, namedRoot, toOperatorPath, type OperatorPath } from '@skkuverse/miniapp-cli/config';
 import type { PageKind } from '@skkuverse/miniapp-cli/platform';
 import { ManifestError, parseManifest } from '@skkuverse/miniapp/manifest';
 import { judgeN1 } from './observe/n1.ts';
@@ -45,7 +45,7 @@ interface Target {
   dir: string;
   kind: PageKind;
   productionOrigin: string;
-  operatorPaths: string[];
+  operatorPaths: OperatorPath[];
   queryParams: string[];
 }
 
@@ -80,7 +80,7 @@ function repositoryTargets(root: string, ids: string[]): Target[] {
       dir,
       kind,
       productionOrigin: `https://${hostFor(id, entry, kind.presentation)}`,
-      operatorPaths: entry.operatorPaths ?? [],
+      operatorPaths: (entry.operatorPaths ?? []).map(toOperatorPath),
       queryParams: entry.queryParams ?? [],
     };
   });

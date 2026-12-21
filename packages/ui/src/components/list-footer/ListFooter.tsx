@@ -2,7 +2,7 @@ import React, { type ReactNode } from 'react';
 import { SdsColors } from '@skkuverse/tokens';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
-import { FONT_FAMILY, fontWeightMap } from '../../foundation/typography';
+import { FONT_STACK, fontWeightMap } from '../../foundation/typography';
 import { mergeStyles, HAIRLINE, type Style } from '../../internal/style';
 
 export type ListFooterBorderType = 'full' | 'none';
@@ -51,7 +51,7 @@ function ListFooterTitle({ children, color }: { children: ReactNode; color?: str
   const { typography } = useTypographyTheme();
   return (
     <span style={{
-      fontFamily: FONT_FAMILY,
+      fontFamily: FONT_STACK,
       fontSize: typography.t6.fontSize,
       lineHeight: `${typography.t6.lineHeight}px`,
       fontWeight: fontWeightMap.medium,

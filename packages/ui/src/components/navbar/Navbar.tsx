@@ -1,7 +1,7 @@
 import React, { type ReactNode } from 'react';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
-import { FONT_FAMILY, fontWeightMap } from '../../foundation/typography';
+import { FONT_STACK, fontWeightMap } from '../../foundation/typography';
 import { mergeStyles, type Style } from '../../internal/style';
 import { CaretLeftIcon, XIcon } from '../../internal/icons';
 import { IconButton } from '../icon-button';
@@ -50,7 +50,7 @@ function NavbarTitle({ children }: { children: ReactNode }) {
   return (
     <h1 style={{
       margin: 0,
-      fontFamily: FONT_FAMILY,
+      fontFamily: FONT_STACK,
       fontSize: typography.st10.fontSize,
       lineHeight: `${typography.st10.lineHeight}px`,
       fontWeight: fontWeightMap.semiBold,

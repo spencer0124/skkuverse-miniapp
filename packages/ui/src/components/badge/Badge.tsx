@@ -1,7 +1,7 @@
 import React from 'react';
 import { SdsColors } from '@skkuverse/tokens';
 import { useTypographyTheme } from '../../core/TypographyProvider';
-import { FONT_FAMILY, fontWeightMap, type TypographyKeys } from '../../foundation/typography';
+import { FONT_STACK, fontWeightMap, type TypographyKeys } from '../../foundation/typography';
 import { mergeStyles, type Style } from '../../internal/style';
 
 export type BadgeVariant = 'fill' | 'weak';
@@ -58,7 +58,7 @@ export default function Badge({ children, variant, size, color, style }: BadgePr
           alignItems: 'center',
           justifyContent: 'center',
           alignSelf: 'flex-start',
-          fontFamily: FONT_FAMILY,
+          fontFamily: FONT_STACK,
           fontSize: typo.fontSize,
           lineHeight: `${typo.lineHeight}px`,
           fontWeight: fontWeightMap.bold,

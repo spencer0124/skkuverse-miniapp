@@ -1,7 +1,7 @@
 import React from 'react';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
-import { FONT_FAMILY, fontWeightMap, type TypographyKeys } from '../../foundation/typography';
+import { FONT_STACK, fontWeightMap, type TypographyKeys } from '../../foundation/typography';
 import { useControlled } from '../../utils/useControlled';
 import { mergeStyles, type Style } from '../../internal/style';
 import { MinusIcon, PlusIcon } from '../../internal/icons';
@@ -99,7 +99,7 @@ export default function NumericSpinner({
         style={{
           minWidth: box.button,
           textAlign: 'center',
-          fontFamily: FONT_FAMILY,
+          fontFamily: FONT_STACK,
           fontSize: typo.fontSize,
           lineHeight: `${typo.lineHeight}px`,
           fontWeight: fontWeightMap.bold,

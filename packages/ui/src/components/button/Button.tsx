@@ -13,7 +13,7 @@ import React, {
 import { SdsColors } from '@skkuverse/tokens';
 import { ThemeProvider, useTheme } from '../../core/ThemeProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
-import { FONT_FAMILY, fontWeightMap, type TypographyKeys } from '../../foundation/typography';
+import { FONT_STACK, fontWeightMap, type TypographyKeys } from '../../foundation/typography';
 import { mergeStyles, type Style } from '../../internal/style';
 import { ensureStylesheet, TRANSITION } from '../../internal/keyframes';
 
@@ -165,7 +165,7 @@ const ButtonInner = forwardRef<HTMLButtonElement & HTMLAnchorElement, Omit<Butto
         key={idx}
         style={mergeStyles(
           {
-            fontFamily: FONT_FAMILY,
+            fontFamily: FONT_STACK,
             fontSize: typo.fontSize,
             lineHeight: `${typo.lineHeight}px`,
             fontWeight: fontWeightMap.semiBold,

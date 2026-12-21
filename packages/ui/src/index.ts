@@ -27,6 +27,7 @@ export {
   fontWeightMap,
   fontFamilyByWeight,
   FONT_FAMILY,
+  FONT_STACK,
   type TypographyKeys,
   type TypographyStyle,
   type FontWeight,

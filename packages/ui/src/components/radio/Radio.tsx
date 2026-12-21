@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useId, useMemo, type ReactNode } from 'react';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
-import { FONT_FAMILY, fontWeightMap } from '../../foundation/typography';
+import { FONT_STACK, fontWeightMap } from '../../foundation/typography';
 import { useControlled } from '../../utils/useControlled';
 import { mergeStyles, type Style } from '../../internal/style';
 import { Checkbox } from '../checkbox';
@@ -94,7 +94,7 @@ function RadioOption({ children, value, disabled }: RadioOptionProps) {
       />
       <span
         style={{
-          fontFamily: FONT_FAMILY,
+          fontFamily: FONT_STACK,
           fontSize: typo.fontSize,
           lineHeight: `${typo.lineHeight}px`,
           fontWeight: fontWeightMap.medium,
