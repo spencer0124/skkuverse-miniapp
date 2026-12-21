@@ -1,4 +1,5 @@
 import { CALLABLE_NAME_MAX_LENGTH, longCallables } from '../manifest/callable';
+import { backendCouplingProblem } from '../manifest/coupling';
 import {
   findMethod,
   FUNCTION_NAME_PATTERN,
@@ -188,9 +189,9 @@ export function checkFailures(failures: FakeFailures): void {
 }
 
 function checkBackend(id: string, declared: readonly Capability[], backend: FakeBackend): void {
-  const wants = declared.includes('backend');
-  if (backend.kind === 'firebase' && !wants) throw new Error('manifest.capabilities must include "backend" when manifest.backend.kind is "firebase"');
-  if (backend.kind !== 'firebase' && wants) throw new Error(`manifest.capabilities names "backend", which needs manifest.backend.kind "firebase", and the kind is "${backend.kind}"`);
+  const problem = backendCouplingProblem(backend.kind, declared);
+  if (problem === 'undeclared') throw new Error('manifest.capabilities must include "backend" when manifest.backend.kind is "firebase"');
+  if (problem === 'unneeded') throw new Error(`manifest.capabilities names "backend", which needs manifest.backend.kind "firebase", and the kind is "${backend.kind}"`);
   if (backend.kind !== 'firebase') return;
   for (const fn of backend.functions) {
     if (!FUNCTION_NAME_PATTERN.test(fn)) throw new Error(`manifest.backend.functions names "${fn}", which must match ${FUNCTION_NAME_PATTERN.source}`);

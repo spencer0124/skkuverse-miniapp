@@ -3,6 +3,7 @@ import { ID_PATTERN, type Presentation } from '../protocol';
 import { backendSchema, type Backend } from './backend';
 import { CALLABLE_NAME_MAX_LENGTH, longCallables } from './callable';
 import { capabilitySchema } from './capability';
+import { backendCouplingProblem } from './coupling';
 import { shellSchema } from './shell';
 import { uniqueItems } from './unique-items';
 
@@ -32,11 +33,11 @@ function checkCoupling(
   ctx: { addIssue(issue: { code: 'custom'; path: string[]; message: string }): void },
 ): void {
   const { kind } = manifest.backend;
-  const declared = manifest.capabilities.includes('backend');
-  if (kind === 'firebase' && !declared) {
+  const problem = backendCouplingProblem(kind, manifest.capabilities);
+  if (problem === 'undeclared') {
     ctx.addIssue({ code: 'custom', path: ['capabilities'], message: 'must include "backend" when backend.kind is "firebase"' });
   }
-  if (kind !== 'firebase' && declared) {
+  if (problem === 'unneeded') {
     ctx.addIssue({ code: 'custom', path: ['capabilities'], message: `"backend" needs backend.kind "firebase", and backend.kind is "${kind}"` });
   }
 }
