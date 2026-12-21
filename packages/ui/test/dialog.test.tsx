@@ -98,6 +98,51 @@ describe('Dialog and the back button', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves another open dialog open when it takes its entry off', async () => {
+    const lower = vi.fn();
+    const middle = vi.fn();
+    const stack = (top: boolean) => (
+      <>
+        <Dialog.Alert open title="lower" onClose={lower} />
+        <Dialog.Alert open title="middle" onClose={middle} />
+        <Dialog.Alert open={top} title="top" onClose={() => {}} />
+      </>
+    );
+    await render(stack(true));
+    await render(stack(false));
+    expect(lower).not.toHaveBeenCalled();
+    expect(middle).not.toHaveBeenCalled();
+
+    await back();
+    expect(middle).toHaveBeenCalledTimes(1);
+    expect(lower).not.toHaveBeenCalled();
+  });
+
+  it('leaves a dialog under a page entry open when the dialog above it closes', async () => {
+    const lower = vi.fn();
+    const both = (upper: boolean) => (
+      <>
+        <Dialog.Alert open title="lower" onClose={lower} />
+        <Dialog.Alert open={upper} title="upper" onClose={() => {}} />
+      </>
+    );
+    await render(both(false));
+    window.history.pushState({ page: 'between' }, '');
+    await render(both(true));
+    await render(both(false));
+    expect(window.history.state).toEqual({ page: 'between' });
+    expect(lower).not.toHaveBeenCalled();
+  });
+
+  it('still closes on the next back after another dialog closed with no one listening', async () => {
+    await render(<Dialog.Alert open title="t" onClose={() => {}} />);
+    await render(<></>);
+    const onClose = vi.fn();
+    await render(<Dialog.Alert open title="t" onClose={onClose} />);
+    await back();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('pushes nothing when closeOnBackEvent is false', async () => {
     const before = window.history.length;
     await render(<Dialog.Alert open title="t" closeOnBackEvent={false} onClose={() => {}} />);
