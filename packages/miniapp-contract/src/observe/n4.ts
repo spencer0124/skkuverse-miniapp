@@ -135,8 +135,8 @@ export function unjudgedFindings(unjudged: readonly Unjudged[]): Finding[] {
     const [key, message] =
       stopped.kind === 'refused'
         ? [
-            `refused ${stopped.target}`,
-            `${stopped.trigger} opened a connection to ${stopped.target} that the runner's routing did not see, such as a WebSocket from a Worker. The runner refused it and does not judge it`,
+            `refused ${stopped.requestTarget}`,
+            `${stopped.trigger} opened a connection to ${stopped.requestTarget} that the runner's routing did not see, such as a WebSocket from a Worker. The runner refused it and does not judge it`,
           ]
         : [
             `webrtc ${stopped.iceServers.join(' ')}`,

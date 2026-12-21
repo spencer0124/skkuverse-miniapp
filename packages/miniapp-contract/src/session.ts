@@ -35,7 +35,7 @@ export interface CookieAsk {
 }
 
 export type Unjudged =
-  | { kind: 'refused'; target: string; trigger: Trigger }
+  | { kind: 'refused'; requestTarget: string; trigger: Trigger }
   | { kind: 'webrtc'; iceServers: string[]; trigger: Trigger };
 
 export interface CspViolation {
@@ -203,13 +203,13 @@ const close = (server: Server) =>
     server.closeAllConnections();
   });
 
-async function guard(refuse: (target: string) => void): Promise<{ server: Server; url: string }> {
+async function refusingProxy(refused: (requestTarget: string) => void): Promise<{ server: Server; url: string }> {
   const server = createServer((request, response) => {
-    refuse(request.url ?? '');
+    refused(request.url ?? '');
     response.writeHead(403).end();
   });
   server.on('connect', (request: IncomingMessage, socket: Duplex) => {
-    refuse(request.url ?? '');
+    refused(request.url ?? '');
     socket.destroy();
   });
   await new Promise<void>((done, fail) => {
@@ -259,9 +259,9 @@ export class Session {
     const servers = [server];
     const unjudged: Unjudged[] = [];
     try {
-      const proxy = await guard((target) => unjudged.push({ kind: 'refused', target, trigger: 'the browser itself' }));
-      servers.push(proxy.server);
-      return new Session(await launch(proxy.url), servers, origin, unjudged, kind);
+      const browserProxy = await refusingProxy((requestTarget) => unjudged.push({ kind: 'refused', requestTarget, trigger: 'the browser itself' }));
+      servers.push(browserProxy.server);
+      return new Session(await launch(browserProxy.url), servers, origin, unjudged, kind);
     } catch (error) {
       await Promise.all(servers.map(close));
       throw error;
@@ -286,13 +286,13 @@ export class Session {
     let scriptBlocked: string | undefined;
     let page: Page | undefined;
 
-    const proxy = await guard((target) => {
+    const visitProxy = await refusingProxy((requestTarget) => {
       quietSince = Date.now();
-      unjudged.push({ kind: 'refused', target, trigger });
+      unjudged.push({ kind: 'refused', requestTarget, trigger });
     });
     let context: BrowserContext | undefined;
     try {
-      context = await this.browser.newContext({ viewport: VIEWPORT, serviceWorkers: 'block', proxy: { server: proxy.url, bypass: new URL(origin).host } });
+      context = await this.browser.newContext({ viewport: VIEWPORT, serviceWorkers: 'block', proxy: { server: visitProxy.url, bypass: new URL(origin).host } });
       const fromPage = (source: { page: Page; frame: unknown }) => source.page === page && source.frame === page.mainFrame();
       await context.exposeBinding(BINDING, (source, kind: string, payload: string) => {
         if (!fromPage(source)) return;
@@ -437,7 +437,7 @@ export class Session {
       return visit;
     } finally {
       await context?.close();
-      await close(proxy.server);
+      await close(visitProxy.server);
     }
   }
 }
