@@ -56,6 +56,10 @@ describe('domainCapabilities', () => {
   it('never names the built-in Map', () => {
     assert.ok(!('Map' in real));
   });
+
+  it('refuses a namespace the SDK names no domain for, rather than guessing one', () => {
+    assert.throws(() => domainCapabilities([{ name: 'vendor.ping', grant: 'haptic' }], ['haptic']), /SDK_DOMAINS has no domain for the namespace "vendor"/);
+  });
 });
 
 describe('checkCapabilities', () => {
