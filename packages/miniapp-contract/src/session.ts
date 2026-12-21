@@ -87,6 +87,7 @@ const VIEWPORT = { width: 390, height: 844 };
 const BACKEND_TYPES = new Set(['fetch', 'xhr', 'eventsource']);
 const NO_PREFLIGHT_HEADERS = new Set(['accept', 'accept-language', 'content-language', 'range', 'user-agent', 'referer', 'origin', 'cookie', 'host', 'connection', 'accept-encoding']);
 const SIMPLE_CONTENT_TYPES = new Set(['application/x-www-form-urlencoded', 'multipart/form-data', 'text/plain']);
+const STAY_ON_DOCUMENT = { status: 204 } as const;
 
 /**
  * Cookie asks are reported from inside the page because the routed request
@@ -331,7 +332,7 @@ export class Session {
         const via = request.isNavigationRequest() ? leaves(request, page) : undefined;
         if (via) {
           visit.departures.push({ url: request.url(), via, trigger });
-          return route.fulfill({ status: 204 });
+          return route.fulfill(STAY_ON_DOCUMENT);
         }
         if (backend) {
           visit.outbound.push({ url: request.url(), method: request.method(), preflightHeaders: preflightHeaders(request.headers()), transport: 'http', trigger });
@@ -482,7 +483,9 @@ function preflightHeaders(headers: Record<string, string>): string[] {
     .sort();
 }
 
-const isPage = (pathname: string) => !/\.(?!html?$)[a-z0-9]+$/i.test(pathname);
+const EXTENSION_OTHER_THAN_HTML = /\.(?!html?$)[a-z0-9]+$/i;
+
+const isPage = (pathname: string) => !EXTENSION_OTHER_THAN_HTML.test(pathname);
 
 async function linkedRoutes(page: Page, origin: string, addRoute: (pathname: string) => void): Promise<void> {
   const hrefs = await page.locator('a[href]').evaluateAll((anchors) => anchors.map((a) => (a as HTMLAnchorElement).href));
