@@ -23,7 +23,7 @@ export function checkRepo(root: string, { ids }: RepoCheckOptions = {}): Package
   }
   for (const id of targets) {
     const entry = entryOf(config, id);
-    const findings = checkApp({ id, dir: join(root, APPS_FOLDER, id), config: entry ?? null });
+    const findings = checkApp({ id, dir: join(root, APPS_FOLDER, id), config: entry ?? 'unregistered' });
     if (!entry) findings.push({ rule: 'R4', level: 'error', message: 'not in deploy.config.json' });
     out.push({ id, findings });
   }

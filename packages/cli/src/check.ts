@@ -31,7 +31,7 @@ export interface Finding {
 export interface CheckTarget {
   id: string;
   dir: string;
-  config: AppConfig | null;
+  config: AppConfig | 'unregistered';
 }
 
 export const SDK_FLOOR = '0.5.0';
@@ -118,7 +118,7 @@ export function checkApp(target: CheckTarget): Finding[] {
     if (main !== null) checkRoot(main, id, add);
   }
 
-  if (config !== null && presentation !== undefined) {
+  if (config !== 'unregistered' && presentation !== undefined) {
     const prefix = PROJECT_PREFIX[presentation];
     if (!config.project.startsWith(prefix)) {
       add('R4', `deploys to "${config.project}"; the Pages project of a ${presentation} page starts with "${prefix}"`);

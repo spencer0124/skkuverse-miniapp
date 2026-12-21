@@ -26,7 +26,7 @@ describe('checkApp for a game', () => {
 
   it('skips the shell rules: no MiniappRoot, src/main.tsx or React', () => {
     assert.deepEqual(rules(game('a')), []);
-    const asShell = { id: 'a', dir: gamePackage(scratch, 'a', {}, shellManifest('a')), config: null };
+    const asShell = { id: 'a', dir: gamePackage(scratch, 'a', {}, shellManifest('a')), config: 'unregistered' } satisfies CheckTarget;
     assert.ok(rules(asShell).includes('S1'));
     assert.ok(rules(asShell).includes('S2'));
   });
@@ -202,6 +202,6 @@ describe('checkApp for a game', () => {
       'public/_headers': '',
       'dist/assets/index-EfGh5678.css': '@font-face{font-family:T;src:url(https://cdn.example/t.woff2)}',
     });
-    for (const rule of ['G2', 'G4', 'G5'] as const) assert.ok(!rules({ id: 'a', dir: page, config: null }).includes(rule), rule);
+    for (const rule of ['G2', 'G4', 'G5'] as const) assert.ok(!rules({ id: 'a', dir: page, config: 'unregistered' }).includes(rule), rule);
   });
 });

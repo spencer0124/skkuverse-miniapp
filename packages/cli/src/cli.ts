@@ -47,7 +47,7 @@ function main(argv: string[]): number {
       const reports: PackageReport[] = [];
       if (values.dir !== undefined) {
         if (values.id === undefined) throw new Error('--dir needs --id');
-        reports.push({ id: values.id, findings: checkApp({ id: values.id, dir: resolve(values.dir), config: null }) });
+        reports.push({ id: values.id, findings: checkApp({ id: values.id, dir: resolve(values.dir), config: 'unregistered' }) });
       } else {
         reports.push(...checkRepo(root(), { ids: positionals.length > 0 ? positionals : undefined }));
       }

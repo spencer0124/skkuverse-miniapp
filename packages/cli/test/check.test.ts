@@ -52,7 +52,7 @@ describe('checkApp', () => {
   });
 
   it('R2, R3: bind a shell page only, since a game has no <MiniappRoot>', () => {
-    assert.deepEqual(checkApp({ id: 'a', dir: gamePackage(scratch, 'a'), config: null }), []);
+    assert.deepEqual(checkApp({ id: 'a', dir: gamePackage(scratch, 'a'), config: 'unregistered' }), []);
   });
 
   it('R4: a host exception warns, and needs a reason', () => {
@@ -75,7 +75,7 @@ describe('checkApp', () => {
 
   it('S1: the entry is the one the presentation boots from', () => {
     assert.deepEqual(rules(target('a', { 'src/main.tsx': null })), ['S1']);
-    assert.deepEqual(rules({ id: 'a', dir: gamePackage(scratch, 'a', { 'src/main.ts': null }), config: null }), ['S1', 'G2']);
+    assert.deepEqual(rules({ id: 'a', dir: gamePackage(scratch, 'a', { 'src/main.ts': null }), config: 'unregistered' }), ['S1', 'G2']);
   });
 
   it('S2: a shell page depends on React, and a game does not have to', () => {
@@ -85,7 +85,7 @@ describe('checkApp', () => {
       devDependencies: { vite: '^6', typescript: '^5' },
     });
     assert.deepEqual(rules(target('a', { 'package.json': noReact })), ['S2']);
-    assert.deepEqual(rules({ id: 'a', dir: gamePackage(scratch, 'a', { 'package.json': noReact }), config: null }), []);
+    assert.deepEqual(rules({ id: 'a', dir: gamePackage(scratch, 'a', { 'package.json': noReact }), config: 'unregistered' }), []);
   });
 
   it('S3: required scripts', () => {
@@ -95,20 +95,20 @@ describe('checkApp', () => {
       devDependencies: { vite: '^6', typescript: '^5' },
     });
     assert.deepEqual(rules(target('a', { 'package.json': pkg })), ['S3']);
-    assert.deepEqual(rules({ id: 'a', dir: gamePackage(scratch, 'a', { 'package.json': pkg }), config: null }), ['S3']);
+    assert.deepEqual(rules({ id: 'a', dir: gamePackage(scratch, 'a', { 'package.json': pkg }), config: 'unregistered' }), ['S3']);
   });
 
   it('S4: reads the installed SDK, not the range', () => {
     const old = JSON.stringify({ version: '0.4.2' });
     assert.deepEqual(rules(target('a', { 'node_modules/@skkuverse/miniapp/package.json': old })), ['S4']);
-    assert.deepEqual(rules({ id: 'a', dir: gamePackage(scratch, 'a', { 'node_modules/@skkuverse/miniapp/package.json': old }), config: null }), ['S4']);
+    assert.deepEqual(rules({ id: 'a', dir: gamePackage(scratch, 'a', { 'node_modules/@skkuverse/miniapp/package.json': old }), config: 'unregistered' }), ['S4']);
   });
 
   it('O1: needs a build, and the built manifest', () => {
     const noDist = { 'dist/index.html': null, 'dist/skkuverse.json': null, 'dist/assets/index-AbCd1234.js': null, 'dist/assets/WantedSans-Bold-DOtFq8Zv.otf': null };
     assert.ok(rules(target('a', noDist)).includes('O1'));
     assert.deepEqual(rules(target('a', { 'dist/skkuverse.json': null })), ['O1']);
-    assert.deepEqual(rules({ id: 'a', dir: gamePackage(scratch, 'a', { 'dist/skkuverse.json': null }), config: null }), ['O1']);
+    assert.deepEqual(rules({ id: 'a', dir: gamePackage(scratch, 'a', { 'dist/skkuverse.json': null }), config: 'unregistered' }), ['O1']);
   });
 
   it('O2: platform files and 404 pages', () => {
@@ -175,7 +175,7 @@ describe('M1: the manifest parses strictly', () => {
 
   it('passes the manifest of each presentation', () => {
     assert.deepEqual(rules(m(shellManifest('a'))), []);
-    assert.deepEqual(rules({ id: 'a', dir: gamePackage(scratch, 'a'), config: null }), []);
+    assert.deepEqual(rules({ id: 'a', dir: gamePackage(scratch, 'a'), config: 'unregistered' }), []);
   });
 
   it('reports each problem with its path in the manifest', () => {
@@ -191,7 +191,7 @@ describe('M1: the manifest parses strictly', () => {
   });
 
   it('fails a presentation that carries the other presentation\'s block, and a backend that does not match its capability', () => {
-    assert.deepEqual(rules({ id: 'a', dir: gamePackage(scratch, 'a', {}, { ...gameManifest('a'), shell: shellManifest('a').shell }), config: null }), ['M1']);
+    assert.deepEqual(rules({ id: 'a', dir: gamePackage(scratch, 'a', {}, { ...gameManifest('a'), shell: shellManifest('a').shell }), config: 'unregistered' }), ['M1']);
     assert.deepEqual(rules(m({ ...shellManifest('a'), backend: { kind: 'firebase', functions: ['submit'] } })), ['M1']);
   });
 
@@ -246,8 +246,8 @@ describe('B1: a pages backend keeps its functions/', () => {
 
   it('holds a game to it too, since a game may have a backend', () => {
     const game = { ...gameManifest('a'), backend: { kind: 'pages' } };
-    assert.deepEqual(rules({ id: 'a', dir: gamePackage(scratch, 'a', { 'functions/api/x.ts': '', 'wrangler.toml': '' }, game), config: null }), []);
-    assert.deepEqual(rules({ id: 'a', dir: gamePackage(scratch, 'a', { 'functions/api/x.ts': '' }), config: null }), ['B1']);
+    assert.deepEqual(rules({ id: 'a', dir: gamePackage(scratch, 'a', { 'functions/api/x.ts': '', 'wrangler.toml': '' }, game), config: 'unregistered' }), []);
+    assert.deepEqual(rules({ id: 'a', dir: gamePackage(scratch, 'a', { 'functions/api/x.ts': '' }), config: 'unregistered' }), ['B1']);
   });
 });
 
@@ -338,7 +338,7 @@ describe('B2: a firebase backend keeps the Firebase SDK out of the page', () => 
   const firebase = { ...gameManifest('a'), capabilities: ['backend'], backend: { kind: 'firebase', functions: ['submit'] } };
   const uses = "import { Backend } from '@skkuverse/miniapp';\nvoid Backend.call('submit', {});\n";
   const game = (files: Record<string, string | null>, manifest: object = firebase) =>
-    ({ id: 'a', dir: gamePackage(scratch, 'a', { 'src/backend.ts': uses, ...files }, manifest), config: null }) satisfies CheckTarget;
+    ({ id: 'a', dir: gamePackage(scratch, 'a', { 'src/backend.ts': uses, ...files }, manifest), config: 'unregistered' }) satisfies CheckTarget;
 
   it('passes a page that calls the backend through the host', () => {
     assert.deepEqual(checkApp(game({})), []);
@@ -500,7 +500,7 @@ describe('a game is held to the game rules, and a shell page is not', () => {
   it('G2 and G5 name the game, never a shell page', () => {
     const shell = target('a', { 'src/x.ts': 'window.ReactNativeWebView.postMessage("x");', 'dist/index.html': SHELL_HTML.replace('<body>', '<body style="margin:0">') });
     assert.deepEqual(rules(shell), []);
-    const game = { id: 'a', dir: gamePackage(scratch, 'a', { 'dist/index.html': GAME_HTML.replace('<canvas', '<canvas style="x"') }), config: null };
+    const game = { id: 'a', dir: gamePackage(scratch, 'a', { 'dist/index.html': GAME_HTML.replace('<canvas', '<canvas style="x"') }), config: 'unregistered' } satisfies CheckTarget;
     assert.deepEqual(rules(game), ['G5']);
   });
 });
