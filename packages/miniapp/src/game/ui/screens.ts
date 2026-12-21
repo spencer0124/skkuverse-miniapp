@@ -178,7 +178,7 @@ function build<Content>(
     once?: boolean;
   },
   render: (body: HTMLElement, content: Content | undefined) => void,
-  sync?: () => void,
+  drawBodyState?: () => void,
 ): GameScreen<Content> {
   const secondary = options.secondary ?? [];
   if (secondary.length > MAX_SECONDARY_ACTIONS) {
@@ -247,7 +247,7 @@ function build<Content>(
 
   const drawState = () => {
     main.disabled = spent || !(primary.enabled?.() ?? true);
-    sync?.();
+    drawBodyState?.();
   };
 
   const focusFirst = () => {
@@ -258,11 +258,11 @@ function build<Content>(
   const hide = () => {
     if (root.hidden) return;
     const active = document.activeElement;
-    const holdsFocus = !active || active === document.body || root.contains(active);
+    const mayRestoreFocus = !active || active === document.body || root.contains(active);
     const back = focusTarget(previousFocus.get(root));
     root.hidden = true;
     for (const guard of keyGuards) document.removeEventListener('keydown', guard, true);
-    if (!holdsFocus) return;
+    if (!mayRestoreFocus) return;
     previousFocus.delete(root);
     if (back) back.focus({ preventScroll: true });
     else if (active instanceof HTMLElement && active !== document.body) active.blur();
