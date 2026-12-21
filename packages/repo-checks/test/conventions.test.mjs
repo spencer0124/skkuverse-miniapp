@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,6 +8,12 @@ import { describe, it } from 'node:test';
 
 const root = path.join(import.meta.dirname, '../../..');
 const checker = path.join(import.meta.dirname, '../vendor/lint_conventions.py');
+
+const VENDORED = {
+  upstream: 'skkuverse-server .github/contract-tools/exported/lint_conventions.py',
+  commit: 'c397e2317e7cdde244163cba82900c839e06f700',
+  sha256: 'd4a90b8ea4169d369ec96747f81f4c782fccc2248ebf63f618df53e091f14ab3',
+};
 
 const VALID_DOC = [
   '---',
@@ -40,6 +47,14 @@ function lintTree(files) {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
+
+describe('the vendored checker', () => {
+  it('is the upstream file, byte for byte', () => {
+    const sha256 = crypto.createHash('sha256').update(fs.readFileSync(checker)).digest('hex');
+
+    assert.equal(sha256, VENDORED.sha256, `${path.relative(root, checker)} differs from ${VENDORED.upstream} at ${VENDORED.commit}. Change the upstream file, copy it back whole, and pin its commit and sha256 here`);
+  });
+});
 
 describe('the docs conventions', () => {
   it('hold for this repository, read from this clone alone', () => {
