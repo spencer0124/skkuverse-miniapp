@@ -2,11 +2,23 @@ import { expect, it, vi } from 'vitest';
 import { best, keep } from '../src/best';
 
 it('keeps the best score of the page when the device keeps none', () => {
-  expect(best()).toBe(0);
-  expect(keep(10)).toBe(10);
-  expect(keep(2)).toBe(10);
-  expect(best()).toBe(10);
-  expect(keep(12)).toBe(12);
+  vi.stubGlobal('localStorage', {
+    getItem: () => {
+      throw new Error('blocked');
+    },
+    setItem: () => {
+      throw new Error('blocked');
+    },
+  });
+  try {
+    expect(best()).toBe(0);
+    expect(keep(10)).toBe(10);
+    expect(keep(2)).toBe(10);
+    expect(best()).toBe(10);
+    expect(keep(12)).toBe(12);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it('keeps the best it read from storage when the storage fails later', () => {
