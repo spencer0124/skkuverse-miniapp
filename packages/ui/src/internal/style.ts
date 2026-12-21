@@ -35,7 +35,7 @@ export function lineClamp(numberOfLines?: number): CSSProperties {
     WebkitBoxOrient: 'vertical',
     WebkitLineClamp: numberOfLines,
     overflow: 'hidden',
-  } as CSSProperties;
+  };
 }
 
 export function toBoxShadow(
