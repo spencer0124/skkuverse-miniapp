@@ -17,8 +17,8 @@ import {
   PLAYER_RUN_BOXES,
   RIPPLE,
   WAVE_FRAMES,
-  type Box,
   type Sprite,
+  type SpriteBox,
   type WaveArt,
 } from './sprites';
 
@@ -31,7 +31,7 @@ interface ObstacleType {
   minGap: number;
 }
 
-const topOf = (boxes: readonly Box[], h: number) => Math.max(...boxes.map((b) => h - b.y));
+const topOf = (boxes: readonly SpriteBox[], h: number) => Math.max(...boxes.map((b) => h - b.y));
 
 const STAND_TOP = topOf(PLAYER_RUN_BOXES, PLAYER_RUN[0]!.h);
 const DUCK_TOP = topOf(PLAYER_DUCK_BOXES, PLAYER_DUCK[0]!.h);
@@ -132,6 +132,6 @@ export function crestsOf(o: Obstacle): readonly { x: number; y: number }[] {
 }
 
 export function obstacleBoxes(o: Obstacle): WorldBox[] {
-  const boxes: readonly Box[] = o.kind === 'bus' ? BUS_BOXES : WAVES[o.kind].boxes[o.size - 1]!;
+  const boxes: readonly SpriteBox[] = o.kind === 'bus' ? BUS_BOXES : WAVES[o.kind].boxes[o.size - 1]!;
   return boxes.map((b) => toWorld(b, o.x, o.alt, o.h));
 }

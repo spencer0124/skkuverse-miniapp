@@ -1,6 +1,6 @@
 export const PX = 2;
 
-export interface Box {
+export interface SpriteBox {
   x: number;
   y: number;
   w: number;
@@ -222,7 +222,7 @@ function waveRows(n: number, c: Curl, frame: number): string[] {
   return outline(g);
 }
 
-function waterBoxes(sp: Sprite): Box[] {
+function waterBoxes(sp: Sprite): SpriteBox[] {
   const rows = sp.rows;
   const H = rows.length;
   const W = rows[0]!.length;
@@ -243,7 +243,7 @@ function waterBoxes(sp: Sprite): Box[] {
     }
     return out;
   };
-  const boxes: Box[] = [];
+  const boxes: SpriteBox[] = [];
   const onBase = (r: [number, number][]) => r[0] !== undefined && r[0][1] >= H - 3;
   for (let x = 0; x < W; x += 4) {
     let top = Infinity;
@@ -270,7 +270,7 @@ function waterBoxes(sp: Sprite): Box[] {
 
 export interface WaveArt {
   sprites: readonly (readonly Sprite[])[];
-  boxes: readonly (readonly Box[])[];
+  boxes: readonly (readonly SpriteBox[])[];
   crests: readonly (readonly { x: number; y: number }[])[];
 }
 
@@ -320,16 +320,16 @@ function busRows(frame: 0 | 1): string[] {
 
 export const BUS: readonly Sprite[] = [sprite(busRows(0)), sprite(busRows(1))];
 
-export const PLAYER_RUN_BOXES: readonly Box[] = [
+export const PLAYER_RUN_BOXES: readonly SpriteBox[] = [
   { x: 8, y: 2, w: 26, h: 14 },
   { x: 12, y: 16, w: 18, h: 8 },
   { x: 14, y: 24, w: 10, h: 8 },
 ];
-export const PLAYER_DUCK_BOXES: readonly Box[] = [
+export const PLAYER_DUCK_BOXES: readonly SpriteBox[] = [
   { x: 6, y: 2, w: 32, h: 10 },
   { x: 12, y: 12, w: 18, h: 4 },
 ];
-export const BUS_BOXES: readonly Box[] = [
+export const BUS_BOXES: readonly SpriteBox[] = [
   { x: 4, y: 9, w: 40, h: 10 },
   { x: 8, y: 19, w: 32, h: 5 },
 ];

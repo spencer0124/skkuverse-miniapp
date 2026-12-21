@@ -1,4 +1,4 @@
-import type { Box } from './sprites';
+import type { SpriteBox } from './sprites';
 
 export interface WorldBox {
   left: number;
@@ -7,7 +7,7 @@ export interface WorldBox {
   top: number;
 }
 
-export function toWorld(box: Box, spriteX: number, spriteBottom: number, spriteH: number): WorldBox {
+export function toWorld(box: SpriteBox, spriteX: number, spriteBottom: number, spriteH: number): WorldBox {
   const bottom = spriteBottom + (spriteH - box.y - box.h);
   return { left: spriteX + box.x, right: spriteX + box.x + box.w, bottom, top: bottom + box.h };
 }
