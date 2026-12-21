@@ -22,7 +22,7 @@ const RULES_HEADER = `| ${RULES_COLUMNS.join(' | ')} |`;
 const RULE_ROW = /^\|\s*(?<id>[A-Z]\d+)\s*\|\s*(?<kind>checked|review)\s*\|\s*(?<for>shell|game|both)\s*\|/;
 const cellsOf = (line: string) => line.replace(/^\||\|\s*$/g, '').split('|').map((cell) => cell.trim());
 
-function anchorOf(heading: string): string {
+function githubAnchorOf(heading: string): string {
   return heading.trim().toLowerCase().replace(/[^\p{L}\p{N}_ -]/gu, '').replaceAll(' ', '-');
 }
 
@@ -40,7 +40,7 @@ function parseSpec(markdown: string): { rules: SpecRule[]; anchors: string[] } {
     if (fenced) continue;
     const heading = /^#{1,6} (.+)$/.exec(line);
     if (heading !== null) {
-      anchor = anchorOf(heading[1]!);
+      anchor = githubAnchorOf(heading[1]!);
       anchors.push(anchor);
     }
     if (line.startsWith('|') && cellsOf(line)[0] === 'Rule') {
