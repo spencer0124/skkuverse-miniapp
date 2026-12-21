@@ -175,7 +175,8 @@ The method of each page message, `'cancel'` for a cancellation and `'?'` for one
 > **onLog**(`callback`): () => `void`
 
 Called for each entry as it joins `log`, in either direction: a page message as it arrives, and an event when the
-host delivers it, so one it held until `app.ready` comes then. Returns the unsubscribe function.
+host delivers it, so one it held until `app.ready` comes then. An error a callback throws does not stop delivery or
+the other callbacks: it is thrown again from a microtask. Returns the unsubscribe function.
 
 #### Parameters
 
