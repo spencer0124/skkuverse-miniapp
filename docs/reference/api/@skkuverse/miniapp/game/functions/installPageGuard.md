@@ -13,10 +13,6 @@ audience: public
 
 The page's guard. Idempotent: a second call on the same window does nothing.
 
-The clock and the dice are read off `window` rather than the bare globals,
-which are the same objects in a page, so a test can hand it a window of its
-own without pinning its runner's `Date`.
-
 ## Returns
 
 `void`

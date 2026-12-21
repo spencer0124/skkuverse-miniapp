@@ -12,22 +12,18 @@ import { GameLoop } from './game/loop';
 import { playSound, silenceSound, unlockSound } from './sound/sfx';
 import './style.css';
 
-/** The score of a run: whole seconds survived. */
 const secondsOf = (ticks: number): number => Math.floor((ticks * TICK_MS) / 1000);
 
-/** Boots the game page and the message panel. An installed host, or none, is the caller's choice. */
 export function bootDemo(host: FakeHost | null): void {
   const frame = document.getElementById('frame')!;
   const stage = document.getElementById('stage')!;
   const canvas = document.getElementById('canvas') as HTMLCanvasElement;
 
-  /** A browser has no app to leave, and until the handshake is done a call to the app throws. */
   const leave = () => {
     if (App.canClose()) App.close();
   };
   const LEAVE = { label: 'Leave', onPress: leave, available: App.canClose };
 
-  // Each screen sits inside the phone frame, and pads itself with --sv-inset-*, so its buttons stay below the header and its close button.
   const startScreen = createStartScreen({
     parent: frame,
     title: 'Wave run',
@@ -62,21 +58,18 @@ export function bootDemo(host: FakeHost | null): void {
   });
 
   bootGame({
-    // Hidden: stop the clock and wait behind the pause screen, which the player resumes by tapping. A hiding that finds the run over or not begun changes nothing.
     onPause: () => {
       if (!loop.running) return;
       loop.pause();
       pauseScreen.show();
     },
     onSilence: silenceSound,
-    // The back button: pause a run, leave from any other screen.
     onBack: () => {
       if (loop.running) {
         loop.pause();
         pauseScreen.show();
       } else leave();
     },
-    // The app can come after the page has drawn a screen. Draw Leave on the ones that are up.
     onReady: () => {
       pauseScreen.refresh();
       resultScreen.refresh();

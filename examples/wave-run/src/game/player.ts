@@ -12,21 +12,15 @@ import { toWorld, type WorldBox } from './collision';
 import { PLAYER_DUCK, PLAYER_DUCK_BOXES, PLAYER_RUN, PLAYER_RUN_BOXES } from './sprites';
 
 export interface Player {
-  /** Height of the feet above the ground line. */
   y: number;
   prevY: number;
-  /** Upward speed in px per tick; negative while falling. */
   vy: number;
   jumping: boolean;
-  /** Jumps since leaving the ground: 1, or 2 after the mid-air one. */
   jumps: number;
-  /** Height the current jump started from; the min/max heights count from here. */
   jumpBase: number;
   ducking: boolean;
-  /** Ducking in mid-air: fall fast. */
   speedDrop: boolean;
   reachedMinHeight: boolean;
-  /** The jump was released before it reached the minimum height; cut it there. */
   releaseQueued: boolean;
   jumpHeld: boolean;
   duckHeld: boolean;
@@ -51,11 +45,6 @@ export function createPlayer(): Player {
 
 export type JumpKind = 'jump' | 'double';
 
-/**
- * A faster run jumps a little harder, as in the original, so gaps stay
- * clearable. Once airborne, one more press gives a second jump from wherever
- * the runner is — rising or falling, and it cancels a duck-drop.
- */
 export function startJump(p: Player, speed: number): JumpKind | null {
   if (p.ducking) return null;
   if (!p.jumping) {
@@ -75,8 +64,6 @@ export function startJump(p: Player, speed: number): JumpKind | null {
   return p.jumps === 1 ? 'jump' : 'double';
 }
 
-/** Releasing the jump cuts the rise short, but never below the minimum height:
- *  a phone tap can be a single frame long and must still clear a ripple. */
 export function releaseJump(p: Player): void {
   if (!p.jumping) return;
   if (p.reachedMinHeight) endJump(p);
@@ -126,7 +113,6 @@ export function updatePlayer(p: Player): void {
     p.speedDrop = false;
     p.reachedMinHeight = false;
     p.releaseQueued = false;
-    // Holding duck through the landing keeps you down.
     p.ducking = p.duckHeld;
   }
 }

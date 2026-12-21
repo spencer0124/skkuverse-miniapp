@@ -1,14 +1,3 @@
-/**
- * StepperRow — one numbered step in a vertical sequence.
- *
- * The connector line is drawn by the row, not between rows, so a list of steps
- * is a plain list with no separator elements to keep in sync. `isLast` stops
- * the line rather than the parent having to special-case the final child.
- *
- * Usage:
- *   <StepperRow step={1} title="예매 링크로 들어가기" />
- *   <StepperRow step={2} title="요금 입금하기" isLast />
- */
 import React, { type ReactNode } from 'react';
 import { SdsColors } from '@skkuverse/tokens';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
@@ -18,13 +7,11 @@ import { mergeStyles, type Style } from '../../internal/style';
 import { CaretRightIcon } from '../../internal/icons';
 
 export interface StepperRowProps {
-  /** The number in the circle. */
   step: number;
   title: ReactNode;
   description?: ReactNode;
   /** Stops the connector line below this row. @default false */
   isLast?: boolean;
-  /** Marks the step as finished. */
   done?: boolean;
   right?: ReactNode;
   onClick?: () => void;

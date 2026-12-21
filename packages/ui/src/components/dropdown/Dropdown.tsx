@@ -1,15 +1,3 @@
-/**
- * Dropdown — trigger plus a list of choices.
- *
- * Closes on outside click and on Escape, and moves focus back to the trigger
- * when it closes, so keyboard users are not stranded where the menu used to be.
- *
- * Usage:
- *   <Dropdown defaultValue="all" onChange={setScope}>
- *     <Dropdown.Item value="all">전체</Dropdown.Item>
- *     <Dropdown.Item value="mine">내 글</Dropdown.Item>
- *   </Dropdown>
- */
 import React, {
   Children,
   createContext,
@@ -159,8 +147,6 @@ function DropdownRoot({ children, value, defaultValue, onChange, placeholder, di
     </DropdownContext.Provider>
   );
 }
-
-// ── Item ──
 
 export interface DropdownItemProps {
   children: ReactNode;

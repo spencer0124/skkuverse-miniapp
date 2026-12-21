@@ -38,8 +38,7 @@ request is logged as the event `response`, with the response as its data.
 
 > **ContractRule** = `"every-message-parses"`
 
-The protocol contract every game page keeps, by name. A game speaks no protocol of its own, so it is held to the
-one every page keeps:
+The protocol contract every game page keeps, by name.
 
 - `every-message-parses`: each message the page posts parses as one the app accepts, a notification or request of a method in the registry whose params its guard keeps, or a cancellation.
 
@@ -137,8 +136,7 @@ What a page sees for each kind of failure, one line each.
 > `const` **IPHONE\_VIEWPORT**: [`Viewport`](../protocol/interfaces/Viewport.md)
 
 The iPhone overlay layout of the app's shell: 47 px of status bar plus a 44 px
-header on top (inset 91 px), and a 34 px home indicator at the bottom. Measured
-on the playground prototype, which draws the same overlay header.
+header on top (inset 91 px), and a 34 px home indicator at the bottom.
 
 ## Functions
 

@@ -25,9 +25,7 @@ export type Input = 'jump' | 'jumpEnd' | 'duck' | 'duckEnd';
 
 export type GameEvent =
   | { type: 'jump'; double: boolean }
-  /** Ducking in the air: the runner starts to plunge. */
   | { type: 'dive' }
-  /** Back on the ground; `hard` when it came down in a dive. */
   | { type: 'land'; hard: boolean }
   | { type: 'milestone'; at: number }
   | { type: 'crash'; into: ObstacleKind };
@@ -38,23 +36,17 @@ export interface GameState {
   seed: number;
   rng: number;
   status: Status;
-  /** Ticks since the run started. */
   tick: number;
   speed: number;
   distance: number;
   prevDistance: number;
-  /** Distance in points: it paces the milestones and the day and night swap. */
   progress: number;
   player: Player;
   obstacles: Obstacle[];
   history: ObstacleKind[];
-  /** What ended the run. */
   hit: ObstacleKind | null;
-  /** Nothing spawns before this tick. */
   graceUntil: number;
-  /** 0 = day, 1 = night; eases toward the phase the progress calls for. */
   night: number;
-  /** What happened during the last step, for the shell to react to. */
   events: GameEvent[];
 }
 
@@ -78,7 +70,6 @@ export function createGame(seed: number): GameState {
   };
 }
 
-/** Leave the title pose and start running. */
 export function beginRun(s: GameState): void {
   if (s.status === 'ready') s.status = 'running';
 }
@@ -110,11 +101,6 @@ function applyInput(s: GameState, input: Input): void {
   }
 }
 
-/**
- * Advance one tick. Inputs apply first, so a press lands on the tick it is
- * given for; a replay that feeds the same inputs on the same ticks reproduces
- * the run exactly.
- */
 export function step(s: GameState, inputs: readonly Input[] = []): void {
   s.events = [];
   if (s.status !== 'running') return;
@@ -155,7 +141,6 @@ export function step(s: GameState, inputs: readonly Input[] = []): void {
   s.tick++;
 }
 
-/** What a finished run hands on: how long it lasted and what it hit. */
 export interface GameResult {
   ticks: number;
   hit: ObstacleKind | null;

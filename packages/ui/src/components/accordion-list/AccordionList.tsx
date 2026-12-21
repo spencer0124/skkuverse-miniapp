@@ -1,17 +1,3 @@
-/**
- * AccordionList — expand/collapse rows.
- *
- * Built on `<details>` / `<summary>`, so open state, keyboard operation and the
- * announced expanded/collapsed state come from the browser. The React Native
- * original animated a measured height with Reanimated; here the panel animates
- * on `grid-template-rows: 0fr → 1fr`, which transitions to content height
- * without measuring anything.
- *
- * Usage:
- *   <AccordionList>
- *     <AccordionList.Item title="배송은 얼마나 걸리나요?">2~3일 걸려요.</AccordionList.Item>
- *   </AccordionList>
- */
 import React, { useState, type ReactNode } from 'react';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
@@ -57,8 +43,6 @@ function AccordionListItem({ title, children, defaultOpen = false, disabled = fa
           padding: '18px 4px',
           cursor: disabled ? 'default' : 'pointer',
           opacity: disabled ? 0.38 : 1,
-          // Removes the default disclosure triangle, which would sit beside the
-          // caret this draws itself.
           listStyle: 'none',
           fontFamily: FONT_FAMILY,
           fontSize: typography.t5.fontSize,

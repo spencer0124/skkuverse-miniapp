@@ -1,16 +1,3 @@
-/**
- * Records, for each version npm lists, the commit that rebuilds it byte for byte, or the closest commit and the files
- * that differ, or why no commit could be tried. A rebuild matches when its tarball holds the same files with the same
- * contents and modes as the one npm serves; the .tgz bytes themselves are not compared. Only a version that rebuilds
- * byte for byte gets a tag.
- *
- *     pnpm --filter repo-checks backfill-tags --dry-run   print the records and the tag plan, write nothing
- *     pnpm --filter repo-checks backfill-tags --write     write release-provenance.json
- *     pnpm --filter repo-checks backfill-tags --push      tag, push and release what release-provenance.json names
- *
- * `--ref <rev>` names the history the first two search, `origin/main` by default. `--push` refuses an origin that git
- * resolves to a local path unless BACKFILL_ALLOW_LOCAL_REMOTE=1, which only a rehearsal sets.
- */
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -66,11 +53,6 @@ export function packageTable(repo, ref) {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/**
- * A version was built from a tree that existed when it was published, so the newest commit at or before the publish
- * time goes first, back to the oldest, and only then the later commits. Of commits with the same build inputs, only
- * the first is built.
- */
 export function candidates(repo, ref, { dir, name }, version, publishedAt) {
   const commits = git(repo, 'log', '--topo-order', '--reverse', '--format=%H %ct', ref)
     .split('\n')
@@ -144,7 +126,6 @@ export function differingFiles(a, b) {
   return [...all].filter((file) => left.get(file) !== right.get(file)).sort();
 }
 
-/** Each commit is exported with `git archive`, so an untracked or ignored file in the checkout never reaches a build. */
 export function createBuilder(repo, { afterBuild } = {}) {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'backfill-build-'));
   const trees = new Map();
@@ -259,7 +240,6 @@ export function changelogSection(text, version) {
     .trim();
 }
 
-/** Maps each remote tag to the commit it names, and whether it is annotated. */
 export function remoteTags(repo, remote) {
   const tags = new Map();
   for (const line of git(repo, 'ls-remote', '--tags', remote, `${TAG_PREFIX}*`).split('\n').filter(Boolean)) {
@@ -272,7 +252,6 @@ export function remoteTags(repo, remote) {
   return tags;
 }
 
-/** A pushed tag cannot move under the release-tags ruleset, so a remote tag that is not the one to push stops the plan. */
 export function tagPlan(records, remote) {
   const plan = { create: [], present: [] };
   for (const { tag, commit } of records.filter((record) => record.reproducible)) {
@@ -295,10 +274,8 @@ const GITHUB_URLS = [
   /^ssh:\/\/git@github\.com(?::\d+)?\/([\w.-]+\/[\w.-]+?)(?:\.git)?$/,
 ];
 
-/** A remote URL can carry a token, so every message prints it with the userinfo replaced. */
 const redact = (url) => url.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/]*@/i, '$1***@').replace(/^[^/:]+@/, '***@');
 
-/** The GitHub repository a remote URL names, so gh releases where git pushes, whatever `gh repo set-default` says. */
 export function githubRepo(url) {
   const repo = GITHUB_URLS.map((pattern) => pattern.exec(url)?.[1]).find((match) => match !== undefined);
   if (repo === undefined || repo.endsWith('.git')) throw new Error(`${redact(url)} is not a GitHub repository URL`);
@@ -307,13 +284,6 @@ export function githubRepo(url) {
 
 const isLocalPath = (url) => url.startsWith('file://') || !/^[^/]*:/.test(url);
 
-/**
- * The GitHub repository the remote's configured URL names, once git's own resolution shows the tags go there too.
- * A second URL, a pushurl and an insteadOf or pushInsteadOf rule can each send a push elsewhere, or make ls-remote read
- * another repository than the one pushed to. A rewrite to a local path is refused unless `allowLocalRemote` is set:
- * the tags then go to that path, and the check for a tag at another commit reads it, not GitHub, while
- * `gh release create --verify-tag` only asks GitHub whether the tag exists. Only the tests and the rehearsal set it.
- */
 export function releaseRepository(repo, remote, { allowLocalRemote = false } = {}) {
   const urls = (...args) => {
     try {
@@ -349,7 +319,6 @@ export function releaseRepository(repo, remote, { allowLocalRemote = false } = {
   return ghRepo;
 }
 
-/** A tag push is permanent, so gh must be able to release in the repository before the first one. */
 function checkCanRelease(gh, repo, ghRepo) {
   let canPush;
   try {
@@ -370,10 +339,6 @@ function hasRelease(gh, repo, ghRepo, tag) {
   }
 }
 
-/**
- * Every check runs before the first push: the release repository, each release's notes, each local tag that already
- * exists, and gh's push permission. A pushed tag is permanent, so a run that stops leaves nothing it would not push again.
- */
 export function push(repo, records, { remote = 'origin', gh = 'gh', log = () => {}, allowLocalRemote = false } = {}) {
   const ghRepo = releaseRepository(repo, remote, { allowLocalRemote });
   const table = packageTable(repo, 'HEAD');
@@ -463,7 +428,5 @@ function main(argv) {
   }
 }
 
-// A symlink in the path would make the two URLs differ and the script exit 0 without running. A process that only
-// imports this module has no file in argv[1].
 const entry = process.argv[1] && fs.existsSync(process.argv[1]) ? pathToFileURL(fs.realpathSync(process.argv[1])).href : undefined;
 if (import.meta.url === entry) process.exitCode = main(process.argv.slice(2));

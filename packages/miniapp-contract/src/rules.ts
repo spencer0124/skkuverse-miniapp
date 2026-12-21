@@ -1,6 +1,5 @@
 import type { Presentation } from '@skkuverse/miniapp/manifest';
 
-/** The spec heading each rule the runner enforces is defined under. */
 export const CONTRACT_RULES = {
   N1: 'page',
   N2: 'page',
@@ -13,7 +12,6 @@ export const CONTRACT_RULES = {
 
 export type ContractRule = keyof typeof CONTRACT_RULES;
 
-/** Which presentation each rule is held against, as the spec's For column says. */
 export const CONTRACT_APPLIES = {
   N1: 'shell',
   N2: 'shell',
@@ -32,14 +30,11 @@ export interface Finding {
 
 const SPEC_FILE = 'docs/reference/miniapp-spec.md';
 
-/** One finding as `--json` prints it: the shape `check --json` prints. */
 export interface JsonFinding {
-  /** The package the finding is about. */
   id: string;
   rule: ContractRule;
   level: Finding['level'];
   message: string;
-  /** The spec heading that defines the rule: the spec's path in this repository, then an anchor. */
   spec: string;
 }
 

@@ -1,13 +1,3 @@
-/**
- * SDSProvider — root provider for all SDS components.
- *
- * Replaces TDSProvider. No granite-js dependency.
- *
- * Usage:
- *   <SDSProvider colorPreference="light">
- *     <App />
- *   </SDSProvider>
- */
 import React, { type PropsWithChildren } from 'react';
 import type { ColorPreference } from '../foundation/colors';
 import { AdaptiveColorProvider } from './AdaptiveColorProvider';

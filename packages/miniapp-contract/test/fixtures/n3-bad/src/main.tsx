@@ -1,4 +1,3 @@
-/** Breaks N3: /about renders outside <MiniappRoot>. */
 import { createRoot } from 'react-dom/client';
 import { App, Haptic, Link } from '@skkuverse/miniapp';
 import { MiniappRoot } from '@skkuverse/miniapp/react';
@@ -51,5 +50,4 @@ createRoot(document.getElementById('root')!).render(
   ),
 );
 
-// A plain browser has no app to tell, which `ready()` reports by rejecting.
 App.ready().catch(() => {});

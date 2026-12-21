@@ -1,12 +1,3 @@
-/**
- * A doc never states a value the code owns by hand. `pnpm docs:gen` writes each such value, and the table of API
- * pages, from the code, the workflows and the manifests that own them, and this test fails when any file on disk
- * differs from what the generator would write now. That covers a stale committed value, a value edited by hand and a
- * value whose source changed, and it needs no git state, so a change that is only in the working tree fails too.
- *
- * The packages must be built first, because some parts read their output. `repo-checks#test` in turbo.json builds
- * the workspace packages this package depends on.
- */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -88,7 +79,6 @@ describe('the generated docs', () => {
   it('name the SDK function that sends each method', () => {
     assert.deepEqual(methodSenders('packages/miniapp/src/sdk/').get('haptic.impact'), ['Haptic.impact()']);
     assert.deepEqual(methodSenders('packages/miniapp/src/sdk/').get('app.ready'), ['App.ready()']);
-    // A game sends no method of its own, so the game helper has none to name.
     assert.deepEqual([...methodSenders('packages/miniapp/src/game/boot.ts').keys()], []);
   });
 

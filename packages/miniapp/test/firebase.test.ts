@@ -5,9 +5,6 @@ import { App, Backend } from '../src';
 import { createFakeHost, type FakeHost } from '../src/testing';
 import { firebaseEmulatorBackend } from '../src/testing/firebase';
 
-// The handler against a local HTTP server that speaks the callable protocol, the way the Functions emulator does:
-// a POST of { data }, and { result } or { error: { status, message } } back.
-
 interface Seen {
   method: string | undefined;
   url: string | undefined;
@@ -53,7 +50,6 @@ const json = (status: number, body: unknown) => (_request: IncomingMessage, resp
   response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
 };
 
-/** A page whose manifest lists `echo`, hosted with the emulator handler pointed at the local server. */
 async function page(options: { port?: number; id?: string } = {}) {
   host = createFakeHost({
     manifest: { id: options.id ?? 'demo', capabilities: ['backend'], backend: { kind: 'firebase', functions: ['echo'] } },

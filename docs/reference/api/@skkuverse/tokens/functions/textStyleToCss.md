@@ -11,8 +11,6 @@ audience: public
 
 > **textStyleToCss**(`style`): [`CssTextStyle`](../interfaces/CssTextStyle.md)
 
-Convert one React Native text token to CSS.
-
 ## Parameters
 
 ### style

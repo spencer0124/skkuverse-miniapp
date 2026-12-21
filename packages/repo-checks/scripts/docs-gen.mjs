@@ -1,8 +1,3 @@
-/**
- * `pnpm docs:gen` writes every generated part of the docs, and the API reference under docs/reference/api.
- * `pnpm docs:gen --check` writes nothing and exits 1 when any of it differs from what is on disk, which is what
- * test/docs-fresh.test.mjs runs. The packages must be built first, because some parts read their output.
- */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -18,7 +13,6 @@ export const UNFIXABLE = 'The generator cannot fix these. Edit the doc.';
 
 const API_DIR = 'docs/reference/api';
 
-/** The public name of each entry point, in the order the reference lists them. */
 const MODULES = {
   'miniapp/src': '@skkuverse/miniapp',
   'miniapp/src/protocol': '@skkuverse/miniapp/protocol',
@@ -39,8 +33,6 @@ export async function renderApi(out) {
     tsconfig: path.join(root, 'packages/repo-checks/tsconfig.typedoc.json'),
     out,
   });
-  // The frontmatter plugin writes the static keys from typedoc.json. The docs conventions also need a title, and a page
-  // is named after the entry point and the member it documents, so two members of one name stay apart.
   app.renderer.on(MarkdownPageEvent.BEGIN, (page) => {
     let top = page.model;
     while (top.parent !== undefined && top.parent.parent !== undefined) top = top.parent;
@@ -65,11 +57,6 @@ export async function renderApi(out) {
   if (app.logger.hasErrors()) throw new Error('TypeDoc could not write the API reference, listed above');
 }
 
-/**
- * TypeDoc writes a `@default` value as a `ts` fence, and the doc-code test compiles every `ts` fence under docs/. A bare
- * expression such as `false` or `'primary'` is no program, so the value goes inline. A default that spans lines would
- * need a fence, and there is none to turn: fail, so the choice is made on purpose.
- */
 function unfence(name, text) {
   const inline = text.replace(/^(#+ Default\n\n)```ts\n([^\n]+)\n```$/gm, (_whole, heading, value) => `${heading}\`${value}\``);
   if (/^```/m.test(inline)) throw new Error(`${API_DIR}/${name} holds a code fence that the doc-code test would compile. Teach unfence in docs-gen.mjs about it.`);
@@ -90,7 +77,6 @@ function readTree(dir) {
   return found;
 }
 
-/** What differs between the files on disk and what the generator would write, as `path: reason` lines. */
 export async function plan({ read = (file) => fs.readFileSync(path.join(root, file), 'utf8'), api = true } = {}) {
   const writes = new Map();
   const stale = [];
@@ -140,7 +126,6 @@ function apply(writes) {
 
 const lines = (items) => items.map((line) => `  ${line}`).join('\n');
 
-/** The message for a drift: the fix to run only when the generator can write one, the doc to edit for the rest. */
 export function report(stale, unfixable) {
   const sections = [];
   if (stale.length > 0) sections.push(`${STALE}\n${lines(stale)}`);
@@ -148,13 +133,11 @@ export function report(stale, unfixable) {
   return sections.join('\n');
 }
 
-/** What `--check` prints, or `null` when every generated part and the API reference match the code. */
 export async function check(options) {
   const { stale, unfixable } = await plan(options);
   return stale.length + unfixable.length > 0 ? report(stale, unfixable) : null;
 }
 
-/** Runs the command and returns its exit code. */
 export async function run(args, options) {
   const unknown = args.filter((arg) => arg !== '--check');
   if (unknown.length > 0) throw new Error(`unknown argument ${unknown.join(' ')}. The only option is --check.`);
@@ -171,9 +154,6 @@ export async function run(args, options) {
   return 1;
 }
 
-// Compare real paths as URLs: a space, a non-ASCII letter, `#` or `%` in the path, or a symlink, would otherwise make
-// the two differ and the script exit 0 without running. A process whose argv[1] is no file, such as one that imports
-// this module, is not the entry.
 function entryUrl() {
   if (process.argv[1] === undefined) return undefined;
   try {

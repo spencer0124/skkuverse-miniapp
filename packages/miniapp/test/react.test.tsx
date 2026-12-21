@@ -4,9 +4,6 @@ import { resolveCapabilities } from '../src/protocol';
 import { App, CampusMap, Haptic } from '../src';
 import { MiniappRoot, useIsInApp, useSupported } from '../src/react';
 
-// Server rendering needs no DOM. The layout effect that sets CSS variables
-// does not run here, which is fine: these cases are about what renders.
-
 function Probe() {
   return <span>{useIsInApp() ? 'in-app' : 'browser'}</span>;
 }

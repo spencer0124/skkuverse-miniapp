@@ -3,9 +3,6 @@ import { Ads, App, MiniappError, type RewardOutcome } from '../src';
 import { ACK_TIMEOUT_MS, parseRewardOutcome, PLACEMENT_PATTERN, REWARD_DECLINES } from '../src/protocol';
 import { createFakeHost, type FakeHost, type FakeHostOptions } from '../src/testing';
 
-// The page and the app meet through the fake host, which runs the app's real bootstrap and parses what the page posts.
-// Each case gets a window of its own: the transport keeps its state per window.
-
 type Page = EventTarget & Record<string, unknown>;
 let win: Page;
 let hosts: FakeHost[];
@@ -22,13 +19,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** How the host's ads behave in a case: the `ads.showRewarded` handler, and the placements with an ad loaded. */
 interface Ads {
   showRewarded?(params: { placement: string }): RewardOutcome | Promise<RewardOutcome>;
   available?: Readonly<Record<string, boolean>>;
 }
 
-/** The app hosting a page that declares `ads.rewarded`, and the page past its handshake unless it says not. */
 async function inApp(ads: Ads = {}, options: FakeHostOptions = {}, { readied = true }: { readied?: boolean } = {}) {
   const { showRewarded } = ads;
   const host = createFakeHost({
@@ -48,7 +43,6 @@ const GRANT: RewardOutcome = { granted: true, rewardId: 'test-reward-1' };
 const hostSaid = (host: FakeHost) => host.log.flatMap((entry) => (entry.from === 'host' ? [entry.event] : []));
 const posted = (host: FakeHost, method: string) => host.methods().filter((name) => name === method).length;
 
-/** How a promise settled, read without awaiting it, so a test can ask "not yet" at a given time. */
 const watch = (promise: Promise<unknown>) => {
   const seen: { done: boolean; value?: unknown; error?: unknown } = { done: false };
   promise.then(
@@ -244,7 +238,6 @@ describe('Ads.showRewarded', () => {
 });
 
 describe('Ads.showRewarded, with an ad already waiting', () => {
-  /** An ad that ends when the test says so: the host holds it open. */
   function slowAd() {
     const ends: ((outcome: RewardOutcome) => void)[] = [];
     const showRewarded = vi.fn(() => new Promise<RewardOutcome>((resolve) => ends.push(resolve)));
@@ -628,7 +621,6 @@ describe('Ads availability', () => {
 });
 
 describe('Ads availability, around an ad the host shows', () => {
-  /** An ad that ends when the test says so. */
   function slowAd() {
     let end!: (outcome: RewardOutcome) => void;
     return { showRewarded: () => new Promise<RewardOutcome>((resolve) => (end = resolve)), finish: (outcome: RewardOutcome) => end(outcome) };

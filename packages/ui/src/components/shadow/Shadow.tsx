@@ -1,20 +1,6 @@
-/**
- * Shadow — shadow presets and the useShadow hook.
- *
- * Converted from skkuverse-app `packages/sds/src/components/shadow/Shadow.tsx`.
- * React Native splits a shadow across four iOS properties plus an Android
- * `elevation`; CSS states the whole thing in one `boxShadow`, so the platform
- * branch disappears.
- *
- * Usage:
- *   <Shadow shadow="medium"><div>...</div></Shadow>
- *   const style = useShadow('strong');
- */
 import React, { type CSSProperties, type ReactNode } from 'react';
 import { toBoxShadow, mergeStyles, type Style } from '../../internal/style';
 import { useColorScheme } from '../../internal/useColorScheme';
-
-// ── Shadow Config ──
 
 export interface ShadowConfig {
   color?: string;
@@ -34,8 +20,6 @@ const shadowPresets: Record<ShadowPreset, ShadowConfig> = {
   medium: { color: '#000000', radius: 10, opacity: 0.1, offset: { x: 0, y: 2 } },
   strong: { color: '#000000', radius: 20, opacity: 0.15, offset: { x: 0, y: 4 } },
 };
-
-// ── useShadow ──
 
 function resolveColor(config: ShadowConfig, isDark: boolean): string {
   if (isDark && config.darkColor) return config.darkColor;
@@ -58,8 +42,6 @@ export function useShadow(shadow: ShadowPreset | ShadowConfig): CSSProperties {
     ),
   };
 }
-
-// ── Shadow Component ──
 
 export interface ShadowProps {
   shadow?: ShadowPreset | ShadowConfig;

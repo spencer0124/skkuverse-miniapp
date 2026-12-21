@@ -9,10 +9,6 @@ audience: public
 
 # Interface: MiniappRootProps
 
-React bindings. Wrap the app in `MiniappRoot`; the hooks throw outside it.
-Nothing here imports `@skkuverse/ui` — the SDS-styled components are in
-`@skkuverse/miniapp/react/ui`.
-
 ## Properties
 
 ### browser?

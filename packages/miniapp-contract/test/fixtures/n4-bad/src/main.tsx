@@ -1,4 +1,3 @@
-/** Breaks N4 twice: it fetches from an origin .env.production does not name, and asks to send cookies with it. */
 import { useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App, Haptic, Link } from '@skkuverse/miniapp';
@@ -51,5 +50,4 @@ createRoot(document.getElementById('root')!).render(
   </MiniappRoot>,
 );
 
-// A plain browser has no app to tell, which `ready()` reports by rejecting.
 App.ready().catch(() => {});

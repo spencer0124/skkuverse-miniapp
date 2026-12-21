@@ -208,9 +208,6 @@ audience: public
 
 > **ParagraphFontWeight** = `"regular"` \| `"medium"` \| `"semibold"` \| `"bold"`
 
-The web system's weight vocabulary. Narrower than SDS's `FontWeightKeys`, and
-spelled `semibold` rather than `semiBold`.
-
 ***
 
 ### ProgressBarSize
@@ -264,8 +261,6 @@ spelled `semibold` rather than `semiBold`.
 ### Style
 
 > **Style** = `CSSProperties` \| `false` \| `null` \| `undefined`
-
-A style value in the shape components accept: nullable and nestable.
 
 ***
 
@@ -465,8 +460,6 @@ A style value in the shape components accept: nullable and nestable.
 
 > `const` **colorSeeds**: `object`
 
-Default seed colors for the theme system
-
 #### Type Declaration
 
 ##### danger
@@ -523,8 +516,6 @@ Default seed colors for the theme system
 
 > **AlertButton**: (`__namedParameters`) => `Element` = `DialogButton`
 
-The single button of an Alert.
-
 ###### Parameters
 
 ###### \_\_namedParameters
@@ -538,9 +529,6 @@ The single button of an Alert.
 ##### CancelButton
 
 > **CancelButton**: (`__namedParameters`) => `Element` = `DialogButton`
-
-The left button of a Confirm. Labelled 닫기 rather than 취소 by convention:
-"취소" reads as cancelling the user's work rather than dismissing the box.
 
 ###### Parameters
 
@@ -636,27 +624,17 @@ The left button of a Confirm. Labelled 닫기 rather than 취소 by convention:
 
 > `const` **FONT\_FAMILY**: `"WantedSans"` = `'WantedSans'`
 
-Default font family
-
 ***
 
 ### fontFamilyByWeight
 
 > `const` **fontFamilyByWeight**: `Record`\<[`FontWeightKeys`](#fontweightkeys), `string`\>
 
-Platform-specific font family map for font weights.
-On iOS, RN uses fontWeight directly. On Android, we may need specific font files.
-
 ***
 
 ### fontWeightMap
 
 > `const` **fontWeightMap**: `object`
-
-SDS Typography Foundation — bridges SdsTypo to the TDS typography key system.
-
-TDS uses string keys like 't1', 't2', ... 't7' + sub-types 'st1'–'st13'.
-SDS maps these to the existing SdsTypo tokens.
 
 #### Type Declaration
 
@@ -713,10 +691,6 @@ SDS maps these to the existing SdsTypo tokens.
 ### HAIRLINE
 
 > `const` **HAIRLINE**: `1` = `1`
-
-React Native's `StyleSheet.hairlineWidth` is the thinnest line the device can
-draw. The browser equivalent is one CSS pixel, which a high-density display
-already renders as a sub-pixel line.
 
 ***
 
@@ -1103,9 +1077,6 @@ already renders as a sub-pixel line.
 ### typographyMap
 
 > `const` **typographyMap**: `Record`\<[`TypographyKeys`](#typographykeys), [`TypographyStyle`](interfaces/TypographyStyle.md)\>
-
-TDS typography → fontSize/lineHeight map.
-Values from @toss/tds-typography fixed sizes.
 
 ## Functions
 

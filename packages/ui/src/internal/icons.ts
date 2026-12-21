@@ -1,16 +1,3 @@
-/**
- * The Phosphor glyphs the components in this package draw.
- *
- * Same icon family as the React Native app, which uses `phosphor-react-native`.
- * `@phosphor-icons/react` is the same project's React build, and as of 2.1.x it
- * shares the API: the `*Icon` suffix, and `size` / `weight` / `color` props with
- * the same `IconWeight` union. So an icon reads the same in either codebase.
- *
- * Imported by their per-icon paths rather than from the package barrel. The
- * barrel re-exports over 1,500 icons; production builds tree-shake that away,
- * but a dev server transforms every one of them on first load. `./dist/csr/*`
- * is a documented entry in the package's own exports map.
- */
 export { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
 export { CaretLeftIcon } from '@phosphor-icons/react/dist/csr/CaretLeft';
 export { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';

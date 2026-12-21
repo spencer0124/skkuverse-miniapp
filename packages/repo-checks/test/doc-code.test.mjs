@@ -1,22 +1,3 @@
-/**
- * Every TypeScript example in the docs compiles against the built packages, so a doc that drifts from the API
- * fails here, and an agent that copies an example gets code that typechecks.
- *
- * typescript-docs-verifier compiles each `ts`, `tsx` and `typescript` fence on its own, and swaps an import of the
- * package it runs in for that package's `exports` entry. It reads the package it runs in from the working
- * directory, and that package needs an `exports` field and a tsconfig. packages/miniapp has both and holds
- * @skkuverse/ui and @skkuverse/tokens as dependencies, so one run there covers every document that imports them.
- * packages/ui gets its own run, because its README imports its own entry. packages/cli and packages/miniapp-contract
- * have no `exports`, so the verifier cannot run there, and the coverage case holds every document no run covers,
- * those two packages' and the generated changelogs and changesets among them, to no such fence. A third case finds
- * openers the verifier skips, such as `ts{2}` or `~~~ts`, with a scan written separately from the verifier's own.
- *
- * A snippet must be complete. `import.meta.env` is declared by Vite, which no workspace package here depends on,
- * so a snippet does not use it.
- *
- * The packages must be built first. `repo-checks#test` in turbo.json builds the workspace packages this package
- * depends on.
- */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -29,13 +10,9 @@ const root = path.join(import.meta.dirname, '../../..');
 
 const IGNORE_MARKER = 'ts-docs-verifier:ignore';
 
-// What the verifier compiles: three backticks, one of its three language names, nothing else on the line.
 const COMPILED_OPENER = /^[ \t]*```(?:typescript|tsx?)\r?$/i;
-// Anything that reads as a TypeScript fence to a human or to GitHub, however it is spelled. Written on its own, so a
-// spelling the verifier skips is still found here.
 const ANY_TS_OPENER = /^[ \t]*(?:`{3,}|~{3,})[ \t]*(?:typescript|tsx?|mts|cts)\b/i;
 
-// Which documents each run compiles. A path ending in `/` is a directory prefix.
 const RUNS = [
   { cwd: 'packages/miniapp', covers: ['docs/', 'README.md', 'packages/miniapp/README.md', 'packages/tokens/README.md'] },
   { cwd: 'packages/ui', covers: ['packages/ui/README.md'] },

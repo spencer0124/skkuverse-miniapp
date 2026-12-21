@@ -1,17 +1,9 @@
-/**
- * A message panel for an example that runs on the fake host. It reads the
- * host's log and lists each message, in either direction, as it arrives. It is
- * plain DOM and imports nothing, so a React page and a canvas game both mount
- * it, and no second copy of React can end up in a page.
- */
-
 export type Direction = 'page-to-app' | 'app-to-page';
 
 export interface PanelEntry {
   direction: Direction;
   method: string;
   params: unknown;
-  /** Milliseconds from the panel's mount to the poll that first saw the entry. */
   at: number;
 }
 
@@ -33,12 +25,10 @@ export const METHOD_NOTES: Record<string, MethodNote> = {
   ack: { label: 'The app says it took a request and started the work.' },
 };
 
-/** The structural subset of a fake host log entry that the panel reads. */
 export type LogEntry =
   | { from: 'page'; raw: string; message: { method: string; params?: unknown } | { cancel: unknown } | null }
   | { from: 'host'; event: string; data: unknown };
 
-/** The structural subset of the fake host that the panel uses. */
 export interface PanelHost {
   readonly log: readonly LogEntry[];
   visibility(visible: boolean): void;
@@ -53,25 +43,17 @@ export function toPanelEntry(entry: LogEntry, at: number): PanelEntry {
 
 export interface SheetSpec {
   title: string;
-  /** A line under the title, such as the address or place the page asked for. */
   detail?: string;
   action?: { label: string; run(): void };
-  /** The label of a button that closes the sheet. */
   dismiss?: string;
 }
 
 export interface PanelOptions {
-  /** The phone frame. It receives the shake class and holds the sheet and the toast. */
   frame: HTMLElement;
-  /** Where the panel draws itself. */
   panel: HTMLElement;
-  /** Null when the page runs with no host. */
   host: PanelHost | null;
-  /** What a `sheet` or `map` effect shows for an entry. */
   sheet?: (entry: PanelEntry) => SheetSpec | null;
-  /** Methods that close the sheet when they appear. */
   closeSheetOn?: readonly string[];
-  /** The panel drops its oldest entries past this many. */
   maxEntries?: number;
 }
 
@@ -147,7 +129,6 @@ export function mountHostPanel(options: PanelOptions): PanelHandle {
     });
     controls.append(button);
   }
-  // On a phone the list sits below the fold, so the newest message also shows in a bar that stays in view beside the frame.
   const latest = el('div', 'hp-latest');
   latest.setAttribute('aria-hidden', 'true');
   latest.hidden = true;
@@ -246,7 +227,6 @@ export function mountHostPanel(options: PanelOptions): PanelHandle {
     }
   };
 
-  // The fake host announces its own events, such as the ones it held until app.ready, to no one, so the log is polled.
   const interval = setInterval(poll, POLL_MS);
   poll();
 

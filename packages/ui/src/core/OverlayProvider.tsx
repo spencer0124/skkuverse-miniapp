@@ -1,10 +1,3 @@
-/**
- * Overlay Provider — portal system for Dialog, Toast, BottomSheet.
- *
- * Usage:
- *   const overlay = useOverlay();
- *   overlay.open(({ isOpen, close }) => <AlertDialog ... />);
- */
 import React, {
   createContext,
   useCallback,

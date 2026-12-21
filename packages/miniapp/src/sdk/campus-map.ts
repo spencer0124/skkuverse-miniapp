@@ -2,7 +2,6 @@ import { isCallable, notify } from '../transport';
 
 /**
  * The app's campus map. Needs the `map` capability.
- * WHY: `CampusMap`, not `Map`, which `import { Map }` would shadow in the importing page.
  */
 export const CampusMap = {
   /**

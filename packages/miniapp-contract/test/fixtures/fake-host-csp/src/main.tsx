@@ -1,8 +1,6 @@
 import { Ads, App, Backend } from '@skkuverse/miniapp';
 import { createFakeHost } from '@skkuverse/miniapp/testing';
 
-// A page that brings its own host: the fake host installs before the page asks for anything, and everything crosses
-// as the app's JSON. The test serves it under `default-src 'self'`, which allows no `eval` and no inline script.
 const host = createFakeHost({
   manifest: { id: 'csp', presentation: 'game', capabilities: ['backend', 'ads.rewarded'], backend: { kind: 'firebase', functions: ['echo'] } },
   handlers: {

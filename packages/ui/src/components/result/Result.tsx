@@ -1,12 +1,3 @@
-/**
- * Result — full-screen outcome screen.
- *
- * A figure, a title, an optional description, and one or more actions.
- *
- * Usage:
- *   <Result figure={<CheckCircleIcon size={64} weight="fill" />} title="보냈어요"
- *           button={<Result.Button onClick={done}>확인</Result.Button>} />
- */
 import React, { type ReactNode } from 'react';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';

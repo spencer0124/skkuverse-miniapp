@@ -1,4 +1,3 @@
-/** Breaks N1: the link to the site is a plain anchor, so inside the app it leaves the page without link.open. */
 import { createRoot } from 'react-dom/client';
 import { App, Haptic, Link } from '@skkuverse/miniapp';
 import { MiniappRoot } from '@skkuverse/miniapp/react';
@@ -45,5 +44,4 @@ createRoot(document.getElementById('root')!).render(
   </MiniappRoot>,
 );
 
-// A plain browser has no app to tell, which `ready()` reports by rejecting.
 App.ready().catch(() => {});

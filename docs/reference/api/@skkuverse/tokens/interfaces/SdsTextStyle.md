@@ -9,12 +9,7 @@ audience: public
 
 # Interface: SdsTextStyle
 
-SDS Typography Tokens — TDS 7+5 level system.
-
-lineHeight is absolute px (not a ratio) — matching Flutter's absolute numerators.
-Weight override pattern: `{ ...SdsTypo.t5, fontWeight: '700' }` (idiomatic RN spread).
-
-Flutter source: lib/design/sds_typo.dart
+lineHeight is absolute px (not a ratio).
 
 ## Properties
 

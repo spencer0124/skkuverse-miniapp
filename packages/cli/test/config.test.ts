@@ -8,7 +8,6 @@ import { entryOf, findRoot, hostFor, loadConfig } from '../src/config.ts';
 const scratch = mkdtempSync(join(tmpdir(), 'miniapp-cli-config-test-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
 
-/** A folder that holds a deploy.config.json, with `inner` nested below it. */
 function repo(inner: string): { root: string; start: string } {
   const root = mkdtempSync(join(scratch, 'root-'));
   writeFileSync(join(root, 'deploy.config.json'), '{"apps":{}}');

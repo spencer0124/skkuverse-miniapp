@@ -1,28 +1,3 @@
-/**
- * ListRow — the list item.
- *
- * Built to the @toss/tds-mobile v2 contract: `left` / `contents` / `right`
- * slots, `withTouchEffect`, and `ListRow.Texts` for the text block.
- *
- * `Texts` takes upstream's `type` string, and rather than enumerating its two
- * dozen values this parses it: `Right?` decides alignment and the leading digit
- * decides how many lines render. That covers every value upstream defines,
- * including ones added later.
- *
- * What it does not reproduce: the trailing letter (`TypeA`…`TypeF`) selects a
- * different emphasis per line upstream, and this applies one scheme to all of
- * them — top prominent, lower lines muted. Getting the letters right needs the
- * per-variant table, which is not in the indexed docs. `List` and the
- * imperative `shine` / `blink` refs are also not built.
- *
- * Usage:
- *   <ListRow
- *     left={<ListRow.AssetIcon>{<BankIcon />}</ListRow.AssetIcon>}
- *     contents={<ListRow.Texts type="2RowTypeA" top="스꾸버스" bottom="방금" />}
- *     right={<Button size="small">열기</Button>}
- *     onClick={open}
- *   />
- */
 import React, { useState, type ReactNode } from 'react';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
@@ -101,8 +76,6 @@ function ListRowRoot({
   );
 }
 
-// ── Texts ──
-
 export interface ListRowTextsProps {
   /** e.g. `1RowTypeA`, `2RowTypeB`, `Right2RowTypeA`. */
   type: string;
@@ -158,8 +131,6 @@ function ListRowTexts({ type, top, middle, bottom, marginTop }: ListRowTextsProp
     </span>
   );
 }
-
-// ── AssetIcon ──
 
 export interface ListRowAssetIconProps {
   children: ReactNode;

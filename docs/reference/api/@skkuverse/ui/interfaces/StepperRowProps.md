@@ -21,8 +21,6 @@ audience: public
 
 > `optional` **done?**: `boolean`
 
-Marks the step as finished.
-
 ***
 
 ### isLast?
@@ -56,8 +54,6 @@ Stops the connector line below this row.
 ### step
 
 > **step**: `number`
-
-The number in the circle.
 
 ***
 

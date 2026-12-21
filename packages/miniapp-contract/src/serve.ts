@@ -37,7 +37,6 @@ interface HeaderRule {
   headers: [string, string][];
 }
 
-/** A `_headers` file: a path pattern on its own line, then its headers indented under it. */
 function parseHeaders(text: string): HeaderRule[] {
   const rules: HeaderRule[] = [];
   for (const line of text.split('\n')) {
@@ -58,7 +57,6 @@ function matches(pattern: string, path: string): boolean {
   return new RegExp(`^${source}$`).test(path);
 }
 
-/** The rewrites of a `_redirects` file that answer 200: `<from> <to> 200`. */
 function parseRewrites(text: string): { from: string; to: string }[] {
   return text
     .split('\n')
@@ -67,7 +65,6 @@ function parseRewrites(text: string): { from: string; to: string }[] {
     .map(([from, to]) => ({ from: from!, to: to! }));
 }
 
-/** The headers and rewrites `ship` writes for a package of this presentation and backend. */
 function platformRules(kind: PageKind): { headers: HeaderRule[]; rewrites: { from: string; to: string }[] } {
   const { _headers, _redirects } = platformFiles(kind);
   return { headers: parseHeaders(_headers), rewrites: parseRewrites(_redirects) };

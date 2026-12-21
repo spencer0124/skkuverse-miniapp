@@ -1,13 +1,3 @@
-/**
- * Border — divider/spacer component.
- *
- * Converted from skkuverse-app `packages/sds/src/components/border/Border.tsx`.
- *
- * Types:
- *   'full'      — hairline, full width
- *   'padding24' — hairline, 24px horizontal padding
- *   'height16'  — 16px height spacer (no line)
- */
 import React, { type HTMLAttributes } from 'react';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { HAIRLINE, mergeStyles } from '../../internal/style';
@@ -45,7 +35,6 @@ export default function Border({
     <div
       style={mergeStyles(
         { height: HAIRLINE, backgroundColor: adaptive.grey200 },
-        // React Native's marginHorizontal has no CSS shorthand of its own.
         type === 'padding24' && { marginLeft: 24, marginRight: 24 },
         style,
       )}

@@ -1,4 +1,3 @@
-/** A game that keeps every rule the runner holds a game to: it boots through bootGame, posts only what the app accepts, and leaves nothing. */
 import { Haptic } from '@skkuverse/miniapp';
 import { bootGame } from '@skkuverse/miniapp/game';
 

@@ -1,7 +1,3 @@
-/**
- * The packages the tests check: one for each presentation, built and
- * installed as `pnpm install` and `vite build` leave them, and passing every rule.
- */
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
@@ -53,7 +49,6 @@ export function write(dir: string, files: Record<string, string | null>): void {
   }
 }
 
-/** A shell package that passes every rule, with `files` overriding or (null) deleting paths. */
 export function shellPackage(scratch: string, id: string, files: Record<string, string | null> = {}, manifest: object = shellManifest(id)): string {
   const dir = join(mkdtempSync(join(scratch, 'shell-')), id);
   const text = JSON.stringify(manifest);
@@ -79,7 +74,6 @@ export function shellPackage(scratch: string, id: string, files: Record<string, 
   return dir;
 }
 
-/** A game package that passes every rule, with `files` overriding or (null) deleting paths. */
 export function gamePackage(scratch: string, id: string, files: Record<string, string | null> = {}, manifest: object = gameManifest(id)): string {
   const dir = join(mkdtempSync(join(scratch, 'game-')), id);
   const text = JSON.stringify(manifest);

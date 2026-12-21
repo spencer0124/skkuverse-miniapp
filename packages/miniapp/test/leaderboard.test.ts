@@ -2,9 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App, Leaderboard, MiniappError } from '../src';
 import { createFakeHost, type FakeHost, type FakeHostOptions } from '../src/testing';
 
-// The page and the app meet through the fake host, which runs the app's real bootstrap and parses what the page posts.
-// Each case gets a window of its own: the transport keeps its state per window.
-
 type Page = EventTarget & Record<string, unknown>;
 let win: Page;
 let hosts: FakeHost[];

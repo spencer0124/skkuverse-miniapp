@@ -1,18 +1,3 @@
-/**
- * CSS adapter for the vendored design tokens.
- *
- * The token files are byte copies of React Native source, registered as
- * contracts in the umbrella's `contracts/manifest.json`. Editing them here
- * turns CI red, so every unit conversion the browser needs lives in this file
- * instead.
- *
- * Two shape differences matter:
- *   - `fontSize`, `lineHeight`, spacing and radius are unitless numbers meaning
- *     px. CSS needs the unit.
- *   - `fontWeight` is already a numeric string, which CSS accepts unchanged.
- *
- * `SdsColors` needs no adapter: hex and `rgba()` strings are valid CSS.
- */
 import { SdsRadius } from './radius';
 import { SdsSpacing } from './spacing';
 import { SdsTypo, type SdsTextStyle } from './typography';
@@ -33,7 +18,6 @@ function toPxScale<T extends Record<string, number>>(scale: T): PxScale<T> {
   ) as PxScale<T>;
 }
 
-/** Convert one React Native text token to CSS. */
 export function textStyleToCss(style: SdsTextStyle): CssTextStyle {
   return {
     fontFamily: style.fontFamily,

@@ -1,13 +1,3 @@
-/**
- * TextButton — text-only button with arrow/underline/clear variants.
- *
- * Built to the @toss/tds-mobile v2 contract, where the size scale is a
- * t-shirt scale and `size` is required. SDS took a `typography` key instead;
- * v2 renamed it, so this maps size onto the same token scale.
- *
- * Usage:
- *   <TextButton size="medium" variant="arrow" onClick={openDetail}>더보기</TextButton>
- */
 import React, { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
@@ -18,14 +8,13 @@ import type { ParagraphFontWeight } from '../paragraph/Paragraph';
 export type TextButtonSize = 'xsmall' | 'small' | 'medium' | 'large' | 'xlarge' | 'xxlarge';
 export type TextButtonVariant = 'arrow' | 'underline' | 'clear';
 
-/** The t-shirt scale mapped onto the shared typography tokens. */
 const sizeToTypography: Record<TextButtonSize, TypographyKeys> = {
-  xsmall: 't7',   // 13
-  small: 'st11',  // 14
-  medium: 't6',   // 15
-  large: 'st10',  // 16
-  xlarge: 't5',   // 17
-  xxlarge: 'st9', // 18
+  xsmall: 't7',
+  small: 'st11',
+  medium: 't6',
+  large: 'st10',
+  xlarge: 't5',
+  xxlarge: 'st9',
 };
 
 const weightValue: Record<ParagraphFontWeight, string> = {

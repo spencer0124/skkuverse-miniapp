@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-/**
- * The miniapp CLI. It works on a repository of packages: the nearest folder at
- * or above the working directory that holds `deploy.config.json`, or the one
- * `--root` names. A `check --dir` of a package needs neither. `USAGE` lists the
- * commands. `check --dir` is for a package outside apps/, such as a club's
- * submission, and `ship` reads the presentation and the backend from the
- * package's manifest.
- */
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { checkApp } from './check.ts';

@@ -1,20 +1,3 @@
-/**
- * BottomSheet — panel that rises from the bottom edge.
- *
- * A DOM implementation. The React Native original wrapped
- * `@gorhom/bottom-sheet`, which exists to solve problems the browser does not
- * have: it reimplements scrolling, gesture handling and a backdrop that the
- * platform already provides. Here the sheet is a positioned element with a
- * transform transition, and the content scrolls because it is a scroll
- * container.
- *
- * Usage:
- *   <BottomSheet open={open} onClose={close}>
- *     <BottomSheet.Header>보낼 사람</BottomSheet.Header>
- *     …
- *     <BottomSheet.CTA onClick={submit}>보내기</BottomSheet.CTA>
- *   </BottomSheet>
- */
 import React, { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { SdsColors } from '@skkuverse/tokens';
@@ -56,15 +39,12 @@ function BottomSheetRoot({
     if (!mounted) return;
     const id = setTimeout(() => setMounted(false), EXIT_MS);
     return () => clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   useEffect(() => {
     if (!open || typeof document === 'undefined') return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose?.(); };
     document.addEventListener('keydown', onKey);
-    // A sheet over a scrolling page lets the page scroll behind it, which reads
-    // as the sheet being stuck.
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
@@ -121,8 +101,6 @@ function BottomSheetRoot({
   );
 }
 
-// ── Header ──
-
 export interface BottomSheetHeaderProps {
   children: ReactNode;
   description?: ReactNode;
@@ -161,8 +139,6 @@ function BottomSheetHeader({ children, description }: BottomSheetHeaderProps) {
     </div>
   );
 }
-
-// ── CTA ──
 
 function BottomSheetCTA(props: Omit<ButtonProps, 'display'>) {
   return (

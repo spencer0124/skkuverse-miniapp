@@ -9,7 +9,6 @@ const normal = (url: string) => {
   }
 };
 
-/** `rule` is N1 for a shell page and N6 for a game, which the spec holds to the same thing. */
 export function judgeN1(visits: readonly Visit[], rule: 'N1' | 'N6'): Finding[] {
   const findings: Finding[] = [];
   const reported = new Set<string>();

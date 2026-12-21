@@ -1,6 +1,3 @@
-/**
- * Typography Provider — provides resolved typography map to components.
- */
 import React, { createContext, useContext, useMemo, type PropsWithChildren } from 'react';
 import { typographyMap, type TypographyKeys, type TypographyStyle } from '../foundation/typography';
 
@@ -17,8 +14,6 @@ const defaultValue: TypographyTheme = {
 const TypographyContext = createContext<TypographyTheme>(defaultValue);
 
 export function TypographyProvider({ children }: PropsWithChildren) {
-  // For now, use the fixed typography map.
-  // Font scaling support can be added later.
   const value = useMemo<TypographyTheme>(() => defaultValue, []);
 
   return (

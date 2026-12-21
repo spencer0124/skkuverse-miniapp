@@ -48,5 +48,4 @@ createRoot(document.getElementById('root')!).render(
   </MiniappRoot>,
 );
 
-// A plain browser has no app to tell, which `ready()` reports by rejecting.
 App.ready().catch(() => {});

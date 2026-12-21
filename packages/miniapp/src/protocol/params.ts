@@ -3,12 +3,6 @@ import { FUNCTION_NAME_PATTERN } from './callable';
 import { parseShellPatch, type ShellPatch } from './shell';
 
 /**
- * The params of each method and the guard that validates them. A guard returns
- * the params rebuilt from their declared fields, or null; `methods.ts` names
- * each one in the registry.
- */
-
-/**
  * `light`, `medium`, `heavy`, `soft` and `rigid` are impact taps. `error` is a
  * short, hard tap for a slip, not the notification pattern, which is too long
  * to repeat. `success` is that notification pattern, for a moment that comes

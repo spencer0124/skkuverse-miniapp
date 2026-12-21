@@ -39,7 +39,6 @@ export interface GameHandlers {
 
 export type BootOptions = ReadyOptions;
 
-/** Run a handler on its own: one that throws does not keep the next from running, and its error surfaces on a microtask. */
 function isolated(call: () => void): void {
   try {
     call();
@@ -84,15 +83,10 @@ export function bootGame(handlers: GameHandlers, options: BootOptions = {}): () 
   const offBack = handlers.onBack ? App.subscribe('app.back', () => isolated(() => handlers.onBack?.())) : undefined;
   const offReady = handlers.onReady ? onReadyChange(() => isolated(() => handlers.onReady?.())) : undefined;
 
-  // WHY: the fake host and a real one deliver the events they held the moment they hear `app.ready`, and a handler
-  // that names a `const` declared below this call would reach it before it exists. A macrotask or `DOMContentLoaded`
-  // is no safer: the browser fires both while a module that awaits at its top level is still suspended (measured in
-  // Chromium 158).
   queueMicrotask(() => {
     if (stopped) return;
     asked = true;
     App.ready(options).catch((error: unknown) => {
-      // No host is the page in a browser, and the SDK keeps looking. Any other failure is the handshake breaking.
       if (!(error instanceof MiniappError && error.code === 'unsupported')) surface(error);
     });
   });

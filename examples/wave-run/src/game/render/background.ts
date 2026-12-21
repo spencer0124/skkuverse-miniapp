@@ -3,8 +3,6 @@ import { nextRandom } from '../rng';
 import type { Layout } from './layout';
 import { BRAND, CROWD, FIELD, GROUND_LINE, LIGHT_DOT, SKY, SKYLINE, SKYLINE_DETAIL, phase } from './palette';
 
-// ── Sky ──
-
 export function drawSky(ctx: CanvasRenderingContext2D, L: Layout, night: number): void {
   const g = ctx.createLinearGradient(0, 0, 0, L.groundY);
   g.addColorStop(0, phase({ day: SKY.day.top, night: SKY.night.top }, night));
@@ -13,17 +11,12 @@ export function drawSky(ctx: CanvasRenderingContext2D, L: Layout, night: number)
   ctx.fillRect(0, 0, L.w, L.groundY);
 }
 
-// ── 빛의 물결: the poster's lights gathering into a green wave ──
-
 export interface Dot {
   band: number;
-  /** Position along the band, 0–1. */
   u: number;
-  /** In art pixels. */
   size: 1 | 2;
   twinkle: number;
   rate: number;
-  /** Scatter off the band's centre line, -1–1. */
   jitter: number;
 }
 
@@ -93,11 +86,8 @@ export function drawLightWaves(
   ctx.globalAlpha = 1;
 }
 
-// ── Festival skyline: booths and the main stage on the horizon ──
-
 const SKYLINE_TILE = 640;
 
-/** Staircase roof, so the booths stay pixel-shaped at any scale. */
 function tent(ctx: CanvasRenderingContext2D, x: number, base: number, u: number, w: number, h: number, detail: string, body: string): void {
   ctx.fillStyle = body;
   ctx.fillRect(x, base - h * u, w * u, h * u);
@@ -123,16 +113,15 @@ function stage(
 ): void {
   const w = 150;
   ctx.fillStyle = body;
-  ctx.fillRect(x, base - 14 * u, w * u, 14 * u); // deck
-  ctx.fillRect(x + 6 * u, base - 84 * u, 6 * u, 84 * u); // truss towers
+  ctx.fillRect(x, base - 14 * u, w * u, 14 * u);
+  ctx.fillRect(x + 6 * u, base - 84 * u, 6 * u, 84 * u);
   ctx.fillRect(x + (w - 12) * u, base - 84 * u, 6 * u, 84 * u);
-  ctx.fillRect(x + 6 * u, base - 84 * u, (w - 12) * u, 6 * u); // top beam
+  ctx.fillRect(x + 6 * u, base - 84 * u, (w - 12) * u, 6 * u);
   ctx.fillStyle = detail;
-  ctx.fillRect(x + 16 * u, base - 40 * u, 14 * u, 26 * u); // speakers
+  ctx.fillRect(x + 16 * u, base - 40 * u, 14 * u, 26 * u);
   ctx.fillRect(x + (w - 30) * u, base - 40 * u, 14 * u, 26 * u);
   for (let i = 0; i < 12; i++) ctx.fillRect(x + (9 + i * 6) * u, base - 82 * u, 2 * u, 2 * u);
 
-  // The night show: beams sweep from the lighting rig.
   if (night <= 0) return;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -171,7 +160,7 @@ export function drawSkyline(ctx: CanvasRenderingContext2D, L: Layout, night: num
     tent(ctx, x0 + 90 * u, base, u, 48, 16, detail, body);
     stage(ctx, x0 + 190 * u, base, u, body, detail, night, t);
     ctx.fillStyle = body;
-    ctx.fillRect(x0 + 370 * u, base - 56 * u, 2 * u, 56 * u); // light pole
+    ctx.fillRect(x0 + 370 * u, base - 56 * u, 2 * u, 56 * u);
     ctx.fillStyle = night > 0.5 ? BRAND.lime2 : detail;
     ctx.fillRect(x0 + 366 * u, base - 60 * u, 10 * u, 4 * u);
     tent(ctx, x0 + 400 * u, base, u, 60, 20, detail, body);
@@ -179,8 +168,6 @@ export function drawSkyline(ctx: CanvasRenderingContext2D, L: Layout, night: num
     tent(ctx, x0 + 560 * u, base, u, 48, 22, detail, body);
   }
 }
-
-// ── The field and the ground line ──
 
 const TUFTS = (() => {
   const rng = { rng: 0x9a55 };
@@ -202,7 +189,6 @@ export function drawField(ctx: CanvasRenderingContext2D, L: Layout, night: numbe
   ctx.fillStyle = phase(GROUND_LINE, night);
   ctx.fillRect(0, L.groundY, L.w, p);
 
-  // Grass specks scroll with the track, so the ground reads as moving.
   const tile = 400 * L.scale;
   const off = ((scroll * L.scale) % tile + tile) % tile;
   ctx.fillStyle = phase({ day: '#2E8452', night: '#146B4C' }, night);
@@ -215,24 +201,15 @@ export function drawField(ctx: CanvasRenderingContext2D, L: Layout, night: numbe
   }
 }
 
-// ── 파도타기: the crowd in the field does the stadium wave ──
-
-/**
- * Rows of students in ESKARA bandanas, nearer rows larger and faster. A wave
- * travels through them: a head rises, the arms go up, and at night each raised
- * hand holds a phone light — the poster's countless lights, held by the crowd.
- */
 export function drawCrowd(ctx: CanvasRenderingContext2D, L: Layout, night: number, scroll: number, t: number): void {
   const fieldH = L.h - L.groundY;
   for (let row = 0; row < CROWD.length; row++) {
     const body = phase(CROWD[row]!, night);
     const p = L.pixel * (1 + row * 0.5);
     const spacing = p * 6;
-    // Below the controls hint, down behind the shell's bottom bar.
     const baseY = L.groundY + fieldH * (0.52 + row * 0.17);
     const drift = (scroll * L.scale * (0.35 + row * 0.2)) % spacing;
     for (let x = -drift - spacing; x < L.w + spacing; x += spacing) {
-      // Stagger alternate rows so heads sit between the ones in front.
       const cx = Math.round(x + (row % 2) * spacing * 0.5);
       const wave = Math.sin((cx / L.w) * Math.PI * 2 - t * 2.4 + row * 0.6);
       const lift = Math.max(0, wave) ** 3;
@@ -240,14 +217,14 @@ export function drawCrowd(ctx: CanvasRenderingContext2D, L: Layout, night: numbe
       const top = Math.round(baseY - up);
 
       ctx.fillStyle = body;
-      ctx.fillRect(cx - p * 3, top + p * 3, p * 6, fieldH); // shoulders touch: one mass
-      ctx.fillRect(cx - p, top, p * 3, p * 3); // head
+      ctx.fillRect(cx - p * 3, top + p * 3, p * 6, fieldH);
+      ctx.fillRect(cx - p, top, p * 3, p * 3);
       ctx.fillStyle = BRAND.lime;
-      ctx.fillRect(cx - p, top, p * 3, p); // bandana
+      ctx.fillRect(cx - p, top, p * 3, p);
 
       if (lift > 0.35) {
         ctx.fillStyle = body;
-        ctx.fillRect(cx - p * 2, top - p * 2, p, p * 5); // arms up
+        ctx.fillRect(cx - p * 2, top - p * 2, p, p * 5);
         ctx.fillRect(cx + p * 2, top - p * 2, p, p * 5);
         if (night > 0.3) {
           ctx.globalAlpha = night;

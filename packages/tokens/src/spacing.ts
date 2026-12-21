@@ -1,8 +1,3 @@
-/**
- * SDS Spacing Tokens — TDS official spacing scale.
- *
- * Flutter source: lib/design/sds_spacing.dart
- */
 export const SdsSpacing = {
   xxs: 2,
   xs: 4,

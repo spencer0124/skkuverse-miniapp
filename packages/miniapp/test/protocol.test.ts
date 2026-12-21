@@ -42,7 +42,6 @@ describe('parseMessage', () => {
     const call = parseMessage('{"id":"r1","method":"backend.call","params":{"fn":"echo","data":{"__proto__":{"polluted":true}}}}');
     const data = (call as unknown as { params: { data: object } }).params.data;
     expect(Object.hasOwn(data, '__proto__')).toBe(true);
-    // Why the contract says a host must not merge them: the merge sets the target's prototype to what the page sent.
     const merged = Object.assign({}, data) as { polluted?: boolean };
     expect(merged.polluted).toBe(true);
     expect(Object.hasOwn(merged, 'polluted')).toBe(false);

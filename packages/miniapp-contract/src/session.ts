@@ -1,13 +1,3 @@
-/**
- * The page never leaves 127.0.0.1. A navigation to another origin is answered
- * 204, which a browser treats as "stay on the current document", every other
- * request to another origin is aborted, and every WebSocket is closed before it
- * connects, because `context.route` does not see WebSockets. Each visit's proxy
- * refuses whatever the routing misses, and Chromium sends WebRTC's UDP only
- * through a proxy, which carries no UDP. A click on a button that writes to a
- * backend writes nothing. The clock is pinned and `Math.random` seeded so two
- * loads of one URL render the same, which N2 relies on.
- */
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Duplex } from 'node:stream';
@@ -18,11 +8,6 @@ import { IPHONE_VIEWPORT } from '@skkuverse/miniapp/testing';
 import type { PageKind } from '@skkuverse/miniapp-cli/platform';
 import { serve } from './serve.ts';
 
-/**
- * A message the page posted to the host, its request id left out so two loads compare. `method` is `?` for text the
- * app cannot read, with that text as `params`, and `parses` is false for it and for a request the app answers with
- * `invalid_params`: a method the registry does not list, or params its guard refuses.
- */
 export interface Posted {
   method: string;
   params: unknown;
@@ -51,36 +36,27 @@ export interface CookieAsk {
   trigger: Trigger;
 }
 
-/** What the runner stopped without judging it, in any visit. */
 export type Unjudged =
-  /** A connection the page's routing did not see, which the visit's proxy refused: `host:port` for a tunnel, else a URL. */
   | { kind: 'refused'; target: string; trigger: Trigger }
-  /** An `RTCPeerConnection` the page created, whose UDP Chromium does not send under the runner. */
   | { kind: 'webrtc'; iceServers: string[]; trigger: Trigger };
 
-/** A violation of the production CSP the page's document reported, from a directive other than `script-src`. */
 export interface CspViolation {
   directive: string;
-  /** The URL the policy refused, or empty when the report names none. */
   blocked: string;
   trigger: Trigger;
 }
 
 export interface Visit {
   path: string;
-  /** Everything the page posted in this visit: its loads, the host events and the clicks. */
   posted: Posted[];
-  /** What the page had posted by the end of its first load, before the runner delivered an event or clicked. */
   loaded: Posted[];
   csp: CspViolation[];
   departures: Departure[];
   outbound: Outbound[];
-  /** Every fetch, XHR, EventSource and WebSocket address the page asked for, same-origin ones included, in order. */
   requests: string[];
   cookieAsks: CookieAsk[];
   routes: string[];
   text: string;
-  /** Read only on a visit with no host, where only `<MiniappRoot>` sets the attribute. */
   rootMarked: boolean;
   unclicked: number;
 }
@@ -88,14 +64,9 @@ export interface Visit {
 export interface VisitOptions {
   host: boolean;
   click: boolean;
-  /** Deliver the events a game gets from the app after the first load. */
   events?: boolean;
 }
 
-/**
- * What the app does to a game that is running: hides it, shows it again and presses Android's back button. The runner
- * delivers each through the host's own `receive`, as the app does, so a handler that posts a message is judged.
- */
 const GAME_EVENTS: readonly { label: string; message: HostMessage }[] = [
   { label: 'the app hiding the page', message: { event: 'app.visibility', data: { visible: false } } },
   { label: 'the app showing the page', message: { event: 'app.visibility', data: { visible: true } } },
@@ -110,13 +81,9 @@ const QUIET_MS = 150;
 const SETTLE_MAX_MS = 3_000;
 const CLICK_TIMEOUT_MS = 1_500;
 const LOAD_TIMEOUT_MS = 15_000;
-/** How long a page may leave a question of the runner's unanswered before the runner gives up on it. */
 const RESPONSE_TIMEOUT_MS = 10_000;
-/** The pinned clock: any fixed instant works, as long as every load sees the same one. */
 const FIXED_TIME = Date.UTC(2026, 2, 2, 3, 0, 0);
-/** The iPhone the `granted` preset's viewport was measured on. */
 const VIEWPORT = { width: 390, height: 844 };
-/** A stylesheet, font or image from a CDN is not a backend call, so N4 leaves it alone. */
 const BACKEND_TYPES = new Set(['fetch', 'xhr', 'eventsource']);
 const NO_PREFLIGHT_HEADERS = new Set(['accept', 'accept-language', 'content-language', 'range', 'user-agent', 'referer', 'origin', 'cookie', 'host', 'connection', 'accept-encoding']);
 const SIMPLE_CONTENT_TYPES = new Set(['application/x-www-form-urlencoded', 'multipart/form-data', 'text/plain']);
@@ -233,13 +200,6 @@ const close = (server: Server) =>
     server.closeAllConnections();
   });
 
-/**
- * A proxy that refuses every connection, and names it. Each visit's context
- * gets its own, which only the served origin bypasses, so whatever the page's
- * routing does not see, such as a WebSocket a Worker opens, reaches this and
- * nothing else, and is blamed on that visit. The browser's own one catches
- * anything outside a context.
- */
 async function guard(refuse: (target: string) => void): Promise<{ server: Server; url: string }> {
   const server = createServer((request, response) => {
     refuse(request.url ?? '');
@@ -280,9 +240,7 @@ export class Session {
   get presentation(): PageKind['presentation'] {
     return this.kind.presentation;
   }
-  /** Everything stopped and not judged, by every visit of this session, N2's and N3's included. */
   readonly unjudged: Unjudged[];
-  /** Every visit of this session, in order, N2's and N3's included. */
   readonly visits: Visit[] = [];
 
   private constructor(browser: Browser, servers: Server[], origin: string, unjudged: Unjudged[], kind: PageKind) {
@@ -386,10 +344,6 @@ export class Session {
         },
       );
 
-      /**
-       * Whatever asks the page a question waits on its main thread, so a page stuck in a loop would hold the runner
-       * for ever. The runner gives up on it with an error instead.
-       */
       const responsive = <T>(question: Promise<T>): Promise<T> => {
         const cancel = new AbortController();
         const stalled = delay(RESPONSE_TIMEOUT_MS, undefined, { ref: false, signal: cancel.signal }).then(() => {
@@ -398,7 +352,6 @@ export class Session {
         return Promise.race([question, stalled]).finally(() => cancel.abort());
       };
 
-      /** True when the page ran out of queued work with no new signal before `deadline`. */
       const idle = async (deadline: number) => {
         const since = quietSince;
         const ran = page!.evaluate(untilIdle).then(
@@ -436,7 +389,6 @@ export class Session {
       visit.text = await responsive(page.evaluate(() => document.body?.innerText ?? ''));
       if (!host) visit.rootMarked = await responsive(page.evaluate(() => document.documentElement.hasAttribute('data-sv-chrome')));
       visit.loaded = [...visit.posted];
-      /** Closes what the last step opened, and loads `path` again when the step moved the page off it. */
       const recover = async () => {
         for (const other of context!.pages()) if (other !== page) await other.close();
         const now = new URL(page!.url());
@@ -488,15 +440,6 @@ export class Session {
 
 declare const scheduler: { postTask(task: () => void, options: { priority: 'background' }): Promise<void> } | undefined;
 
-/**
- * Resolves once the page has no task queued above background priority. A page
- * that renders in queued tasks, as React does, sends no signal while it works,
- * so a quiet window alone can end in the middle of a render.
- * Resolves to a reason when `scheduler.postTask` is missing or throws, which
- * the caller turns into a RunnerError; a page that navigates mid-wait rejects instead.
- * `requestIdleCallback` is no substitute: it stops firing after a click in
- * headless Chromium, and the pinned clock replaces it with a timer.
- */
 async function untilIdle(): Promise<string | undefined> {
   try {
     await scheduler!.postTask(() => {}, { priority: 'background' });
@@ -534,7 +477,6 @@ function preflightHeaders(headers: Record<string, string>): string[] {
     .sort();
 }
 
-/** A path with no extension, or an `.html` one: a route rather than a file such as `/report.pdf`. */
 const isPage = (pathname: string) => !/\.(?!html?$)[a-z0-9]+$/i.test(pathname);
 
 async function linkedRoutes(page: Page, origin: string, addRoute: (pathname: string) => void): Promise<void> {
@@ -545,7 +487,6 @@ async function linkedRoutes(page: Page, origin: string, addRoute: (pathname: str
   }
 }
 
-/** The origin a request to `url` reaches, with a WebSocket's `ws:` or `wss:` read as the `http:` or `https:` it upgrades from. */
 export function backendOrigin(url: string): string {
   const parsed = new URL(url);
   if (parsed.protocol === 'ws:') parsed.protocol = 'http:';

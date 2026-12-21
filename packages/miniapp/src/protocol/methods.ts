@@ -7,34 +7,25 @@ import { guards } from './params';
  * `every-page`, which no manifest has to declare because the host serves it
  * to any page it hosts. The presentation grants nothing: it only picks the
  * host's bar.
- * WHY: a page cannot detect `every-page`, because the host's map has no key for it. Protocol 3 therefore closes the
+ * A page cannot detect `every-page`, because the host's map has no key for it. Protocol 3 therefore closes the
  * set: a host that speaks protocol 3 serves every `every-page` method. A later method that every page may use takes
  * a capability key of its own, which a page reads from the host's map, and `test/methods.test.ts` pins the set.
  */
 export type Grant = Capability | 'every-page';
 
 interface Entry {
-  /** `<namespace>.<verb>`. */
   readonly name: `${string}.${string}`;
   readonly grant: Grant;
-  /** The limit on `JSON.stringify(params)`, in UTF-8 bytes. */
   readonly maxParamsBytes: number;
-  /** The params rebuilt from their declared fields, or null to drop the message. */
   readonly guard: (params: Record<string, unknown>) => object | null;
 }
 
-/** The page sends it and forgets. There is no answer, so there is no timeout. */
 interface NotifyEntry extends Entry {
   readonly kind: 'notify';
 }
 
-/** The page awaits exactly one response. */
 interface RequestEntry extends Entry {
   readonly kind: 'request';
-  /**
-   * How long the page waits for the response, counted from the ack, or `null` to wait for it with no clock. A
-   * notification has no such field, so the type refuses one there.
-   */
   readonly timeoutMs: number | null;
 }
 
@@ -42,24 +33,16 @@ const SMALL = 2_048;
 
 /**
  * How long a page waits for the app to ack a request before it gives up on it.
- * EVIDENCE: `@webview-bridge/web` 1.9.0, the bridge under Apps in Toss's web SDK, defaults its call timeout to 2 s
- * (`linkBridge`, `timeout: 2e3`) and ends it when native emits `nativeCallAck`. Apps in Toss itself passes `timeout: 0`,
- * so the figure is that library's default and not one measured here. The bridge round trip is local.
  */
 export const ACK_TIMEOUT_MS = 2_000;
 
 /**
- * EVIDENCE: Firebase's callable client gives up after 70 s by default
+ * Firebase's callable client gives up after 70 s by default
  * (`HttpsCallableOptions.timeout`, firebase.google.com/docs/reference/js/functions.httpscallableoptions).
  * The page waits longer, so the host's own `backend` error reaches it first.
  */
 const BACKEND_CALL_TIMEOUT_MS = 75_000;
 
-/**
- * WHY: a ceiling the app must parse in full before any check. 16 KiB is eight
- * times a small method's limit, enough for a run's result plus a trace of its
- * input. A callable that takes more reads it from storage.
- */
 const BACKEND_CALL_MAX_PARAMS_BYTES = 16_384;
 
 /**
@@ -116,9 +99,6 @@ export const METHODS = [
   /**
    * Show a rewarded ad for `placement`. The page draws the offer, the host runs
    * the ad and decides the grant, and the answer says which.
-   * WHY: no clock after the ack. The ad is full screen and the page is hidden while it runs, so no timer in the page
-   * measures it, and one that fired would void an ad the player watched. The host owes the one response, and the
-   * page's `signal` is the only way out.
    */
   {
     name: 'ads.showRewarded',
@@ -131,9 +111,6 @@ export const METHODS = [
   /**
    * Open the app's native ranking screen. The page is hidden while it shows, so the host sends `app.visibility`,
    * and the player's return is the only answer the page gets.
-   * WHY: a notification, not a request that resolves when the screen closes. The page has nothing to do on
-   * closing that `app.visibility { visible: true }` does not already tell it, and a request needs a timeout while a
-   * player may stay on a ranking as long as they like.
    */
   { name: 'leaderboard.open', grant: 'leaderboard', kind: 'notify', maxParamsBytes: SMALL, guard: guards.leaderboardOpen },
 ] as const satisfies readonly (NotifyEntry | RequestEntry)[];
@@ -150,7 +127,6 @@ export type NotifyParams = { [M in NotifyMethod]: ParamsOf<M> };
 /** The params each request carries, keyed by method. */
 export type RequestParams = { [M in RequestMethod]: ParamsOf<M> };
 
-/** What a successful response carries as `result`, for each request method. A new request method fails to compile here until it names its result. */
 interface ResultOf {
   'backend.call': unknown;
   'ads.showRewarded': RewardOutcome;

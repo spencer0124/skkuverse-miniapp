@@ -21,9 +21,7 @@ import { computeLayout, snap, type Layout } from './layout';
 import { BRAND, BUS_PALETTE, PLAYER_PALETTE, WAVE_PALETTE, phase } from './palette';
 
 export interface Overlay {
-  /** performance.now() of the crash, for the splash. */
   crashedAt: number | null;
-  /** The last mid-air jump: when, and the height it kicked off from. */
   doubleJump: { at: number; y: number } | null;
 }
 
@@ -33,7 +31,6 @@ interface Baked {
   idle: HTMLCanvasElement;
   jump: HTMLCanvasElement;
   crash: HTMLCanvasElement;
-  /** [group size - 1][frame] */
   ripple: HTMLCanvasElement[][];
   wave: HTMLCanvasElement[][];
   bus: HTMLCanvasElement[];
@@ -72,7 +69,6 @@ export class Renderer {
     this.layout = computeLayout(w, h, dpr);
   }
 
-  /** A new run: clear the water left over from the last one. */
   reset(): void {
     this.water.reset();
   }
@@ -81,7 +77,6 @@ export class Renderer {
     return this.layout;
   }
 
-  /** `alpha` is how far the display is between the last two ticks, 0–1. */
   render(s: GameState, alpha: number, now: number, overlay: Overlay): void {
     const { ctx } = this;
     const L = this.layout;
@@ -99,8 +94,6 @@ export class Renderer {
 
     this.water.update(s, now);
 
-    // Obstacles spawn at the world's right edge; when the screen is wider than
-    // the world, clip so they slide in instead of popping into view.
     ctx.save();
     ctx.beginPath();
     ctx.rect(L.worldLeft, 0, VIEW_WIDTH * L.scale, L.h);
@@ -137,13 +130,11 @@ export class Renderer {
     const { ctx } = this;
     if (o.kind === 'bus') {
       const f = animFrame(o, s.tick);
-      // It lifts a pixel on each downstroke, the way the pterodactyl bobs.
       const y = o.alt + (f === 1 ? 2 : 0);
       if (s.night > 0) this.drawHeadlight(x, y, s.night);
       this.blit(this.baked.bus[f]!, x, y, BUS[f]!);
       return;
     }
-    // At night the water catches the stage lights.
     if (s.night > 0) {
       ctx.shadowColor = `rgba(155,234,101,${0.8 * s.night})`;
       ctx.shadowBlur = 10 * this.layout.scale;
@@ -154,7 +145,6 @@ export class Renderer {
     ctx.shadowColor = 'transparent';
   }
 
-  /** At night its headlight, facing the runner, throws a short beam ahead. */
   private drawHeadlight(x: number, alt: number, night: number): void {
     const L = this.layout;
     const { ctx } = this;
@@ -183,7 +173,6 @@ export class Renderer {
     const b = this.baked;
     if (s.status === 'crashed') return this.blit(b.crash, PLAYER_X, y, PLAYER_CRASH);
     if (s.status === 'ready') {
-      // A small hop in place while waiting, so the title screen is alive.
       return this.blit(b.idle, PLAYER_X, Math.max(0, Math.sin(t * 4)) * 2, PLAYER_IDLE);
     }
     if (p.jumping) return this.blit(b.jump, PLAYER_X, y, PLAYER_JUMP);
@@ -192,7 +181,6 @@ export class Renderer {
     this.blit(b.run[frame]!, PLAYER_X, 0, PLAYER_RUN[frame]!);
   }
 
-  /** A ring of spray where the mid-air jump pushed off, drifting back with the track. */
   private drawKick(y: number, ms: number): void {
     const life = 320;
     if (ms > life) return;
@@ -207,13 +195,11 @@ export class Renderer {
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
       ctx.fillStyle = i % 2 === 0 ? BRAND.mint : BRAND.lime;
-      // Flattened, like a splash seen from the side.
       ctx.fillRect(Math.round(cx + Math.cos(a) * r - p / 2), Math.round(cy + Math.sin(a) * r * 0.45 - p / 2), p, p);
     }
     ctx.globalAlpha = 1;
   }
 
-  /** Droplets burst from the runner; positions are a function of time, no state. */
   private drawSplash(s: GameState, ms: number): void {
     if (ms > 900) return;
     const L = this.layout;

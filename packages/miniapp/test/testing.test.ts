@@ -13,10 +13,8 @@ import {
   type ContractEntry,
 } from '../src/testing';
 
-/** A game page that declares `ads.rewarded`. */
 const ADS_PAGE = { capabilities: ['ads.rewarded'] } as const;
 
-/** A page that declares `backend` and lists the callable `submit`. */
 const FIREBASE_PAGE = { capabilities: ['backend'], backend: { kind: 'firebase', functions: ['submit'] } } as const;
 
 const VIEWPORT: Viewport = {
@@ -30,7 +28,6 @@ let win: Page;
 let stops: (() => void)[];
 
 beforeEach(() => {
-  // No document: the fake host records the CSS variables itself.
   win = new EventTarget() as Page;
   stops = [];
   vi.stubGlobal('window', win);
@@ -48,7 +45,6 @@ function boot(handlers: Partial<Parameters<typeof bootGame>[0]> = {}) {
   return stop;
 }
 
-/** A page posting by hand, the way G2 forbids: for the messages the SDK never makes. */
 const post = (message: unknown) =>
   (win.ReactNativeWebView as { postMessage(s: string): void }).postMessage(JSON.stringify(message));
 
@@ -178,7 +174,6 @@ describe('a page that still sends game.*', () => {
 });
 
 describe('the fake host answering a request', () => {
-  /** What the page posts and the host answers, read back from the host's log. */
   const answerTo = async (host: ReturnType<typeof createFakeHost>, message: Record<string, unknown>) => {
     host.install();
     post(message);
@@ -208,7 +203,6 @@ describe('the fake host answering a request', () => {
     expect(response).toMatchObject({ id: 'r1', ok: true, result: null });
   });
 
-  /** What the host sent the page, by event name, in order. */
   const hostSaid = (host: ReturnType<typeof createFakeHost>) => host.log.flatMap((entry) => (entry.from === 'host' ? [entry.event] : []));
 
   it('acks a granted request with its id before it answers', async () => {
@@ -259,7 +253,6 @@ describe('the fake host\'s handlers', () => {
     post({ method: 'app.ready', params: {} });
     await host.flush();
   };
-  /** The responses the host sent, in order. */
   const answers = (host: ReturnType<typeof createFakeHost>) =>
     host.log.flatMap((entry) => (entry.from === 'host' && entry.event === 'response' ? [entry.data] : []));
 
@@ -556,8 +549,6 @@ describe('BOUND_FIXTURES', () => {
     expect(BOUND_FIXTURES).toEqual(file);
   });
 
-  // Copied from skkuverse-app packages/wave-run/src/game/bound.test.ts and
-  // packages/subway-typing/src/bound.test.ts, which the rules tests agree with.
   it('pins the bound points the games and the rules pin today', () => {
     expect(BOUND_FIXTURES['wave-run'].maxScoreAfterSeconds).toEqual([
       { seconds: 0, maxScore: 94 },

@@ -2,7 +2,6 @@ import { type CSSProperties, type ReactNode, useEffect } from 'react';
 
 const STYLE_ID = 'eskara-marquee-keyframes';
 
-// @keyframes, a :hover on the viewport and a reduced-motion query have no inline form, so the sheet is injected once.
 function ensureMarqueeStyles() {
   if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return;
   const el = document.createElement('style');
@@ -18,7 +17,6 @@ function ensureMarqueeStyles() {
   document.head.appendChild(el);
 }
 
-// The track holds the list twice and moves by exactly -50%, so the second copy sits where the first began.
 // The gap is each tile's marginRight, not a flex gap: a container gap counts one fewer gap than the track needs and the seam stutters.
 export function Marquee({
   items,

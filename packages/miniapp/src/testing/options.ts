@@ -144,25 +144,21 @@ export interface FakeHostOptions {
   adsAvailable?: Readonly<Record<string, boolean>>;
 }
 
-/** Everything `createFakeHost` reads from its options, with each default applied and each rule checked. */
 export interface ResolvedOptions {
   id: string;
   presentation: Presentation;
   declared: readonly Capability[];
   unsupported: readonly Capability[];
-  /** The callables the manifest lists, or undefined for a manifest with none. */
   functions: ReadonlySet<string> | undefined;
   viewport: Viewport;
   hostDelayMs: number;
 }
 
-/** The id a manifest that names none gets. */
 const DEFAULT_ID = 'fake-host';
 
 /** The longest delay `setTimeout` honours; a larger one fires at once. */
 const MAX_DELAY_MS = 2 ** 31 - 1;
 
-/** A delay is `Infinity` (never) or a whole span `setTimeout` can keep. Anything else would fire at once, so it throws. */
 function checkDelay(field: string, value: number | undefined): void {
   if (value === undefined || value === Infinity) return;
   if (!Number.isFinite(value) || value < 0 || value > MAX_DELAY_MS) {
@@ -170,7 +166,6 @@ function checkDelay(field: string, value: number | undefined): void {
   }
 }
 
-/** Throws unless every key names a request method, so a typo or a notification cannot pass for a scripted host. */
 function checkRequestMethods(field: string, named: object): void {
   for (const method of Object.keys(named)) {
     if (findMethod(method)?.kind !== 'request') {
@@ -179,7 +174,6 @@ function checkRequestMethods(field: string, named: object): void {
   }
 }
 
-/** Throws for a failure that names no request method, an unkeepable delay, or a pace `ads.showRewarded` never answers with an error. */
 export function checkFailures(failures: FakeFailures): void {
   checkRequestMethods('failures', failures);
   for (const [method, failure] of Object.entries(failures)) {
@@ -193,11 +187,6 @@ export function checkFailures(failures: FakeFailures): void {
   }
 }
 
-/**
- * The rules of the manifest parser that the host depends on: `backend` goes with `backend.kind` `firebase` and with
- * nothing else, each function name has the shape a page may pass to `backend.call`, and each callable name fits a Cloud
- * Functions name.
- */
 function checkBackend(id: string, declared: readonly Capability[], backend: FakeBackend): void {
   const wants = declared.includes('backend');
   if (backend.kind === 'firebase' && !wants) throw new Error('manifest.capabilities must include "backend" when manifest.backend.kind is "firebase"');
@@ -211,7 +200,6 @@ function checkBackend(id: string, declared: readonly Capability[], backend: Fake
   }
 }
 
-/** Apply the defaults and check what the types cannot: a JS caller, a delay, a placement, a manifest the host cannot serve. */
 export function resolveOptions(options: FakeHostOptions): ResolvedOptions {
   const manifest = options.manifest ?? {};
   const id = manifest.id ?? DEFAULT_ID;

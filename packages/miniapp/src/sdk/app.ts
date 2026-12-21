@@ -8,10 +8,6 @@ export type ReadyOptions = HostWatchOptions;
 /** The events the host sends every page about the app around it. */
 export type AppEvent = 'app.back' | 'app.visibility';
 
-/**
- * Tell the host whether the page handles the back button, when that differs from what it was last told. Not before
- * `ready()`: until then the host keeps its default, and `ready()` announces a subscriber that came first.
- */
 function syncInterception(): void {
   const ch = channel();
   const wanted = listenerCount('app.back') > 0;
@@ -67,7 +63,6 @@ export const App = {
     const ch = channel();
     if (ch.ready) return ch.ready;
     ch.stopSearch?.();
-    // Whether a caller still awaits this search's promise. It stops once the promise settles, and the search goes on.
     let waiting = true;
     const promise = new Promise<HostInfo>((resolve, reject) => {
       const giveUp = (message: string) => {
@@ -143,11 +138,6 @@ export const App = {
   },
 };
 
-/**
- * End the search for the host when nothing follows its outcome: no `onReadyChange` listener. A call to `ready()` still
- * waiting then rejects with `unsupported`. For `bootGame`'s stop, which a page does not call, and which is for tests
- * and hot reloads.
- */
 export function releaseHostSearch(): void {
   const ch = channel();
   if (ch.readyListeners.size === 0) ch.stopSearch?.();

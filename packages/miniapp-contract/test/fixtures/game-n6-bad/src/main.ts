@@ -1,4 +1,3 @@
-/** Breaks N6: the link to the site is a plain anchor, so inside the app it leaves the page without link.open. */
 import { Haptic } from '@skkuverse/miniapp';
 import { bootGame } from '@skkuverse/miniapp/game';
 

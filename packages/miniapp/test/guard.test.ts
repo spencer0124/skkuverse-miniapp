@@ -41,7 +41,6 @@ describe('installGuard', () => {
 
     const paste = new Event('paste', { cancelable: true });
     target.dispatchEvent(paste);
-    // Constructed here, so untrusted.
     target.dispatchEvent(new Event('keydown', { cancelable: true }));
 
     expect(reached).toBe(0);
@@ -113,7 +112,6 @@ describe('lockGlobals', () => {
   });
 });
 
-/** A window with clocks of its own, so pinning them leaves the test runner's alone. */
 function pageWindow() {
   const win = Object.assign(new EventTarget(), {
     performance: { now: (): number => 1 },

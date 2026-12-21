@@ -12,7 +12,6 @@ const VIEWPORT: Viewport = {
   chrome: 'glass',
 };
 
-/** A browser-ish global scope for running the injected scripts. */
 function environment(origin = 'https://mukja.mini.skkuverse.com', frame: 'top' | 'sub' = 'top') {
   const props = new Map<string, string>();
   const attrs = new Map<string, string>();
@@ -109,7 +108,6 @@ describe('hostBootstrapScript', () => {
       const script = hostBootstrapScript(options);
       expect(script).not.toContain('location.origin');
       expect(script).not.toContain('window.top');
-      // Unchanged behaviour: any origin, any frame.
       for (const [origin, frame] of [
         ['https://evil.example', 'top'],
         [GAME, 'sub'],

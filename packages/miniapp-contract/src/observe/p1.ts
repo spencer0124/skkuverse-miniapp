@@ -3,11 +3,6 @@ import type { Visit } from '../session.ts';
 
 const excerpt = (text: string) => (text.length > 120 ? `${text.slice(0, 117)}...` : text);
 
-/**
- * Every message the page posts is one the app accepts: a notification or request of a method in the registry whose
- * params its guard keeps, or a cancellation. The app drops the rest without a word, so a page that posts one is
- * talking to no one.
- */
 export function judgeP1(visits: readonly Visit[]): Finding[] {
   const findings: Finding[] = [];
   const reported = new Set<string>();

@@ -10,7 +10,6 @@ export function Page({ children }: { children: ReactNode }) {
         color: adaptive.grey900,
         minHeight: '100%',
         WebkitFontSmoothing: 'antialiased',
-        // Korean wraps between words, not mid-word. break-word keeps a long unbroken token from overflowing.
         wordBreak: 'keep-all',
         overflowWrap: 'break-word',
         paddingBottom: 'var(--sv-inset-bottom, env(safe-area-inset-bottom, 0px))',

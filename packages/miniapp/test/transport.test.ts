@@ -4,8 +4,6 @@ import { ACK_TIMEOUT_MS } from '../src/protocol';
 import { createFakeHost, type FakeHost } from '../src/testing';
 import { request } from '../src/transport';
 
-// `backend.call` has no domain until its SDK wrapper lands, so these reach the transport's `request` directly.
-
 type Page = EventTarget & Record<string, unknown>;
 let win: Page;
 let host: FakeHost;
@@ -31,7 +29,6 @@ afterEach(() => {
 const textBytes = (text: string) => new TextEncoder().encode(text).length;
 const bytes = (value: unknown) => textBytes(JSON.stringify(value));
 const CAP = 16_384;
-/** `{ fn, data }` weighing exactly `total` bytes of UTF-8. */
 const weighing = (total: number, filler = 'x') => {
   const base = bytes({ fn: 'echo', data: '' });
   return { fn: 'echo', data: filler.repeat(Math.floor((total - base) / textBytes(filler))) };
@@ -117,7 +114,6 @@ describe('request, acknowledged by the host', () => {
   const WAIT = 3_000;
   const call = (options: Parameters<typeof request>[2] = {}) => request('backend.call', { fn: 'echo' }, { timeoutMs: WAIT, ...options });
 
-  /** How a request settled, read without awaiting it, so a test can ask "not yet" at a given time. */
   const watch = (promise: Promise<unknown>) => {
     const seen: { done: boolean; value?: unknown; error?: unknown } = { done: false };
     promise.then(
@@ -130,7 +126,6 @@ describe('request, acknowledged by the host', () => {
     const sent = host.messages.filter((message) => message !== null && 'id' in message && message.id !== undefined).at(-1);
     return (sent as { id: string }).id;
   };
-  /** What the app does through `receive`, at a moment the test picks. */
   const deliver = (message: object) => (win.skkuverse as { receive(json: string): void }).receive(JSON.stringify(message));
   const ack = () => deliver({ ack: { id: sentId() } });
   const hostSaid = () => host.log.flatMap((entry) => (entry.from === 'host' ? [entry.event] : []));

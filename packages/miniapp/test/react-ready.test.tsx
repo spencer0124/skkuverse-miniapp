@@ -7,10 +7,6 @@ import { MiniappRoot, useCapabilities, useIsInApp, useSupported } from '../src/r
 import { MapButton } from '../src/react/ui';
 import { createFakeHost, IPHONE_VIEWPORT, type FakeHost, type FakeHostOptions } from '../src/testing';
 
-// A client render, because what these cases check happens after the first render: a component that follows
-// readiness draws again when it changes. React draws into happy-dom's document, and the page talks to the app through
-// a window of its own per case, since the transport keeps its state per window.
-
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 type Page = EventTarget & Record<string, unknown>;
@@ -50,14 +46,12 @@ async function render(element: ReactElement) {
   await act(async () => root.render(element));
 }
 
-/** The page's own root, as every miniapp renders it, outside a gate. */
 const inRoot = (children: ReactElement) => (
   <MiniappRoot id="mukja" browser="allow" dev={false}>
     {children}
   </MiniappRoot>
 );
 
-/** Three probes, one per domain, reading `useSupported` as a page would to decide whether to draw a button. */
 function Probes() {
   return (
     <p>
@@ -110,7 +104,6 @@ describe('useSupported', () => {
   });
 });
 
-/** What the hooks that read the host say, in one line. */
 function HostProbes() {
   const inApp = useIsInApp();
   const info = useCapabilities();

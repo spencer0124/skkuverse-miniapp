@@ -4,9 +4,6 @@ import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { serve } from '../src/serve.ts';
 
-// A shell page that shows a `Toast` with a Lottie animation, served with the headers `ship` writes for a shell page,
-// whose CSP has no `unsafe-eval`.
-
 const FIXTURE = join(resolve(import.meta.dirname, 'fixtures/ui-lottie-csp'), 'dist');
 
 let server: Server;

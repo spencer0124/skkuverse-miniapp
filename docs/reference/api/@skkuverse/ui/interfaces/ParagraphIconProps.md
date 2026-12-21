@@ -15,8 +15,6 @@ audience: public
 
 > `optional` **children?**: `ReactNode`
 
-A rendered icon element.
-
 ***
 
 ### style?

@@ -4,25 +4,6 @@ import { isRecord } from './params';
 import { utf8Bytes } from './utf8';
 
 /**
- * The messages a miniapp page and the skkuverse app exchange.
- *
- * Page → app, through `window.ReactNativeWebView.postMessage(JSON)`:
- * - a notification, `{ method, params }`: fire and forget.
- * - a request, `{ id, method, params }`: the app answers with exactly one
- *   response carrying the same `id`.
- * - a cancellation, `{ cancel: { id } }`: the page no longer wants the answer
- *   to request `id`.
- *
- * App → page, through `window.skkuverse.receive(JSON)`:
- * - an ack, `{ ack: { id } }`: the app took request `id` and has started on it.
- * - a response, `{ id, ok: true, result }` or `{ id, ok: false, error }`.
- * - an event, `{ event, data }`: unsolicited.
- *
- * Which methods exist, what unlocks each and what each may carry is the
- * registry in `methods.ts`. Names are `<namespace>.<verb>`.
- */
-
-/**
  * Why a call did not succeed.
  * - `unsupported`: this host cannot serve it, or no host is there.
  * - `not_declared`: the page's manifest does not declare what it needs.
@@ -100,16 +81,10 @@ export type EventMessage = { [E in HostEvent]: { event: E; data: HostEvents[E] }
 
 export type HostMessage = Ack | Response | EventMessage;
 
-/**
- * Bumped only when the envelope itself changes. Methods come and go freely.
- * WHY: 3, not 2, so that the number is the spec's generation: the manifest and the envelope are both v3.
- */
 export const PROTOCOL_VERSION = 3;
 
 const ENVELOPE_BYTES = 256;
-/** What a message may weigh before it is parsed: the largest params, and the envelope round them. */
 const MAX_MESSAGE_BYTES = MAX_PARAMS_BYTES + ENVELOPE_BYTES;
-/** The limit on the params of a request naming a method the app does not know. */
 const UNKNOWN_PARAMS_BYTES = 2_048;
 const ID = /^[\w-]{1,64}$/;
 
@@ -134,12 +109,11 @@ function parseCancel(msg: Record<string, unknown>): Cancel | null {
  * leaves the page. A cancellation names the request it cancels.
  */
 export function parseMessage(raw: unknown): PageMessage | null {
-  // A string's length is at most its byte count, so this drops what the exact check would, without a scan.
   if (typeof raw !== 'string' || raw.length > MAX_MESSAGE_BYTES || utf8Bytes(raw) > MAX_MESSAGE_BYTES) return null;
   try {
     return parseWire(JSON.parse(raw));
   } catch {
-    // QUIRK(Hermes): `JSON.stringify` throws on a payload nested deeper than the engine's stack, which V8 survives.
+    // `JSON.stringify` throws on a payload nested deeper than Hermes's stack, which V8 survives.
     return null;
   }
 }

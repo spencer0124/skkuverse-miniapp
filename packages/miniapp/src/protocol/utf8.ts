@@ -1,4 +1,3 @@
-/** The length of `text` in UTF-8 bytes. `TextEncoder` is not in every JavaScript engine the app runs. */
 export function utf8Bytes(text: string): number {
   let bytes = 0;
   for (let i = 0; i < text.length; i += 1) {

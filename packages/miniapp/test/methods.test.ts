@@ -17,10 +17,6 @@ import {
 const bytes = (text: string) => new TextEncoder().encode(text).length;
 const wire = (value: unknown) => JSON.stringify(value);
 
-/**
- * For every method: params its guard accepts, and params it refuses. Typed by
- * `Method`, so a method added to the registry fails to compile until it has a case.
- */
 const CASES: Record<Method, { valid: Record<string, unknown>; invalid: Record<string, unknown>[] }> = {
   'haptic.impact': { valid: { style: 'rigid' }, invalid: [{}, { style: 'huge' }, { style: 3 }] },
   'link.open': {
@@ -54,7 +50,6 @@ const message = (name: Method, params: unknown) => {
   return entry.kind === 'request' ? wire({ id: 'r1-abc', method: name, params }) : wire({ method: name, params });
 };
 
-/** `params` with an unknown `pad` key sized so `JSON.stringify(params)` weighs `total` UTF-8 bytes, or null when it cannot. */
 function padded(params: Record<string, unknown>, total: number, filler = 'x'): Record<string, unknown> | null {
   const base = bytes(JSON.stringify({ ...params, pad: '' }));
   const room = total - base;
@@ -80,7 +75,6 @@ describe('the method registry', () => {
   });
 
   it('lets one request wait without a clock, a rewarded ad: adding a second is a decision to take elsewhere', () => {
-    // WHY: a clock after the ack voids a result the host owes, and the ad is the only request whose page is hidden while it works.
     const open = METHODS.filter((entry) => entry.kind === 'request' && entry.timeoutMs === null).map((entry) => entry.name);
     expect(open).toEqual(['ads.showRewarded']);
   });
@@ -104,13 +98,10 @@ describe('the method registry', () => {
   });
 
   it('closes the every-page set at three methods: a page cannot detect one, so adding a fourth is a decision to take elsewhere', () => {
-    // WHY: a host's map has no key for `every-page`, so a page could not tell a host that lacks a new one from a host that has it. A method that every page may use later takes a capability key instead.
     const everyPage = METHODS.filter((entry) => entry.grant === 'every-page').map((entry) => entry.name);
     expect([...everyPage].sort()).toEqual(['app.close', 'app.interceptBack', 'app.ready']);
   });
 
-  // WHY: the page draws every screen (ADR 0005, D14), so a game has no wire of its own: it reports ready with
-  // `app.ready`, pauses on `app.visibility` and `app.back`, and submits through `backend.call`.
   it('has no game method and no game grant: the presentation picks the host bar and grants nothing', () => {
     expect(METHODS.filter((entry) => entry.name.startsWith('game.'))).toEqual([]);
     expect(METHODS.filter((entry) => (entry.grant as string) === 'game')).toEqual([]);
@@ -144,7 +135,6 @@ describe.each(METHODS.map((entry) => [entry.name] as const))('%s', (name) => {
   it.each(invalid.map((params) => [JSON.stringify(params), params] as const))('refuses %s', (_label, params) => {
     expect(entry.guard(params)).toBeNull();
     const parsed = parseMessage(message(name, params));
-    // A notification has no answer, so a bad one is dropped. A request is kept with no params, so the app can answer invalid_params.
     if (entry.kind === 'notify') expect(parsed).toBeNull();
     else expect(parsed).toEqual({ id: 'r1-abc', method: name, params: null });
   });
@@ -159,7 +149,6 @@ describe.each(METHODS.map((entry) => [entry.name] as const))('%s', (name) => {
   });
 
   it('counts the cap in UTF-8 bytes, not characters', () => {
-    // 가 is one character and three bytes. Both pads stay well under the cap in characters.
     const fits = padded(valid, entry.maxParamsBytes, '가')!;
     expect(bytes(JSON.stringify(fits))).toBeLessThanOrEqual(entry.maxParamsBytes);
     expect(parseMessage(message(name, fits))).not.toBeNull();
@@ -233,7 +222,6 @@ describe('parseMessage, a request', () => {
 
 describe('parseMessage, a payload JSON.stringify cannot take', () => {
   it('survives the deepest object the size limit lets through', () => {
-    // 3,000 levels is 15 KB: under the message limit, and far deeper than any page nests.
     const deep = JSON.parse(`{"a":`.repeat(3_000) + '1' + '}'.repeat(3_000));
     expect(() => parseMessage(wire({ method: 'analytics.track', params: { event: 'x', params: deep } }))).not.toThrow();
   });
@@ -250,7 +238,6 @@ describe('parseMessage, a payload JSON.stringify cannot take', () => {
       const raw = wire({ method: 'analytics.track', params: { event: 'deep' } });
       expect(parseMessage(raw)).toBeNull();
       expect(parseMessage(wire({ id: 'r1', method: 'backend.call', params: { fn: 'deep', event: 'deep' } }))).toBeNull();
-      // The same message parses once the engine copes.
       spy.mockRestore();
       expect(parseMessage(raw)).toEqual({ method: 'analytics.track', params: { event: 'deep' } });
     } finally {

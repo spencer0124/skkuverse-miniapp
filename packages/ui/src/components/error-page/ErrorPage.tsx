@@ -1,13 +1,3 @@
-/**
- * ErrorPage — full-screen error, keyed by status code.
- *
- * The copy defaults follow the Toss UX writing guide in
- * `skkuverse-app/packages/sds/TOSS_UX_GUIDE.md`: 해요체, and an error states what
- * the reader can do rather than only what failed.
- *
- * Usage:
- *   <ErrorPage statusCode={404} onPrimaryClick={goHome} />
- */
 import React, { type ReactNode } from 'react';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { mergeStyles, type Style } from '../../internal/style';

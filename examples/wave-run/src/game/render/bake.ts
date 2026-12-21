@@ -1,11 +1,6 @@
 import type { Sprite } from '../sprites';
 import type { Palette } from './palette';
 
-/**
- * Paint a sprite once, one canvas pixel per art pixel. Drawing it scaled up with
- * smoothing off is then a single drawImage per frame instead of a fillRect per
- * pixel.
- */
 export function bake(sprite: Sprite, palette: Palette): HTMLCanvasElement {
   const rows = sprite.rows;
   const canvas = document.createElement('canvas');

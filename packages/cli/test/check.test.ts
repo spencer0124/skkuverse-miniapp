@@ -75,7 +75,6 @@ describe('checkApp', () => {
 
   it('S1: the entry is the one the presentation boots from', () => {
     assert.deepEqual(rules(target('a', { 'src/main.tsx': null })), ['S1']);
-    // A game with no entry does not boot through bootGame either (G2).
     assert.deepEqual(rules({ id: 'a', dir: gamePackage(scratch, 'a', { 'src/main.ts': null }), config: null }), ['S1', 'G2']);
   });
 
@@ -123,7 +122,6 @@ describe('checkApp', () => {
   });
 
   describe('O4: the build stays within the Pages limits', () => {
-    /** A conforming package whose dist/data/ the callback fills. */
     const withData = (fill: (data: string) => void) => {
       const t = target('a');
       const data = join(t.dir, 'dist', 'data');

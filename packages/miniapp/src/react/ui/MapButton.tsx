@@ -23,9 +23,6 @@ export function MapButton({ place, children, ...rest }: MapButtonProps) {
   const canOpen = useSupported(CampusMap);
   if (!canOpen) return null;
   return (
-    // `block` at full width, as BottomCTA does it, rather than `display="full"`:
-    // that one squares the corners off for an edge-to-edge bar, and this sits
-    // inside the page's margins under a rounded CTA, so it takes the same 16.
     <Button
       color="primary"
       variant="weak"

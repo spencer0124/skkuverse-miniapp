@@ -13,8 +13,6 @@ let transport: Transport;
 let testing: Testing;
 let hosts: ReturnType<Testing['createFakeHost']>[];
 
-// The transport attaches its window listener once per module instance, and the bootstrap defines
-// `window.skkuverse` as non-configurable, so each case gets a fresh window and fresh modules.
 beforeEach(async () => {
   vi.resetModules();
   win = new EventTarget() as Page;
@@ -37,7 +35,6 @@ function host(options?: Parameters<Testing['createFakeHost']>[0]) {
   return created;
 }
 
-/** What the host sent the page so far, by event name, in order. */
 const hostSaid = (h: ReturnType<Testing['createFakeHost']>) => h.log.flatMap((entry) => (entry.from === 'host' ? [entry.event] : []));
 
 const granted = () =>
@@ -157,7 +154,6 @@ describe('the host that is not there on time', () => {
   });
 });
 
-/** A `backend.call` once the page has said `app.ready`: the SDK refuses any call before. */
 const callBackend = async (options?: Parameters<Transport['request']>[2]) => {
   await sdk.App.ready();
   return transport.request('backend.call', { fn: 'echo' }, options);
@@ -439,7 +435,6 @@ describe('handlers', () => {
   });
 
   it('are typed by the method: its params in, its result out', () => {
-    // Compile-time only: `pnpm typecheck` fails when a line below stops being an error, or the first stops compiling.
     const never = () => {
       testing.createFakeHost({
         handlers: {
@@ -447,15 +442,15 @@ describe('handlers', () => {
           'backend.call': ({ fn, data }) => ({ fn, data }),
         },
       });
-      // @ts-expect-error a decline names one of REWARD_DECLINES
+      // @ts-expect-error
       testing.createFakeHost({ handlers: { 'ads.showRewarded': () => ({ granted: false, reason: 'because' }) } });
-      // @ts-expect-error `ads.showRewarded` takes a placement, not a function name
+      // @ts-expect-error
       testing.createFakeHost({ handlers: { 'ads.showRewarded': ({ fn }) => ({ granted: false, reason: fn }) } });
-      // @ts-expect-error `haptic.impact` is a notification, which has no response to script
+      // @ts-expect-error
       testing.createFakeHost({ handlers: { 'haptic.impact': () => null } });
-      // @ts-expect-error a failure names a request method too
+      // @ts-expect-error
       testing.createFakeHost({ failures: { 'haptic.impact': 'busy' } });
-      // @ts-expect-error a failure is an ErrorCode, 'dropped' or a delay
+      // @ts-expect-error
       testing.createFakeHost({ failures: { 'backend.call': 'broken' } });
     };
     expect(never).toBeTypeOf('function');

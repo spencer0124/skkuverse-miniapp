@@ -1,16 +1,3 @@
-/**
- * Paragraph — the text component.
- *
- * Built to the @toss/tds-mobile v2 contract, not to SDS's `Txt`. The web design
- * system has no `Txt`: text is a `Paragraph` root carrying `typography`, with
- * `.Text`, `.Icon`, `.Badge` and `.Link` as children.
- *
- * Usage:
- *   <Paragraph typography="t5">
- *     <Paragraph.Text>동해물과 백두산이</Paragraph.Text>
- *     <Paragraph.Badge color="blue" variant="fill">우리</Paragraph.Badge>
- *   </Paragraph>
- */
 import React, { forwardRef, type AnchorHTMLAttributes, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
@@ -22,10 +9,6 @@ import {
 import { lineClamp, mergeStyles } from '../../internal/style';
 import { Badge, type BadgeColor, type BadgeVariant } from '../badge';
 
-/**
- * The web system's weight vocabulary. Narrower than SDS's `FontWeightKeys`, and
- * spelled `semibold` rather than `semiBold`.
- */
 export type ParagraphFontWeight = 'regular' | 'medium' | 'semibold' | 'bold';
 
 const weightValue: Record<ParagraphFontWeight, string> = {
@@ -83,8 +66,6 @@ const ParagraphRoot = forwardRef<HTMLParagraphElement, ParagraphProps>(function 
   );
 });
 
-// ── Paragraph.Text ──
-
 export interface ParagraphTextProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'color'> {
   typography?: TypographyKeys;
   fontWeight?: ParagraphFontWeight;
@@ -102,8 +83,6 @@ const ParagraphText = forwardRef<HTMLSpanElement, ParagraphTextProps>(function P
   return (
     <span
       ref={ref}
-      // Everything is optional: unset props inherit the Paragraph root, which is
-      // what makes mixed-emphasis text read naturally.
       style={mergeStyles(
         typo ? { fontSize: typo.fontSize, lineHeight: `${typo.lineHeight}px` } : undefined,
         fontWeight ? { fontWeight: weightValue[fontWeight] } : undefined,
@@ -117,10 +96,7 @@ const ParagraphText = forwardRef<HTMLSpanElement, ParagraphTextProps>(function P
   );
 });
 
-// ── Paragraph.Icon ──
-
 export interface ParagraphIconProps {
-  /** A rendered icon element. */
   children?: ReactNode;
   /** @default 'middle' */
   verticalAlign?: CSSProperties['verticalAlign'];
@@ -135,8 +111,6 @@ function ParagraphIcon({ children, verticalAlign = 'middle', style }: ParagraphI
   );
 }
 
-// ── Paragraph.Badge ──
-
 export interface ParagraphBadgeProps {
   color: BadgeColor;
   variant: BadgeVariant;
@@ -150,8 +124,6 @@ function ParagraphBadge({ color, variant, children }: ParagraphBadgeProps) {
     </Badge>
   );
 }
-
-// ── Paragraph.Link ──
 
 export interface ParagraphLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'color' | 'type'> {
   /** @default 'none' */

@@ -1,10 +1,6 @@
 /**
  * The name a page gives one place it offers a rewarded ad, such as `revive`. The host maps a placement to an ad unit
  * it holds for the miniapp, and a placement it has no unit for answers `unavailable`.
- * WHY: the manifest does not declare placements. The ad units and what they reward are the owner's revenue
- * configuration, held outside this repository like the rest of a miniapp's registry entry, and a list in the manifest
- * would be a second copy that drifts from it. A placement is a label, never an ad unit id, so a page holds nothing
- * that a test or a production host must tell apart.
  */
 export const PLACEMENT_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
 

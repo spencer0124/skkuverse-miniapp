@@ -19,7 +19,6 @@ export interface GameScreenColors {
   scrim?: string;
 }
 
-/** The most secondary actions one screen draws: a card on a small phone holds the primary button and three more. */
 const MAX_SECONDARY_ACTIONS = 3;
 
 interface ScreenOptions {
@@ -128,10 +127,8 @@ export interface GameScreen<Content = undefined> {
   destroy(): void;
 }
 
-/** The events a screen keeps from the page behind it: a press on a button must not also jump the game. */
 const KEPT_FROM_PAGE = ['pointerdown', 'pointerup', 'mousedown', 'touchstart', 'touchend', 'click', 'keydown', 'keyup'] as const;
 
-/** Where the page had focus before each screen took it, so a screen that is hidden can give it back. */
 const previousFocus = new WeakMap<HTMLElement, Element>();
 
 const COLOR_PROPERTIES: Readonly<Record<keyof GameScreenColors, string>> = {
@@ -159,10 +156,6 @@ function actionButton(label: string, className: string, onPress: () => void): HT
   return button;
 }
 
-/**
- * Where focus goes back to: `start`, if it is somewhere the player can use. A screen that is hidden is not, so it is
- * replaced by where the page had focus before that screen took it, and so on down to the page itself.
- */
 function focusTarget(start: Element | undefined): HTMLElement | null {
   const seen = new Set<Element>();
   let at = start;
@@ -175,23 +168,16 @@ function focusTarget(start: Element | undefined): HTMLElement | null {
   return null;
 }
 
-/**
- * One dialog: a title, a body the page fills, a primary button and up to three secondary ones. The three screens
- * differ only in the text around their buttons, so they share it.
- */
 function build<Content>(
   kind: 'start' | 'pause' | 'result' | 'offer',
   options: ScreenOptions,
   primary: {
     label: string;
     onPress(): void;
-    /** Whether the primary button is on, asked each time the screen is drawn. It is on when left out. */
     enabled?(): boolean;
-    /** Switch the button off after a press, until the screen is shown again: `refresh()` does not turn it back on. */
     once?: boolean;
   },
   render: (body: HTMLElement, content: Content | undefined) => void,
-  /** Called each time the screen is shown or refreshed, for what the body says about the state it reads. */
   sync?: () => void,
 ): GameScreen<Content> {
   const secondary = options.secondary ?? [];
@@ -232,8 +218,6 @@ function build<Content>(
   for (const type of KEPT_FROM_PAGE) root.addEventListener(type, (event) => event.stopPropagation());
   (options.parent ?? document.body).append(root);
 
-  // While the screen is visible, a key that nothing holds focus for (it targets the body) is the screen's, not the
-  // game's, and Tab stays on the screen's buttons: the page behind it is not part of the dialog.
   const guardKeys = (event: KeyboardEvent) => {
     const { target } = event;
     if (target === document.body || target === document.documentElement) event.stopPropagation();
@@ -251,17 +235,15 @@ function build<Content>(
     if (wanted.length === drawn.length && wanted.every((button, i) => button === drawn[i])) return;
     const active = document.activeElement;
     actions.replaceChildren(...wanted);
-    // QUIRK(browsers): taking a focused element out of the page drops focus to the body, even if it goes back in.
+    // Taking a focused element out of the page drops focus to the body, even if it goes back in.
     if (active instanceof HTMLElement && active.isConnected && document.activeElement !== active) active.focus({ preventScroll: true });
   };
 
-  /** The state the screen reads: whether the primary button is on, and what the body says about it. A spent button stays off. */
   const drawState = () => {
     main.disabled = spent || !(primary.enabled?.() ?? true);
     sync?.();
   };
 
-  /** The first button the player can press: the primary one, or the first below it when that is off. */
   const focusFirst = () => {
     const first = [...actions.querySelectorAll('button')].find((button) => !button.disabled);
     first?.focus({ preventScroll: true });
@@ -270,7 +252,6 @@ function build<Content>(
   const hide = () => {
     if (root.hidden) return;
     const active = document.activeElement;
-    // Focus goes back only if the screen has it, or nothing does: another visible screen keeps its own.
     const holdsFocus = !active || active === document.body || root.contains(active);
     const back = focusTarget(previousFocus.get(root));
     root.hidden = true;
@@ -360,7 +341,7 @@ export function createRewardedOfferScreen(options: RewardedOfferOptions): GameSc
     { label: options.watchLabel, onPress: options.onWatch, enabled: options.available, once: true },
     (body) => {
       hint = element('p', CLASS.hint);
-      // WHY: screen readers announce a change of text inside a live region that is already on the page, and not an element that appears with its text.
+      // Screen readers announce a change of text inside a live region that is already on the page, and not an element that appears with its text.
       hint.setAttribute('aria-live', 'polite');
       body.append(element('p', CLASS.reward, options.reward), hint);
     },

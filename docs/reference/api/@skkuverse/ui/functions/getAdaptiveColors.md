@@ -11,9 +11,6 @@ audience: public
 
 > **getAdaptiveColors**(`preference`): `object`
 
-Full adaptive color map — resolves to actual hex values based on preference.
-Currently light-only; dark theme values will be added later.
-
 ## Parameters
 
 ### preference

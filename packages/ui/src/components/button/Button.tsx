@@ -1,16 +1,3 @@
-/**
- * Button — built to the @toss/tds-mobile v2 contract.
- *
- * Not a rename of SDS's Button. The web system's prop names exist because the
- * React Native ones break on the DOM: `type` there was a colour variant, while
- * `type` on a button element means submit/reset. v2 renamed it `color` and gave
- * `type` back to HTML, which is what this implements.
- *
- * Usage:
- *   <Button color="primary" variant="fill" size="xlarge" display="full" onClick={submit}>
- *     지금 보내기
- *   </Button>
- */
 import React, {
   Children,
   forwardRef,
@@ -29,8 +16,6 @@ import { useTypographyTheme } from '../../core/TypographyProvider';
 import { FONT_FAMILY, fontWeightMap, type TypographyKeys } from '../../foundation/typography';
 import { mergeStyles, type Style } from '../../internal/style';
 import { ensureKeyframes, TRANSITION } from '../../internal/keyframes';
-
-// ── Types ──
 
 export type ButtonColor = 'primary' | 'danger' | 'light' | 'dark';
 export type ButtonVariant = 'fill' | 'weak';
@@ -71,10 +56,9 @@ const sizeToTypography: Record<ButtonSize, TypographyKeys> = {
   xlarge: 'st9',
 };
 
-/** Colour names other than `primary` resolve through a theme seed override. */
 const colorToSeed: Record<Exclude<ButtonColor, 'primary'>, string> = {
   danger: SdsColors.red500,
-  light: '#FFFFFFDE', // whiteOpacity900
+  light: '#FFFFFFDE',
   dark: SdsColors.grey700,
 };
 
@@ -108,8 +92,6 @@ const containerDisplayStyles: Record<ButtonDisplay, CSSProperties> = {
 
 const ABSOLUTE_FILL: CSSProperties = { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 };
 
-// ── Inner Button (reads the resolved theme) ──
-
 const ButtonInner = forwardRef<HTMLButtonElement & HTMLAnchorElement, ButtonProps>(function ButtonInner(
   {
     children,
@@ -127,7 +109,6 @@ const ButtonInner = forwardRef<HTMLButtonElement & HTMLAnchorElement, ButtonProp
     onPointerDown,
     onPointerUp,
     onClick,
-    // Consumed by the outer Button, which maps it to a theme seed.
     color: _color,
     ...restProps
   },
@@ -173,7 +154,6 @@ const ButtonInner = forwardRef<HTMLButtonElement & HTMLAnchorElement, ButtonProp
     [onPointerUp],
   );
 
-  // Only the inline display scales on press, matching the design system.
   const scale = display === 'inline' && pressed ? 0.96 : 1;
   const dimOpacity = pressed ? (variant === 'fill' ? 0.26 : 0.13) : 0;
   const typo = typography[sizeToTypography[size]];
@@ -205,7 +185,6 @@ const ButtonInner = forwardRef<HTMLButtonElement & HTMLAnchorElement, ButtonProp
   return (
     <Root
       ref={ref}
-      // `type` is HTML's, and callers set it. Only default it for a button.
       {...(as === 'button' ? { type: restProps.type ?? 'button', disabled } : {})}
       aria-disabled={disabled || undefined}
       onClick={isInteractive ? onClick : undefined}
@@ -288,8 +267,6 @@ const ButtonInner = forwardRef<HTMLButtonElement & HTMLAnchorElement, ButtonProp
     </Root>
   );
 });
-
-// ── Public Button ──
 
 export const Button = forwardRef<HTMLButtonElement & HTMLAnchorElement, ButtonProps>(
   function Button({ color = 'primary', ...props }, ref) {

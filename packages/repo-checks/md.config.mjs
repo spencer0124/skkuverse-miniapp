@@ -1,9 +1,3 @@
-/**
- * What the docs generator fills in, and where. `files` lists the documents that hold generated parts, and
- * `transforms` maps a part's name to the function that writes it. Every function reads the code, the workflows or the
- * manifests that own the value, so a doc never restates one by hand. A new part is a new entry here and a pair of
- * comments in the document, and the drift check in test/docs-fresh.test.mjs covers it with no further edit.
- */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -57,7 +51,6 @@ function word(n) {
 
 const capitalize = (text) => text[0].toUpperCase() + text.slice(1);
 function cell(text) {
-  // A backslash before a pipe would cancel the escape. No generated cell holds one, so stop if one ever does.
   if (text.includes('\\')) throw new Error(`a table cell holds a backslash, which docs-gen does not escape: ${text}`);
   return text.split('|').join('\\|');
 }
@@ -78,10 +71,6 @@ function leadQuote(text) {
   return match === null ? '' : match[1];
 }
 
-/**
- * The method registry as the built `./protocol` entry holds it: the facts a guard function cannot carry across, which
- * the docs read as data instead of a description of it.
- */
 function protocolData() {
   const dist = path.join(root, 'packages/miniapp/dist/protocol/index.js');
   if (!fs.existsSync(dist)) throw new Error('packages/miniapp/dist/protocol/index.js is missing. Run `pnpm build` first.');
@@ -100,17 +89,12 @@ function seconds(ms) {
   return `${ms / 1000} s`;
 }
 
-/** Every page-side function that sends each method, from the SDK. */
 function senders() {
   const found = new Map();
   for (const [method, names] of methodSenders(SDK_DIR, root, ['notify', 'request'])) found.set(method, [...new Set([...(found.get(method) ?? []), ...names])]);
   return found;
 }
 
-/**
- * The fake host's failure notes, read from the built `./testing` entry. The table is data in the code, so a doc reads
- * the notes the host ships with instead of a description of them.
- */
 function failureNotes() {
   const dist = path.join(root, 'packages/miniapp/dist/testing/index.js');
   if (!fs.existsSync(dist)) throw new Error('packages/miniapp/dist/testing/index.js is missing. Run `pnpm build` first.');
@@ -192,8 +176,6 @@ function rulesetRules(ruleset) {
     }
   }
   if (bans.length > 0) sentences.unshift(bans.length === 1 && ruleset.rules.length === 1 && bans[0] === 'update' ? 'Blocks every update' : `No ${bans.join(', no ')}`);
-  // An update is what a merge does to a branch, and what moving a tag does to it, so a ruleset that bans updates says
-  // who is left able to do it.
   const updatesBanned = bans.includes('update');
   if (ruleset.bypass_actors.length === 0) {
     sentences.push(updatesBanned ? `Nobody bypasses it, so ${ruleset.target === 'tag' ? 'a tag it matches never moves' : 'nothing merges into it'}` : 'Nobody bypasses it');
@@ -234,7 +216,6 @@ export const transforms = {
     const rows = methods.map((method) => {
       const entry = entries.get(method.name);
       const by = sent.get(method.name) ?? [];
-      // A request method has no SDK wrapper until its domain lands, so only a notification must have a sender.
       if (by.length === 0 && method.kind === 'notify') {
         throw new Error(`${method.name} is in METHODS but no function in ${SDK_DIR} calls notify('${method.name}', ...). Add the sender, or drop the entry.`);
       }
@@ -356,10 +337,6 @@ export const transforms = {
   engines: ({ package: dir }) => enginesPhrase(readJson(`packages/${dir}/package.json`).engines.node),
 };
 
-/**
- * Hand-written tables that name things the code owns. The generator cannot write their prose, so it fails when the
- * names they list differ from the code's.
- */
 export const verifiers = [
   {
     file: 'packages/cli/README.md',

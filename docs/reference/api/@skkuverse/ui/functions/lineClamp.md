@@ -15,9 +15,6 @@ Clamp text to a fixed number of lines, the CSS equivalent of React Native's
 `numberOfLines`. Returns nothing when unset, so callers can spread it
 unconditionally.
 
-`WebkitBoxOrient` is not in React's CSSProperties despite being universally
-supported, hence the assertion.
-
 ## Parameters
 
 ### numberOfLines?

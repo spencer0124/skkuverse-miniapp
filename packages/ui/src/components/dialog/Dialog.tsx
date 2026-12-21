@@ -1,20 +1,3 @@
-/**
- * Dialog — Alert and Confirm.
- *
- * Built to the @toss/tds-mobile v2 contract, which is DOM-native: `open`,
- * `onClose`, `onEntered` / `onExited`, `closeOnDimmerClick`, `closeOnBackEvent`
- * and `portalContainer`. Nothing here needs a modal library.
- *
- * `onClose` is load-bearing rather than optional: upstream documents that a
- * dimmer click does nothing unless `onClose` is supplied, because the component
- * does not own its own visibility.
- *
- * Usage:
- *   <Dialog.Alert open={open} onClose={close}
- *     title={<Dialog.Title>보냈어요</Dialog.Title>}
- *     description={<Dialog.Description>확인해 주세요</Dialog.Description>}
- *     alertButton={<Dialog.AlertButton onClick={close}>확인</Dialog.AlertButton>} />
- */
 import React, { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { SdsColors } from '@skkuverse/tokens';
@@ -71,8 +54,6 @@ function DialogShell({
   portalContainer,
 }: DialogBaseProps & { buttons: ReactNode }) {
   const adaptive = useAdaptive();
-  // Kept mounted through the exit transition so `onExited` can fire after it,
-  // rather than the moment `open` flips.
   const [mounted, setMounted] = useState(open);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -89,11 +70,8 @@ function DialogShell({
       onExited?.();
     }, EXIT_MS);
     return () => clearTimeout(timer.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  // The browser back button, which upstream calls closeOnBackEvent. Pushing a
-  // history entry on open means back pops it instead of leaving the page.
   useEffect(() => {
     if (!open || !closeOnBackEvent || typeof window === 'undefined') return;
     const onPop = () => onClose?.();
@@ -153,8 +131,6 @@ function DialogShell({
     portalContainer ?? document.body,
   );
 }
-
-// ── Compound text parts ──
 
 interface DialogTextProps {
   children: ReactNode;
@@ -233,8 +209,6 @@ function DialogButton({ children, onClick, color, fontWeight = 'bold' }: DialogB
   );
 }
 
-// ── Public shapes ──
-
 function AlertDialog({ alertButton, ...rest }: AlertDialogProps) {
   return <DialogShell {...rest} buttons={alertButton} />;
 }
@@ -258,12 +232,7 @@ export const Dialog = {
   Confirm: ConfirmDialog,
   Title: DialogTitle,
   Description: DialogDescription,
-  /** The single button of an Alert. */
   AlertButton: DialogButton,
-  /**
-   * The left button of a Confirm. Labelled 닫기 rather than 취소 by convention:
-   * "취소" reads as cancelling the user's work rather than dismissing the box.
-   */
   CancelButton: DialogButton,
   ConfirmButton: DialogButton,
 };

@@ -11,8 +11,6 @@ audience: public
 
 > **FixedBottomCTA**(`props`): `Element`
 
-`BottomCTA` with `fixed` already true — the upstream definition.
-
 ## Parameters
 
 ### props

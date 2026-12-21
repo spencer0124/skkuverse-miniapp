@@ -14,7 +14,7 @@ export interface FirebaseEmulatorOptions {
 
 /**
  * The canonical error statuses a callable's error body names.
- * EVIDENCE: the callable protocol, https://firebase.google.com/docs/functions/callable-reference: the error
+ * The callable protocol, https://firebase.google.com/docs/functions/callable-reference: the error
  * body is `{ "error": { "status", "message", "details" } }`, and a `status` that is unset or invalid is `INTERNAL`.
  */
 const STATUSES: ReadonlySet<string> = new Set([
@@ -36,8 +36,6 @@ const STATUSES: ReadonlySet<string> = new Set([
   'UNAUTHENTICATED',
 ]);
 
-/** `PERMISSION_DENIED` as Firebase's client names it: `permission-denied`. */
-// WHY: importing `protocol/params` here changes how the bundler splits the chunks every page shares, and adds four bytes to each page.
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const clientCode = (status: unknown): string => (typeof status === 'string' && STATUSES.has(status) ? status.toLowerCase().replaceAll('_', '-') : 'internal');

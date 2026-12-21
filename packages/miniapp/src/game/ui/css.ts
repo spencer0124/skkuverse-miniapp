@@ -4,25 +4,10 @@ import { CLASS } from './classes';
 const text = (style: SdsTextStyle, weight: string = style.fontWeight) =>
   `font-size: ${style.fontSize}px; line-height: ${style.lineHeight}px; font-weight: ${weight};`;
 
-/**
- * The screen's z-index: the largest a browser takes. A game's canvas and HUD stack as they please, and the screen is a
- * modal that nothing the page draws may cover. A larger value cannot exist, so a page cannot out-stack it, and it
- * comes after the page in the DOM, so an equal one still loses to it.
- */
 const TOP_LAYER = 2_147_483_647;
 
-/** The target a button must be at least as tall as, in px (WCAG 2.5.8 asks 24, Apple and Material ask 44 and 48). */
 const TOUCH_TARGET = 48;
 
-/**
- * The stylesheet of the screens in `screens.ts`, with every size, radius, color and text style read from the design
- * tokens. `build` writes it to `dist/game/ui/style.css`, which `@skkuverse/miniapp/game/ui/style.css` names.
- *
- * WHY: a file, not a `<style>` the entry injects. The game headers (`default-src 'self'`) refuse an inline style, and
- * the build check refuses one in the page, so the stylesheet is something the page imports and its bundler emits.
- * A color a game passes is set as a custom property through the CSSOM, which those headers allow. Motion runs only
- * where `prefers-reduced-motion` is `no-preference`, so a page that asks for none gets none.
- */
 export function gameUiCss(): string {
   const { screen, card, title, body, subtitle, score, scoreLabel, scoreValue, best, reward, hint, stats, actions, button, primary, secondary } = CLASS;
   return `.${screen} {

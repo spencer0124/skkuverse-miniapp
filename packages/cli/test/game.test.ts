@@ -25,7 +25,6 @@ describe('checkApp for a game', () => {
   });
 
   it('skips the shell rules: no MiniappRoot, src/main.tsx or React', () => {
-    // A shell page with this tree fails S1 (no src/main.tsx), S2 (no React) and R2.
     assert.deepEqual(rules(game('a')), []);
     const asShell = { id: 'a', dir: gamePackage(scratch, 'a', {}, shellManifest('a')), config: null };
     assert.ok(rules(asShell).includes('S1'));
@@ -143,7 +142,6 @@ describe('checkApp for a game', () => {
     it('fails an inline <style> and a style= attribute', () => {
       assert.deepEqual(rules(game('a', { 'dist/index.html': head('<style>body{margin:0}</style>') })), ['G5']);
       assert.deepEqual(rules(game('a', { 'dist/index.html': GOOD_HTML.replace('<canvas id="game">', '<canvas id="game" style="width:100%">') })), ['G5']);
-      // An attribute that only ends in "style" is not one.
       assert.deepEqual(rules(game('a', { 'dist/index.html': GOOD_HTML.replace('<canvas id="game">', '<canvas id="game" data-style="x">') })), []);
     });
 
@@ -192,9 +190,7 @@ describe('checkApp for a game', () => {
       const found = findings({ 'dist/assets/index-AbCd1234.js': inlined + decodes });
       assert.deepEqual(found.map((f) => f.rule), ['G5']);
       assert.match(found[0]!.message, /connect-src 'self'/);
-      // The decoder may sit in another chunk.
       assert.deepEqual(rules(game('a', { 'dist/assets/index-AbCd1234.js': inlined, 'dist/assets/sound-EfGh5678.js': decodes })), ['G5']);
-      // Played through <audio>, inline audio is what media-src data: allows; inline images never matter.
       assert.deepEqual(rules(game('a', { 'dist/assets/index-AbCd1234.js': `${inlined}new Audio(hit).play();` })), []);
       assert.deepEqual(rules(game('a', { 'dist/assets/index-AbCd1234.js': `const t="data:image/png;base64,iVBORw0KGgo=";${decodes}` })), []);
     });

@@ -1,21 +1,3 @@
-/**
- * Holds the spec, the checker and the tests to one set of rules. The spec
- * (`docs/reference/miniapp-spec.md`) says which rules `check` and
- * `miniapp-contract` enforce and under which heading each is defined. The CLI
- * or the contract runner raises them, `RULE_SECTIONS` and `CONTRACT_RULES` link
- * each to its heading, and a test in either package asserts each. When one side
- * gains, loses or moves a rule without the others, this file fails and names
- * the rule.
- *
- * The checks read names, not behavior. A rule is raised when its ID is a string
- * literal in `src`, and asserted when its ID is a literal in a positive
- * `assert` call in `test`, outside a case that is skipped or marked todo. They
- * cannot tell whether that assertion can fail: `assert.ok(true, 'R3')`, a
- * check that is never reached and a test that no longer exercises the rule all
- * count. That is for the case itself. The spec's For column is compared with
- * one thing: the presentation `CONTRACT_APPLIES` names for each rule the
- * contract runner enforces.
- */
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -32,7 +14,6 @@ interface SpecRule {
   id: string;
   kind: 'checked' | 'review';
   for: 'shell' | 'game' | 'both';
-  /** The anchor of the heading the rule's table sits under. */
   anchor: string;
 }
 
@@ -41,17 +22,10 @@ const RULES_HEADER = `| ${RULES_COLUMNS.join(' | ')} |`;
 const RULE_ROW = /^\|\s*(?<id>[A-Z]\d+)\s*\|\s*(?<kind>checked|review)\s*\|\s*(?<for>shell|game|both)\s*\|/;
 const cellsOf = (line: string) => line.replace(/^\||\|\s*$/g, '').split('|').map((cell) => cell.trim());
 
-/** GitHub's anchor for a heading: lowercase, anything but letters, digits, `_`, `-` and spaces dropped, spaces to hyphens. */
 function anchorOf(heading: string): string {
   return heading.trim().toLowerCase().replace(/[^\p{L}\p{N}_ -]/gu, '').replaceAll(' ', '-');
 }
 
-/**
- * Every row of every `| Rule | Kind | For | Requirement |` table, whether or
- * not a formatter aligned its columns, with the anchor of the heading above it,
- * and the anchor of every heading. A table headed Rule with other columns, and
- * a row that does not read as a rule, are errors, never skipped.
- */
 function parseSpec(markdown: string): { rules: SpecRule[]; anchors: string[] } {
   const rules: SpecRule[] = [];
   const anchors: string[] = [];
@@ -85,7 +59,6 @@ function parseSpec(markdown: string): { rules: SpecRule[]; anchors: string[] } {
   return { rules, anchors };
 }
 
-/** The method of an `assert` call, '' for `assert(...)` itself, or undefined when the callee is not `assert`. */
 function assertMethod(callee: ts.Expression): string | undefined {
   if (ts.isIdentifier(callee) && callee.text === 'assert') return '';
   if (ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression) && callee.expression.text === 'assert') return callee.name.text;
@@ -94,7 +67,6 @@ function assertMethod(callee: ts.Expression): string | undefined {
 
 const CASE_FUNCTIONS = ['it', 'test', 'describe', 'suite'];
 
-/** The `skip` or `todo` option of a case, unless it is `false`. */
 function hasSkipOption(call: ts.CallExpression): boolean {
   return call.arguments.some(
     (argument) =>
@@ -109,11 +81,6 @@ function hasSkipOption(call: ts.CallExpression): boolean {
   );
 }
 
-/**
- * Whether the body of a case calls `skip` or `todo` on the context it was
- * given, whatever the branch. A nested function whose parameter takes the same
- * name, such as a subtest's own `t`, binds another context and is not searched.
- */
 function skipsItself(call: ts.CallExpression): boolean {
   const body = call.arguments.find((argument) => ts.isArrowFunction(argument) || ts.isFunctionExpression(argument));
   const context = body?.parameters[0]?.name;
@@ -136,11 +103,6 @@ function skipsItself(call: ts.CallExpression): boolean {
   return found;
 }
 
-/**
- * A case the runner does not run, or runs without a verdict: `it.skip(...)`,
- * `{ todo: true }`, `t.skip()` inside it. A subtest, `t.test(...)`, is a case
- * too, skipped by its options or by a call on its own context.
- */
 function isSkipped(call: ts.CallExpression): boolean {
   const callee = call.expression;
   if (ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression) && CASE_FUNCTIONS.includes(callee.expression.text)) {
@@ -150,13 +112,6 @@ function isSkipped(call: ts.CallExpression): boolean {
   return isCase && (hasSkipOption(call) || skipsItself(call));
 }
 
-/**
- * Every string literal in the source, apart from the ones that only name a
- * type. Comments hold none. With `inAssertion`, only those inside a call of
- * `assert` or one of its methods, and not under a `!` or inside `notEqual`,
- * `doesNotMatch` and the like, because a test that a rule is absent does not
- * show that it fires, and not inside a skipped or todo case, however it was skipped.
- */
 function stringLiterals(source: string, inAssertion = false): Set<string> {
   const found = new Set<string>();
   const visit = (node: ts.Node, asserting: boolean, negated: boolean): void => {
@@ -176,7 +131,6 @@ function stringLiterals(source: string, inAssertion = false): Set<string> {
   return found;
 }
 
-/** Walks each folder recursively: the contract runner raises each rule in `src/observe/n<k>.ts`. Fixtures under `test/` are not `.test.ts` files. */
 function literalsIn(dirs: readonly string[], keep: (name: string) => boolean, inAssertion = false): Set<string> {
   const found = new Set<string>();
   for (const dir of dirs) {
@@ -190,7 +144,6 @@ function literalsIn(dirs: readonly string[], keep: (name: string) => boolean, in
 const SECTIONS: Readonly<Record<string, string>> = { ...RULE_SECTIONS, ...CONTRACT_RULES };
 const defined = Object.keys(SECTIONS);
 
-/** The rules the spec marks checked and the checker does not define, and the reverse. */
 function disagreements(spec: string, definedRules: readonly string[]) {
   const markedChecked = parseSpec(spec).rules.filter((rule) => rule.kind === 'checked').map((rule) => rule.id);
   return {
@@ -199,7 +152,6 @@ function disagreements(spec: string, definedRules: readonly string[]) {
   };
 }
 
-/** The For value the spec gives a rule. */
 const forOf = (spec: string, id: string) => parseSpec(spec).rules.find((rule) => rule.id === id)?.for;
 
 const specText = readFileSync(SPEC_FILE, 'utf8');

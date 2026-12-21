@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Usage: check-ci.sh [--skip <step>]...
-# WHY: the local push gate passes `--skip test`, because the full suite outlasts a push. CI runs it on every pull
-# request.
 set -euo pipefail
 export CI=true TZ=UTC LANG=C.UTF-8
 

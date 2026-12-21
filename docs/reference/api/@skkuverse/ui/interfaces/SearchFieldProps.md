@@ -21,7 +21,7 @@ audience: public
 
 #### Default
 
-`false — matches the design system's default.`
+`false`
 
 ***
 

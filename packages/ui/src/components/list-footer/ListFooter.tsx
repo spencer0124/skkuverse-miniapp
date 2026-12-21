@@ -1,12 +1,3 @@
-/**
- * ListFooter — action row under a list.
- *
- * `Title` is the action label and reads as a link rather than body text, since
- * the whole row is usually tappable.
- *
- * Usage:
- *   <ListFooter onClick={loadMore} title={<ListFooter.Title>더 보기</ListFooter.Title>} />
- */
 import React, { type ReactNode } from 'react';
 import { SdsColors } from '@skkuverse/tokens';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';

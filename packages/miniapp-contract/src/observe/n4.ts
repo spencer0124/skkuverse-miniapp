@@ -5,10 +5,8 @@ import { backendOrigin, RunnerError, type Outbound, type Unjudged, type Visit } 
 
 export const ENV_FILE = '.env.production';
 const CORS_TIMEOUT_MS = 10_000;
-/** The methods CORS allows without naming them in `Access-Control-Allow-Methods`. */
 const SIMPLE_METHODS = new Set(['GET', 'HEAD', 'POST']);
 
-/** The Fetch spec's rule: a browser preflights a request only for a method or a header CORS does not allow by default. */
 const needsPreflight = (request: Pick<Outbound, 'method' | 'preflightHeaders'>) => !SIMPLE_METHODS.has(request.method) || request.preflightHeaders.length > 0;
 
 export function backendOrigins(dir: string): Set<string> {
@@ -40,11 +38,6 @@ function originRefusal(response: Response, origin: string, answer: string): stri
   return `Access-Control-Allow-Origin is ${allowOrigin === null ? 'missing' : `"${allowOrigin}"`} ${answer}`;
 }
 
-/**
- * Asks the backend what a browser on `origin` would ask it. A request that
- * needs a preflight gets the preflight, and nothing else. A simple GET or HEAD
- * is sent as itself, since the browser judges CORS on its answer.
- */
 async function corsRefusal(request: Pick<Outbound, 'url' | 'method' | 'preflightHeaders'>, origin: string): Promise<string | undefined> {
   if (!needsPreflight(request)) {
     const response = await send(request.url, { method: request.method, headers: { Origin: origin } });
@@ -136,7 +129,6 @@ export async function judgeN4(visits: readonly Visit[], allowed: ReadonlySet<str
   return findings;
 }
 
-/** A `warn` line for each connection the runner stopped without judging it, once per target. */
 export function unjudgedFindings(unjudged: readonly Unjudged[]): Finding[] {
   const lines = new Map<string, string>();
   for (const stopped of unjudged) {

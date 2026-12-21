@@ -4,9 +4,6 @@ import { hostBootstrapScript, hostDeliverScript, MESSAGE_EVENT, resolveCapabilit
 import { createFakeHost, IPHONE_VIEWPORT, type FakeHost } from '../src/testing';
 import { installHostGlobal, type HostWindow } from '../src/testing/host-global';
 
-// The fake host talks the app's wire. These cases hold it to the JSON the page posts and the JSON the page receives,
-// and hold the host object it defines to the one the app's own script defines.
-
 type Page = EventTarget & Record<string, unknown>;
 let win: Page;
 let hosts: FakeHost[];
@@ -32,9 +29,7 @@ function app(options: Parameters<typeof createFakeHost>[0] = {}) {
   return host;
 }
 
-/** The raw JSON the host sent the page, in order. */
 const sent = (host: FakeHost) => host.log.flatMap((entry) => (entry.from === 'host' ? [entry.raw] : []));
-/** The raw JSON the page posted, in order. */
 const posted = (host: FakeHost) => host.log.flatMap((entry) => (entry.from === 'page' ? [entry.raw] : []));
 
 describe('the envelope on the wire', () => {
@@ -132,7 +127,6 @@ describe('the envelope on the wire', () => {
   });
 });
 
-/** A scope for one host global: a window, a document that records `<html>`, and a location. */
 function scope(origin = 'https://demo.game.skkuverse.com') {
   const css = new Map<string, string>();
   const attributes = new Map<string, string>();
@@ -151,7 +145,6 @@ function scope(origin = 'https://demo.game.skkuverse.com') {
 const VIEWPORT: Viewport = IPHONE_VIEWPORT;
 const MOVED: Viewport = { ...VIEWPORT, contentSafeArea: { ...VIEWPORT.contentSafeArea, top: 0 }, chrome: 'opaque' };
 
-/** What the app's script leaves behind in a scope, and what the direct call leaves in another. */
 function bothWays(options: { presentation: 'shell' | 'game'; capabilities: ReturnType<typeof resolveCapabilities>; viewport: Viewport }) {
   const script = scope();
   new Function('window', 'document', 'location', hostBootstrapScript(options))(script.window, script.document, script.location);

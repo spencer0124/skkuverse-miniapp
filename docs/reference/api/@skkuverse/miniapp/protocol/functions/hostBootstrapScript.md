@@ -16,9 +16,6 @@ The script the app injects before content loads
 applies the viewport's CSS variables as early as the document allows, so a
 page's first paint already has them.
 
-Built here rather than in the app so that what `receive` does, and which CSS
-variables exist, is defined in exactly one place next to the types.
-
 With `origin`, the script does nothing unless it runs in the top window of
 a document on exactly that origin. The app injects it again from
 `onLoadEnd` into whatever document is loaded by then, and on Android a

@@ -5,18 +5,15 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { after, describe, it } from 'node:test';
 
-/** The CLI as a user runs it: its own process, from a working directory. */
 const cli = resolve(import.meta.dirname, '../src/cli.ts');
 const scratch = mkdtempSync(join(tmpdir(), 'miniapp-cli-cli-test-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
 
 function run(cwd: string, ...args: string[]) {
-  // Node before 22.18 warns on stderr that type stripping is experimental; the published CLI is JavaScript.
   const node = ['--experimental-strip-types', '--disable-warning=ExperimentalWarning'];
   return spawnSync(process.execPath, [...node, cli, ...args], { cwd, encoding: 'utf8' });
 }
 
-/** A folder under the OS temp folder, with no deploy.config.json in it or above it. */
 const folder = (prefix: string) => mkdtempSync(join(scratch, prefix));
 
 describe('miniapp-cli help', () => {
@@ -63,7 +60,6 @@ describe('miniapp-cli check --dir', () => {
     const dir = join(outside, 'club');
     mkdirSync(dir);
     const result = run(outside, 'check', '--dir', dir, '--id', 'club');
-    // An empty folder breaks rules; the point is that the CLI checked it rather than asking for a repository.
     assert.match(result.stdout, /^✗ club /m);
     assert.equal(result.status, 1);
     assert.doesNotMatch(result.stderr, /deploy\.config\.json/);
@@ -108,7 +104,6 @@ describe('miniapp-cli new', () => {
 describe('miniapp-cli check --json', () => {
   const FIELDS = ['id', 'level', 'message', 'rule', 'spec'];
 
-  /** A repository with the scaffolded miniapp `club` registered, and `react` dropped from its package.json (S2). */
   function repoBreakingS2(): string {
     const root = folder('json-');
     writeFileSync(join(root, 'deploy.config.json'), JSON.stringify({ apps: { club: { project: 'miniapp-club' } } }));
@@ -135,7 +130,6 @@ describe('miniapp-cli check --json', () => {
     assert.equal(result.stderr, '');
     const findings: Record<string, unknown>[] = JSON.parse(result.stdout);
     for (const finding of findings) assert.deepEqual(Object.keys(finding).sort(), FIELDS);
-    // One finding to a line between the brackets, so a long list stays short to read and to grep.
     assert.equal(result.stdout.trimEnd().split('\n').length, findings.length + 2);
     assert.deepEqual(
       findings.filter((finding) => finding.rule === 'S2'),
@@ -159,7 +153,6 @@ describe('miniapp-cli check --json', () => {
     const result = run(root, 'check', 'club', '--json');
     const findings: { message: string }[] = JSON.parse(result.stdout);
     assert.ok(findings.some((finding) => finding.message.includes('\u2028')), 'the file name reaches a message');
-    // U+0085, U+2028 and U+2029 end a line for a reader that splits on Unicode line breaks.
     assert.equal(result.stdout.trimEnd().split(/[\n\u0085\u2028\u2029]/).length, findings.length + 2);
   });
 

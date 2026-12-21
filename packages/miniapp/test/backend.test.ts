@@ -3,9 +3,6 @@ import { App, Backend, MiniappError } from '../src';
 import { ACK_TIMEOUT_MS } from '../src/protocol';
 import { CallableError, createFakeHost, type FakeHost, type FakeHostOptions } from '../src/testing';
 
-// The page and the app meet through the fake host, which runs the app's real bootstrap and parses what the page posts.
-// Each case gets a window of its own: the transport keeps its state per window.
-
 type Page = EventTarget & Record<string, unknown>;
 let win: Page;
 let hosts: FakeHost[];
@@ -22,10 +19,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** A callable's stub: what it gets as `data`, and what it returns. */
 type CallableStub = (data: unknown) => unknown;
 
-/** The app hosting a page whose manifest lists each of `functions` as a callable, and the page past its handshake. */
 async function inApp(functions: Record<string, CallableStub>, options: FakeHostOptions = {}) {
   const host = createFakeHost({
     manifest: { presentation: 'game', capabilities: ['backend'], backend: { kind: 'firebase', functions: Object.keys(functions) } },
@@ -188,7 +183,6 @@ describe('Backend.call', () => {
 });
 
 describe('Backend.call, when the call cannot complete', () => {
-  /** How a promise settled, read without awaiting it, so a test can ask "not yet" at a given time. */
   const watch = (promise: Promise<unknown>) => {
     const seen: { done: boolean; value?: unknown; error?: unknown } = { done: false };
     promise.then(

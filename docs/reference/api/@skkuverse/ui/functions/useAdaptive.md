@@ -11,8 +11,6 @@ audience: public
 
 > **useAdaptive**(): `object`
 
-Returns theme-aware color values based on current color preference
-
 ## Returns
 
 `object`

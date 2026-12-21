@@ -1,17 +1,3 @@
-/**
- * Switch — on/off toggle.
- *
- * Built to the @toss/tds-mobile v2 contract, whose `onChange` carries both the
- * event and the resolved boolean.
- *
- * A real `input[type=checkbox]` sits behind the visuals rather than a styled
- * div, so keyboard focus, form submission and screen-reader state come from the
- * platform instead of being reimplemented. The React Native original had no such
- * option and drove everything from a gesture handler.
- *
- * Usage:
- *   <Switch checked={on} onChange={(_, next) => setOn(next)} />
- */
 import React, { forwardRef, type ChangeEvent, type MouseEvent } from 'react';
 import { SdsColors } from '@skkuverse/tokens';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
@@ -66,8 +52,6 @@ export const Switch = forwardRef<HTMLInputElement, SwitchProps>(function Switch(
         disabled={disabled}
         onChange={(e) => onChange?.(e, e.target.checked)}
         onClick={onClick}
-        // Visually hidden rather than display:none, which would drop it out of
-        // the accessibility tree and the tab order.
         style={{ position: 'absolute', opacity: 0, width: '100%', height: '100%', margin: 0, cursor: 'inherit' }}
       />
       <span

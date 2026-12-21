@@ -1,10 +1,8 @@
 import { RULE_SECTIONS, type Finding, type RuleId } from './check.ts';
 import type { PackageReport } from './repo.ts';
 
-/** The spec, as a path from the root of this repository. */
 const SPEC_FILE = 'docs/reference/miniapp-spec.md';
 
-/** Prints one miniapp's findings. True when nothing is an error. */
 export function report(id: string, findings: Finding[]): boolean {
   const errors = findings.filter((f) => f.level === 'error');
   for (const f of findings) {
@@ -14,14 +12,11 @@ export function report(id: string, findings: Finding[]): boolean {
   return errors.length === 0;
 }
 
-/** One finding as `check --json` prints it. */
 export interface JsonFinding {
-  /** The package the finding is about. */
   id: string;
   rule: RuleId;
   level: Finding['level'];
   message: string;
-  /** The spec heading that defines the rule: the spec's path in this repository, then an anchor. */
   spec: string;
 }
 
@@ -37,10 +32,6 @@ export function toJson({ id, findings }: PackageReport): JsonFinding[] {
 const oneLine = (value: unknown) =>
   JSON.stringify(value).replace(/[\u0085\u2028\u2029]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
-/**
- * Prints the findings of every package as one JSON array and nothing else, a
- * finding to a line. True when nothing is an error.
- */
 export function reportJson(reports: PackageReport[]): boolean {
   const found = reports.flatMap(toJson);
   console.log(found.length === 0 ? '[]' : `[\n${found.map((f) => `  ${oneLine(f)}`).join(',\n')}\n]`);

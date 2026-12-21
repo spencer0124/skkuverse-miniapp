@@ -1,9 +1,3 @@
-/**
- * The built site holds exactly one HTML page for each Markdown file the repository publishes,
- * and llms.txt links the .md copy of every page except the root README, which is the index.
- * The expected list comes from git, so a Markdown file added or removed changes the
- * expectation without an edit here, and a page that silently drops out of the site fails.
- */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -56,10 +50,6 @@ function builtHtml(dir) {
   return found.sort();
 }
 
-/**
- * What a Markdown document links to and which code blocks it holds, read with markdown-it, which renders the site's
- * HTML. The rewrite reads the same text with micromark, so a construct one parser mishandles is still seen by the other.
- */
 const md = new MarkdownIt({ html: true });
 function parse(text) {
   const links = [];
@@ -87,7 +77,6 @@ const sourceOfCopy = (copy) => {
   return pkg ? `packages/${pkg[1]}/README.md` : copy;
 };
 
-/** The sections of llms-full.txt, each with the URL of the page it was built from. */
 function sectionsOf(text) {
   const parts = text.split(/^---\nurl: (?:>-\n\s+)?(\S+)\n---\n/m);
   const sections = [];
@@ -187,7 +176,6 @@ describe('built site', () => {
       const original = sourceOf(source);
       const output = parse(text);
       if (JSON.stringify(output.code) !== JSON.stringify(original.code)) problems.push(`${where}: code blocks differ from ${source}`);
-      // The rewrite edits destinations in place, so the n-th link of the output is the n-th link of the source.
       if (output.links.length !== original.links.length) {
         problems.push(`${where}: ${output.links.length} links, but ${source} has ${original.links.length}`);
         return;

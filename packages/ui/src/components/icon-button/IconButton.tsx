@@ -1,19 +1,3 @@
-/**
- * IconButton — icon-only button with fill/clear/border variants.
- *
- * Built to the @toss/tds-mobile v2 contract, with one deliberate addition.
- *
- * Upstream identifies the icon by `src` (a URL) or `name`, both resolving
- * against Toss's icon CDN. This project draws its icons from Phosphor and does
- * not use that CDN, so `icon` accepts a rendered element as well. Exactly one of
- * `icon`, `src` or `name` should be given; `icon` wins if several are.
- *
- * `aria-label` is required upstream and required here — an icon alone does not
- * tell a screen reader what the button does.
- *
- * Usage:
- *   <IconButton icon={<XIcon />} aria-label="닫기" variant="fill" />
- */
 import React, { forwardRef, useCallback, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { mergeStyles, type Style } from '../../internal/style';
@@ -23,9 +7,7 @@ export type IconButtonVariant = 'fill' | 'clear' | 'border';
 
 export interface IconButtonProps
   extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'style' | 'color'> {
-  /** Required: an icon alone does not convey the action. */
   'aria-label': string;
-  /** A rendered icon element. Not upstream — see the note above. */
   icon?: ReactNode;
   /** Icon URL. Mutually exclusive with `name` and `icon`. */
   src?: string;
@@ -59,7 +41,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       ? { backgroundColor: bgColor ?? adaptive.greyOpacity200 }
       : variant === 'border'
         ? { border: `1px solid ${bgColor ?? adaptive.grey200}`, backgroundColor: 'transparent' }
-        : {}; // 'clear' — no background
+        : {};
 
   return (
     <button

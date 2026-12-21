@@ -1,13 +1,3 @@
-/**
- * The miniapp ↔ app contract, and nothing else: no DOM at import time, no
- * React, no dependencies. The app imports it for the parser and the scripts it
- * injects, skkuverse-server for the manifest parser, and the SDK for the types.
- *
- * The methods are in `methods.ts`, the messages around them in `messages.ts`
- * and `events.ts`, the shell manifest in `shell.ts`, capabilities in
- * `capability.ts`, safe areas in `viewport.ts`, and the injected
- * `window.skkuverse` in `host.ts`.
- */
 export { MESSAGE_EVENT, type HapticStyle, type HostEvents, type PageHostEvents, type HostEvent, type PageHostEvent } from './events';
 export {
   parseMessage,

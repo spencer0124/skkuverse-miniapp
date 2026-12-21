@@ -1,12 +1,3 @@
-/**
- * NumericSpinner — minus / value / plus stepper.
- *
- * The buttons disable at the bounds rather than silently clamping, so the limit
- * is visible before the tap rather than only after it.
- *
- * Usage:
- *   <NumericSpinner value={count} min={1} max={9} onChange={setCount} />
- */
 import React from 'react';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
@@ -113,8 +104,6 @@ export default function NumericSpinner({
           lineHeight: `${typo.lineHeight}px`,
           fontWeight: fontWeightMap.bold,
           color: adaptive.grey900,
-          // Digits vary in width in most proportional faces, so the row would
-          // shift as the value changes.
           fontVariantNumeric: 'tabular-nums',
         }}
       >

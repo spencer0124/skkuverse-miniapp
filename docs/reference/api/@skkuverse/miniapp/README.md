@@ -255,8 +255,6 @@ Whether `close()` works now: true once `ready()` has resolved, because `close()`
 
 What the host says about this page and each capability, or that no host is there.
 
-What the host says about this page, or that there is no host.
-
 ###### Returns
 
 [`HostInfo`](interfaces/HostInfo.md)
@@ -413,7 +411,6 @@ The result is `unknown`: it crosses from a server, so the page narrows it before
 > `const` **CampusMap**: `object`
 
 The app's campus map. Needs the `map` capability.
-WHY: `CampusMap`, not `Map`, which `import { Map }` would shadow in the importing page.
 
 #### Type Declaration
 
@@ -711,9 +708,6 @@ Where content may go, relative to the WebView.
 > **isSupported**: () => `boolean` = `isInApp`
 
 Whether the app reports the viewport: true once the host object is there, and reading it needs no `App.ready()`. Outside it every inset is zero.
-
-Whether this page runs inside the skkuverse app. Feature detection, not a
-user-agent guess: the app injects `window.skkuverse`, a browser does not.
 
 ###### Returns
 

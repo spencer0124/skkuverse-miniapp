@@ -1,14 +1,6 @@
-/**
- * Reads a script, the page's source or its built output, with the TypeScript
- * parser and reports the few things `check` rules need from it: the modules it
- * names, the code it builds at run time, where it navigates and which SDK
- * domains it calls. A static read: it follows no import, resolves no variable
- * and never runs the script, so a value computed at run time is invisible to it.
- */
 import ts from 'typescript';
 import { leavesOrigin } from './markup.ts';
 
-/** Where in a file something sits, from 1. */
 export interface Spot {
   line: number;
   column: number;
@@ -24,11 +16,8 @@ export interface Use extends Spot {
 }
 
 export interface ScriptFacts {
-  /** Every module a literal names: static and dynamic imports, `require` and `importScripts`. */
   references: ModuleReference[];
-  /** Code built from a string at run time. */
   evals: Use[];
-  /** A navigation or a frame whose target is a literal URL off the page's origin. */
   navigations: Use[];
 }
 
@@ -48,12 +37,10 @@ function spotOf(sf: ts.SourceFile, node: ts.Node): Spot {
   return { line: line + 1, column: character + 1 };
 }
 
-/** The text of a string literal, or of a template with no `${}` in it. */
 function literalText(node: ts.Node | undefined): string | undefined {
   return node !== undefined && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) ? node.text : undefined;
 }
 
-/** `a.b.c` for a chain of plain names, and undefined for anything else. */
 function dotted(node: ts.Node): string | undefined {
   if (ts.isParenthesizedExpression(node)) return dotted(node.expression);
   if (ts.isIdentifier(node)) return node.text;
@@ -68,7 +55,6 @@ const GLOBAL_OBJECT = '(?:window|self|globalThis|top|parent)';
 const EVAL = new RegExp(`^(?:${GLOBAL_OBJECT}\\.)?eval$`);
 const FUNCTION_CONSTRUCTOR = new RegExp(`^(?:${GLOBAL_OBJECT}\\.)?Function$`);
 const TIMER = new RegExp(`^(?:${GLOBAL_OBJECT}\\.)?(?:setTimeout|setInterval)$`);
-/** The page's own location, through any chain of the global objects. */
 const LOCATION = new RegExp(`^(?:(?:${GLOBAL_OBJECT}|document)\\.)*location(?:\\.href)?$`);
 const LOCATION_CALL = new RegExp(`^(?:(?:${GLOBAL_OBJECT}|document)\\.)*location\\.(?:assign|replace)$`);
 const WINDOW_OPEN = new RegExp(`^${GLOBAL_OBJECT}\\.open$`);
@@ -80,7 +66,6 @@ const WINDOW_OPEN = new RegExp(`^${GLOBAL_OBJECT}\\.open$`);
  */
 const isGlobalLookup = (args: readonly ts.Expression[]) => args.length === 1 && literalText(args[0]) === 'return this';
 
-/** Whether `node` is a string literal naming a URL off the page's origin. */
 const offOrigin = (node: ts.Node | undefined) => {
   const text = literalText(node);
   return text !== undefined && leavesOrigin(text);
@@ -164,16 +149,8 @@ export function scriptFacts(sf: ts.SourceFile): ScriptFacts {
   return facts;
 }
 
-/** The only entry of the SDK that exports the domain namespaces. */
 const SDK_ENTRY = '@skkuverse/miniapp';
 
-/**
- * The domains of the SDK that a source file uses, each at its first use: a
- * domain it imports from the SDK's root entry by value, and then names
- * anywhere but in a type, a property name or its own declaration. `import * as
- * Sdk` is followed through `Sdk.Haptic` and `Sdk["Haptic"]`, and a named
- * re-export counts as a use.
- */
 export function sdkDomainUses(sf: ts.SourceFile, domains: ReadonlySet<string>): Map<string, Spot> {
   const bound = new Map<string, string>();
   const namespaces = new Set<string>();
@@ -205,7 +182,6 @@ export function sdkDomainUses(sf: ts.SourceFile, domains: ReadonlySet<string>): 
   }
   if (bound.size === 0 && namespaces.size === 0) return uses;
 
-  /** Whether an identifier at `node` reads a value, rather than naming a property, a type or a declaration. */
   const readsValue = (node: ts.Identifier): boolean => {
     const parent = node.parent;
     if (ts.isPropertyAccessExpression(parent) && parent.name === node) return false;
@@ -223,10 +199,8 @@ export function sdkDomainUses(sf: ts.SourceFile, domains: ReadonlySet<string>): 
       return false;
     }
     if (ts.isImportSpecifier(parent) || ts.isImportClause(parent) || ts.isNamespaceImport(parent)) return false;
-    // A type-only export is erased, so it calls nothing.
     if (ts.isExportSpecifier(parent) && (parent.isTypeOnly || parent.parent.parent.isTypeOnly)) return false;
     if (ts.isExportSpecifier(parent)) {
-      // A module re-export names no local binding, and an SDK one is read above.
       if (parent.parent.parent.moduleSpecifier !== undefined) return false;
       return node === (parent.propertyName ?? parent.name);
     }

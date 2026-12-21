@@ -1,14 +1,3 @@
-/**
- * `./protocol` as a CommonJS consumer gets it: the package built, packed,
- * installed under node_modules of a project outside this repository, and loaded
- * with `require`. A server that is still CommonJS imports the shell parser
- * this way. An exports map that lists only the `import` condition makes Node
- * answer ERR_PACKAGE_PATH_NOT_EXPORTED here, and nothing else in this suite
- * resolves the package through its exports map.
- *
- * Only the protocol entry is built, into a scratch copy of the manifest, so the
- * test does not depend on `dist/` being built or race a build that is running.
- */
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -37,7 +26,6 @@ function runOk(command: string, args: string[], cwd: string): string {
 beforeAll(async () => {
   const stage = join(scratch, 'stage');
   mkdirSync(stage);
-  // The real exports map, with the workspace dependencies left out: the protocol entry imports no package.
   const manifest = JSON.parse(readFileSync(join(pkg, 'package.json'), 'utf8')) as Record<string, unknown>;
   for (const field of ['dependencies', 'peerDependencies', 'peerDependenciesMeta', 'scripts', 'devDependencies']) {
     delete manifest[field];

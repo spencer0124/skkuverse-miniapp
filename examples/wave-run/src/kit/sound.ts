@@ -1,38 +1,25 @@
 /**
- * A game page's sound: short tones rendered in the page by ZzFX, so no audio
- * file rides in the bundle, played as cues — one or more tones, shifted in
- * pitch and time. A game passes its own tone table and cues.
- *
- * Played through Web Audio in the page rather than by the app: a sound has to
- * land with the tap, and a bridge round trip would make it late.
- *
  * iOS opens audio only inside a tap, so nothing plays until `unlockSound()` is
  * called from one. The session is `ambient`: the ring/silent switch silences
  * it, and music the player has on keeps playing underneath.
  */
 import { renderTone, type Tone } from './zzfx';
 
-/** One tone in a cue, shifted in pitch and time. */
 export interface Note<ToneName extends string = string> {
   tone: ToneName;
   semitones?: number;
-  /** Seconds after the cue starts. */
   at?: number;
   level?: number;
 }
 
 export interface Cue<ToneName extends string = string> {
   notes: readonly Note<ToneName>[];
-  /** Random pitch spread per play (0.04 = ±4%), so a sound heard often is not one copy. */
   jitter?: number;
 }
 
 export interface SoundBank<CueName extends string> {
-  /** Open audio. Call from inside a tap; calling again is harmless. */
   unlockSound(): void;
-  /** Silence every cue while the page is hidden, and play again when it is visible. Called from `bootGame`'s `onSilence`. */
   silence(silent: boolean): void;
-  /** Play a cue, shifted by `semitones`. */
   playSound(name: CueName, semitones?: number): void;
 }
 
@@ -45,10 +32,6 @@ declare global {
   }
 }
 
-/**
- * One game's sound. Each tone renders once, when audio is unlocked; a page
- * makes one bank and keeps it for its lifetime.
- */
 export function createSoundBank<
   const Tones extends Record<string, Tone>,
   const Cues extends Record<string, Cue<Extract<keyof Tones, string>>>,
@@ -77,14 +60,11 @@ export function createSoundBank<
           }
         }
         if (ctx.state !== 'running') void ctx.resume().catch(() => {});
-      } catch {
-        // No sound is a quieter game, never a broken one.
-      }
+      } catch {}
     },
 
     silence(value: boolean): void {
       silent = value;
-      // A cue already scheduled stops with the context, so nothing sounds from a hidden page.
       if (!ctx) return;
       void (value ? ctx.suspend() : ctx.resume()).catch(() => {});
     },
@@ -109,9 +89,7 @@ export function createSoundBank<
           source.connect(gain).connect(out);
           source.start(now + (note.at ?? 0));
         }
-      } catch {
-        // A lost note, never a broken run.
-      }
+      } catch {}
     },
   };
 }

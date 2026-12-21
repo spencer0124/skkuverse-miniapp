@@ -19,7 +19,11 @@ audience: public
 
 > **aria-label**: `string`
 
-Required: an icon alone does not convey the action.
+Defines a string value that labels the current element.
+
+#### See
+
+aria-labelledby.
 
 #### Overrides
 
@@ -58,8 +62,6 @@ Applies to monotype icons only.
 ### icon?
 
 > `optional` **icon?**: `ReactNode`
-
-A rendered icon element. Not upstream — see the note above.
 
 ***
 

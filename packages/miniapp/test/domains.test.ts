@@ -3,9 +3,6 @@ import { Analytics, App, CampusMap, Haptic, Link, Miniapp, MiniappError, Share, 
 import type { Capability, Viewport as ViewportState } from '../src/protocol';
 import { createFakeHost, IPHONE_VIEWPORT, type FakeHost, type FakeHostOptions } from '../src/testing';
 
-// The page and the app meet through the fake host, which runs the app's real bootstrap and parses what the page
-// posts. Each case gets a window of its own: the transport keeps its state per window.
-
 type Page = EventTarget & Record<string, unknown>;
 let win: Page;
 let hosts: FakeHost[];
@@ -24,7 +21,6 @@ afterEach(() => {
 
 const EVERY: readonly Capability[] = ['haptic', 'link', 'map', 'miniapp', 'share', 'analytics', 'shell'];
 
-/** The app hosting a shell page that declares `capabilities`, and the page past its handshake unless it says not. */
 async function inApp(options: FakeHostOptions = {}, { readied = true }: { readied?: boolean } = {}) {
   const host = createFakeHost({ viewport: IPHONE_VIEWPORT, ...options, manifest: { presentation: 'shell', capabilities: EVERY, ...options.manifest } });
   hosts.push(host);
@@ -112,7 +108,6 @@ describe('the gate', () => {
   it('refuses params over the method limit, counted in UTF-8 bytes, before they leave the page', async () => {
     const host = await inApp();
     expect(error(() => Analytics.track('spin', { blob: 'x'.repeat(2_048) }))).toMatchObject({ code: 'invalid_params' });
-    // 700 characters of 가 are under 2,048 characters and over 2,048 bytes.
     expect(error(() => Analytics.track('spin', { blob: '가'.repeat(700) }))).toMatchObject({ code: 'invalid_params' });
     expect(host.methods()).toEqual(['app.ready']);
   });
@@ -179,7 +174,6 @@ describe('outside the app', () => {
 });
 
 describe('a host older than the SDK', () => {
-  /** The host object an app injects when it has never heard of the newer capabilities: its map names only what it knows. */
   function olderHost(capabilities: unknown) {
     const posted: { method?: string }[] = [];
     win.ReactNativeWebView = { postMessage: (raw: string) => posted.push(JSON.parse(raw)) };

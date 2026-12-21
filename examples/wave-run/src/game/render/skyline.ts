@@ -5,20 +5,12 @@ import myeongNight from '../../assets/skyline/myeongnyundang-night.png';
 import { PX } from '../sprites';
 import type { Layout } from './layout';
 
-/**
- * The campus on the far horizon, behind the festival booths: 삼성학술정보관 from
- * 자과캠 and 명륜당 from 인사캠, the two campuses the festival joins. Each is a
- * day/night pair of PNGs (made by scripts/skyline-art.mjs, replaceable by hand)
- * crossfaded as night falls.
- */
 export const SKYLINE_ART = [
   { day: libraryDay, night: libraryNight, x: 20 },
   { day: myeongDay, night: myeongNight, x: 380 },
 ] as const;
 
-/** Logical width of one repeat of the far layer. */
 const TILE = 780;
-/** The far layer scrolls at this fraction of the track. */
 const PARALLAX = 0.1;
 
 interface Loaded {
@@ -47,8 +39,6 @@ export function drawLandmarks(ctx: CanvasRenderingContext2D, L: Layout, night: n
 
   for (let x0 = -offset; x0 < L.w; x0 += tile) {
     for (const a of images) {
-      // Until both halves of a pair have loaded, draw neither: a building
-      // popping between day and night looks worse than one arriving late.
       if (!ready(a.day) || !ready(a.night)) continue;
       const w = a.day.naturalWidth * u;
       const h = a.day.naturalHeight * u;

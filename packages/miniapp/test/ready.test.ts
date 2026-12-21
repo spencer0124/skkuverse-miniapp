@@ -26,7 +26,6 @@ function app(options: FakeHostOptions = {}): FakeHost {
   return host;
 }
 
-/** What a rejected promise rejected with, without failing the test on the rejection itself. */
 const rejection = (promise: Promise<unknown>) => promise.then(() => undefined, (caught: unknown) => caught);
 
 describe('App.ready', () => {
@@ -150,7 +149,6 @@ describe('App.canClose', () => {
 });
 
 describe('a host that comes after ready() gave up', () => {
-  /** Reach the moment `App.ready()` rejects, with the host not there. */
   async function giveUp(options?: Parameters<typeof App.ready>[0]) {
     const outcome = rejection(App.ready(options));
     await vi.advanceTimersByTimeAsync((options?.waitMs ?? HOST_WAIT_MS) + 100);
@@ -434,7 +432,6 @@ describe('events the host holds until app.ready', () => {
 });
 
 describe('back interception', () => {
-  /** The `app.interceptBack` messages the page sent, as the flags they carried. */
   const interceptions = (host: FakeHost) =>
     host.messages.flatMap((message) =>
       message !== null && 'method' in message && message.method === 'app.interceptBack' ? [(message.params as { enabled: boolean }).enabled] : [],
