@@ -141,13 +141,12 @@ function parsed(file) {
   return ts.createSourceFile(file, readText(file), ts.ScriptTarget.ES2022, true);
 }
 
-function sourceFiles(spec, base) {
-  if (!spec.endsWith('/')) return [spec];
+function sourceFiles(folder, base) {
   return fs
-    .readdirSync(path.join(base, spec))
+    .readdirSync(path.join(base, folder))
     .filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts'))
     .sort()
-    .map((name) => `${spec}${name}`);
+    .map((name) => `${folder}/${name}`);
 }
 
 const memberName = (node) => (node.name !== undefined && (ts.isIdentifier(node.name) || ts.isStringLiteralLike(node.name)) ? node.name.text : undefined);
@@ -255,9 +254,17 @@ export function registryEntries(file, name) {
   return entries;
 }
 
-export function methodSenders(spec, base = root, callees = ['notify']) {
+export function methodSenders(file, base = root, callees = ['notify']) {
+  return sendersIn([file], base, callees);
+}
+
+export function folderMethodSenders(folder, base = root, callees = ['notify']) {
+  return sendersIn(sourceFiles(folder, base), base, callees);
+}
+
+function sendersIn(files, base, callees) {
   const found = new Map();
-  for (const file of sourceFiles(spec, base)) {
+  for (const file of files) {
     const { source, checker } = program(file, base);
     const tops = topLevelFunctions(source, checker);
     const edges = callGraph(tops, checker);

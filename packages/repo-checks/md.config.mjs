@@ -4,9 +4,9 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   docBullets,
+  folderMethodSenders,
   interfaceKeys,
   literalUnion,
-  methodSenders,
   numberConstant,
   packages,
   published,
@@ -25,7 +25,7 @@ const CONTRACT = 'packages/miniapp/src/testing/contract.ts';
 const CLI_CHECK = 'packages/cli/src/check.ts';
 const CONTRACT_RULES = 'packages/miniapp-contract/src/rules.ts';
 const CLI_REPORT = 'packages/cli/src/report.ts';
-const SDK_DIR = 'packages/miniapp/src/sdk/';
+const SDK_DIR = 'packages/miniapp/src/sdk';
 
 const READING_ORDER = ['@skkuverse/miniapp', '@skkuverse/ui', '@skkuverse/tokens', '@skkuverse/miniapp-cli', '@skkuverse/miniapp-contract'];
 
@@ -91,7 +91,7 @@ function seconds(ms) {
 
 function senders() {
   const found = new Map();
-  for (const [method, names] of methodSenders(SDK_DIR, root, ['notify', 'request'])) found.set(method, [...new Set([...(found.get(method) ?? []), ...names])]);
+  for (const [method, names] of folderMethodSenders(SDK_DIR, root, ['notify', 'request'])) found.set(method, [...new Set([...(found.get(method) ?? []), ...names])]);
   return found;
 }
 
@@ -217,7 +217,7 @@ export const transforms = {
       const entry = entries.get(method.name);
       const by = sent.get(method.name) ?? [];
       if (by.length === 0 && method.kind === 'notify') {
-        throw new Error(`${method.name} is in METHODS but no function in ${SDK_DIR} calls notify('${method.name}', ...). Add the sender, or drop the entry.`);
+        throw new Error(`${method.name} is in METHODS but no function in ${SDK_DIR}/ calls notify('${method.name}', ...). Add the sender, or drop the entry.`);
       }
       const kind = method.kind === 'request' ? `request, ${method.timeoutMs === null ? 'no timeout' : seconds(method.timeoutMs)}` : 'notify';
       return [code(method.name), code(method.grant), kind, entry.params === 'none' ? 'none' : code(entry.params), size(method.maxParamsBytes), by.map(code).join(', '), entry.doc];

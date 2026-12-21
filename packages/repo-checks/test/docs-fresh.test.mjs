@@ -7,7 +7,7 @@ import { describe, it } from 'node:test';
 import { enginesPhrase, files, transforms } from '../md.config.mjs';
 import { check, plan, report, STALE, UNFIXABLE } from '../scripts/docs-gen.mjs';
 import { fill, partsOf, unbalanced } from '../scripts/engine.mjs';
-import { methodSenders } from '../scripts/sources.mjs';
+import { folderMethodSenders, methodSenders } from '../scripts/sources.mjs';
 
 const root = path.join(import.meta.dirname, '../../..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
@@ -77,8 +77,8 @@ describe('the generated docs', () => {
   });
 
   it('name the SDK function that sends each method', () => {
-    assert.deepEqual(methodSenders('packages/miniapp/src/sdk/').get('haptic.impact'), ['Haptic.impact()']);
-    assert.deepEqual(methodSenders('packages/miniapp/src/sdk/').get('app.ready'), ['App.ready()']);
+    assert.deepEqual(folderMethodSenders('packages/miniapp/src/sdk').get('haptic.impact'), ['Haptic.impact()']);
+    assert.deepEqual(folderMethodSenders('packages/miniapp/src/sdk').get('app.ready'), ['App.ready()']);
     assert.deepEqual([...methodSenders('packages/miniapp/src/game/boot.ts').keys()], []);
   });
 
