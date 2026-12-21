@@ -5,6 +5,7 @@ import {
   capabilityState,
   findMethod,
   grantState,
+  MAX_PARAMS_BYTES,
   METHODS,
   parseMessage,
   resolveCapabilities,
@@ -202,6 +203,34 @@ describe('parseMessage', () => {
       expect(parseMessage(wire({ method: 'haptic.impact', params: { style } }))).toEqual({ method: 'haptic.impact', params: { style } });
     }
     expect(parseMessage(wire({ method: 'game.haptic', params: { style: 'light' } }))).toBeNull();
+  });
+});
+
+describe('parseMessage, the size of the whole message', () => {
+  const MAX_MESSAGE_BYTES = MAX_PARAMS_BYTES + 256;
+  const withJunk = (junk: string) => wire({ method: 'haptic.impact', params: { style: 'light' }, junk });
+  const weighing = (total: number, filler: string) => {
+    const room = total - bytes(withJunk(''));
+    const unit = bytes(filler);
+    return withJunk(filler.repeat(Math.floor(room / unit)) + 'x'.repeat(room % unit));
+  };
+
+  it.each([
+    ['one byte', 'x'],
+    ['three bytes', '가'],
+    ['four bytes, a surrogate pair', '😀'],
+  ])('takes a message of exactly the limit and drops one byte more, counting a character of %s', (_label, filler) => {
+    const atLimit = weighing(MAX_MESSAGE_BYTES, filler);
+    const over = weighing(MAX_MESSAGE_BYTES + 1, filler);
+    expect(bytes(atLimit)).toBe(MAX_MESSAGE_BYTES);
+    expect(bytes(over)).toBe(MAX_MESSAGE_BYTES + 1);
+    expect(parseMessage(atLimit)).toEqual({ method: 'haptic.impact', params: { style: 'light' } });
+    expect(parseMessage(over)).toBeNull();
+  });
+
+  it('drops a message that is not a string', () => {
+    expect(parseMessage(undefined)).toBeNull();
+    expect(parseMessage({ method: 'app.close' })).toBeNull();
   });
 });
 

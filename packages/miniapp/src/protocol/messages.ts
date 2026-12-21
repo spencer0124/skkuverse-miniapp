@@ -1,7 +1,7 @@
 import type { HostEvent, HostEvents } from './events';
 import { findMethod, MAX_PARAMS_BYTES, type NotifyMethod, type NotifyParams } from './methods';
 import { isRecord } from './params';
-import { utf8Bytes } from './utf8';
+import { exceedsUtf8Bytes } from './utf8';
 
 /**
  * Why a call did not succeed.
@@ -109,7 +109,7 @@ function parseCancel(msg: Record<string, unknown>): Cancel | null {
  * leaves the page. A cancellation names the request it cancels.
  */
 export function parseMessage(raw: unknown): PageMessage | null {
-  if (typeof raw !== 'string' || raw.length > MAX_MESSAGE_BYTES || utf8Bytes(raw) > MAX_MESSAGE_BYTES) return null;
+  if (typeof raw !== 'string' || exceedsUtf8Bytes(raw, MAX_MESSAGE_BYTES)) return null;
   try {
     return parseWire(JSON.parse(raw));
   } catch {
@@ -125,7 +125,7 @@ function parseWire(msg: unknown): PageMessage | null {
 
   const params = msg.params === undefined ? {} : msg.params;
   const entry = findMethod(msg.method);
-  if (!isRecord(params) || utf8Bytes(JSON.stringify(params)) > (entry?.maxParamsBytes ?? UNKNOWN_PARAMS_BYTES)) return null;
+  if (!isRecord(params) || exceedsUtf8Bytes(JSON.stringify(params), entry?.maxParamsBytes ?? UNKNOWN_PARAMS_BYTES)) return null;
 
   if (msg.id !== undefined) {
     if (typeof msg.id !== 'string' || !ID.test(msg.id)) return null;
