@@ -163,6 +163,11 @@ describe('checkApp', () => {
     assert.deepEqual(rules(target('a', { 'dist/index.html': data })), []);
   });
 
+  it('H1: an inline import map is an inline script, which the CSP blocks', () => {
+    const importMap = SHELL_HTML.replace('</head>', '<script type="importmap">{"imports":{"x":"/x.js"}}</script></head>');
+    assert.deepEqual(rules(target('a', { 'dist/index.html': importMap })), ['H1']);
+  });
+
   it('H1: ends a script at an end tag with attributes, as a browser does', () => {
     const remote = SHELL_HTML.replace('</head>', '<script src="https://cdn.example/x.js"></script foo></head>');
     assert.deepEqual(rules(target('a', { 'dist/index.html': remote })), ['H1']);
