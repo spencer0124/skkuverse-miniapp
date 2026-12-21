@@ -5,7 +5,7 @@ import { RunnerError, type Session, type Visit } from '../session.ts';
 
 const READS_QUERY = /URLSearchParams|searchParams|location\.search/;
 const KEY_READ = /\.(?:get|getAll|has)\(\s*(["'`])([^"'`\\$]{1,64})\1\s*\)/g;
-const VALUES = ['1', 'true'];
+const PROBES = { number: '1', flag: 'true' };
 
 export function queryKeys(dist: string): string[] {
   const keys = new Set<string>();
@@ -45,7 +45,7 @@ export async function judgeN2(session: Session, keys: readonly string[], rule: '
   }
   const findings: Finding[] = [];
   for (const key of keys) {
-    for (const value of VALUES) {
+    for (const value of Object.values(PROBES)) {
       const query = `?${encodeURIComponent(key)}=${value}`;
       const what = difference(plain, snapshot(await session.visit(`/${query}`, { host: true, click: false })));
       if (what === undefined) continue;
