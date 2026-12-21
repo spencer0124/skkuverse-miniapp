@@ -63,18 +63,18 @@ export const App = {
     const ch = channel();
     if (ch.ready) return ch.ready;
     ch.stopSearch?.();
-    let waiting = true;
+    let callerAwaits = true;
     const promise = new Promise<HostInfo>((resolve, reject) => {
       const giveUp = (message: string) => {
-        if (!waiting) return;
-        waiting = false;
+        if (!callerAwaits) return;
+        callerAwaits = false;
         reject(new MiniappError({ code: 'unsupported', message }));
       };
       const stop = watchHost(
         host,
         () => {
-          const awaited = waiting;
-          waiting = false;
+          const awaited = callerAwaits;
+          callerAwaits = false;
           try {
             handshake(() => {
               syncInterception();
