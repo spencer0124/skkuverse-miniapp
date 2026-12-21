@@ -80,6 +80,24 @@ describe('Dialog and the back button', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('closes on the first back after a reload, past the entry the last load left behind', async () => {
+    const reload = async () => {
+      vi.resetModules();
+      return import('../src');
+    };
+    const last = await reload();
+    await act(async () => root.render(<last.SDSProvider><last.Dialog.Alert open title="t" onClose={() => {}} /></last.SDSProvider>));
+    const left: unknown = window.history.state;
+    await render(<></>);
+    window.history.pushState(left, '');
+
+    const onClose = vi.fn();
+    const next = await reload();
+    await act(async () => root.render(<next.SDSProvider><next.Dialog.Alert open title="t" onClose={onClose} /></next.SDSProvider>));
+    await back();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('pushes nothing when closeOnBackEvent is false', async () => {
     const before = window.history.length;
     await render(<Dialog.Alert open title="t" closeOnBackEvent={false} onClose={() => {}} />);
