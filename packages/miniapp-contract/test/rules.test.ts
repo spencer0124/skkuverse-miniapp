@@ -300,6 +300,14 @@ document.body.append('x');`));
     assert.match(run.findings[0]!.message!, /^\/ posted link\.open, which the app refuses/);
   });
 
+  test.concurrent('a request for a method named ? is one the app refuses, not text it cannot read', async () => {
+    const run = await judge(page(`window.ReactNativeWebView.postMessage('{"id":"a","method":"?","params":{}}');
+document.body.append('x');`));
+    assert.equal(run.status, 1, run.stderr);
+    assert.deepEqual(run.rules, ['P1']);
+    assert.match(run.findings[0]!.message!, /^\/ posted \?, which the app refuses/);
+  });
+
   test.concurrent('the same fetch from a shell page is judged, because the shell headers do not refuse it', async () => {
     const run = await judge(page(`fetch('https://api.example.com/me').catch(() => {}); document.body.append('me');`));
     assert.equal(run.status, 1, run.stderr);

@@ -8,11 +8,9 @@ import { IPHONE_VIEWPORT } from '@skkuverse/miniapp/testing';
 import type { PageKind } from '@skkuverse/miniapp-cli/platform';
 import { serve } from './serve.ts';
 
-export interface Posted {
-  method: string;
-  params: unknown;
-  parses: boolean;
-}
+export type Posted =
+  | { kind: 'unreadable'; text: string }
+  | { kind: 'message'; method: string; params: unknown; parses: boolean };
 
 type Trigger = string;
 
@@ -456,9 +454,9 @@ async function untilIdle(): Promise<string | undefined> {
 
 function posted(raw: string): Posted {
   const message = parseMessage(raw);
-  if (message === null) return { method: '?', params: raw, parses: false };
-  if ('cancel' in message) return { method: 'cancel', params: message.cancel, parses: true };
-  return { method: message.method, params: message.params, parses: message.params !== null };
+  if (message === null) return { kind: 'unreadable', text: raw };
+  if ('cancel' in message) return { kind: 'message', method: 'cancel', params: message.cancel, parses: true };
+  return { kind: 'message', method: message.method, params: message.params, parses: message.params !== null };
 }
 
 /** Playwright's `request.frame()` throws for a popup's first navigation, which is issued before the popup's frame exists. */
