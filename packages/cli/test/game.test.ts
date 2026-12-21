@@ -165,6 +165,10 @@ describe('checkApp for a game', () => {
       for (const html of cases) assert.deepEqual(rules(game('a', { 'dist/index.html': html })), ['G5'], html);
     });
 
+    it('reads an element named like a property every object has as any other element', () => {
+      assert.deepEqual(rules(game('a', { 'dist/index.html': body('<constructor></constructor>') })), []);
+    });
+
     it('leaves an off-origin <script src> to H1, for both presentations', () => {
       assert.deepEqual(rules(game('a', { 'dist/index.html': head('<script type="module" src="https://cdn.example/x.js"></script>') })), ['H1']);
     });
