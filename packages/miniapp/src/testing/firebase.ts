@@ -1,4 +1,5 @@
 import { callableName, type RequestParams } from '../protocol';
+import { isRecord } from '../protocol/params';
 import { CallableError, type HandlerContext } from './options';
 
 export interface FirebaseEmulatorOptions {
@@ -35,8 +36,6 @@ const STATUSES: ReadonlySet<string> = new Set([
   'DATA_LOSS',
   'UNAUTHENTICATED',
 ]);
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const clientCode = (status: unknown): string => (typeof status === 'string' && STATUSES.has(status) ? status.toLowerCase().replaceAll('_', '-') : 'internal');
 
