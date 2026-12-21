@@ -31,6 +31,7 @@
   - 사용자가 광고를 일찍 닫으면 error 아닌 `dismissed`
 - 결정: page는 `rewardId`를 `Backend.call`로 자기 callable에 전달
   - `rewardId`는 page에 불투명
+  - `rewardId`는 1회용, 사용자·miniapp id·placement에 묶임
   - backend가 app의 grant 기록과 대조한 뒤 보상, 그 기록과 확인은 저장소 밖
 - 결정: host event `game.revive` 없음
 - 근거: Meta Instant Games도 광고 `showAsync()`가 resolve할 때만 보상
@@ -79,7 +80,8 @@
 - 결정: message는 notification, request, response, event 유지 (ADR 0002 D1)
 - 결정: page는 더 필요 없는 request에 `{ cancel: { id } }` 전송
   - `Backend.call`은 `AbortSignal`을 받고 wire로 취소 전달
-  - `cancel`은 page의 대기만 중단, app이 시작한 작업은 되돌리지 않음
+  - app은 취소된 request에 응답 없음, 시작 전이면 시작하지 않음
+  - 이미 시작한 작업은 되돌리지 않음
 - 결정: app은 받아들인 request에 response 전 `{ ack: { id } }`
   - 받아들임: message parse 성공, method grant, params guard 통과
   - 거부한 request는 ack 없이 error response
