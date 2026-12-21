@@ -32,7 +32,7 @@ Read `docs/explanation/architecture.md` for how these meet the app's mini-app sh
 pnpm install
 pnpm build          # tsup, every package (turbo)
 pnpm typecheck
-pnpm test           # vitest in miniapp and miniapp-contract, node --test in cli
+pnpm test           # vitest in miniapp, miniapp-contract and ui, node --test in cli
 pnpm lint           # publint per package, and are-the-types-wrong for the libraries
 pnpm lint:md        # markdownlint
 pnpm knip           # files nothing imports, dependencies nothing uses, imports of packages no manifest lists, and unused exports in packages/miniapp
