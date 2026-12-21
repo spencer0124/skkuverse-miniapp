@@ -108,6 +108,7 @@ function distOf({ id, dir }: Pick<Target, 'id' | 'dir'>): string {
 interface Judging {
   target: Target;
   session: Session;
+  root: Visit;
   visits: Visit[];
   routes: string[];
   dist: string;
@@ -120,7 +121,7 @@ const OBSERVERS: Record<ContractRule, (judging: Judging) => Finding[] | Promise<
   N4: ({ target, session }) => judgeN4(session.visits, backendOrigins(target.dir), target.productionOrigin),
   N6: async ({ target, session, visits, dist }) => [...judgeN1(visits, 'N6'), ...(await judgeQueryKeys(target, session, dist, 'N6'))],
   P1: ({ session }) => judgeP1(session.visits),
-  P2: ({ visits }) => judgeP2(visits[0]),
+  P2: ({ root }) => judgeP2(root),
 };
 
 async function judgeQueryKeys(target: Target, session: Session, dist: string, rule: 'N2' | 'N6'): Promise<Finding[]> {
@@ -140,9 +141,9 @@ async function judge(target: Target): Promise<Finding[]> {
   const { presentation } = target.kind;
   const held = (Object.keys(CONTRACT_APPLIES) as ContractRule[]).filter((rule) => CONTRACT_APPLIES[rule] === 'both' || CONTRACT_APPLIES[rule] === presentation);
   return withSession(dist, target.kind, async (session) => {
-    const { visits, routes } = await crawl(session);
+    const { root, visits, routes } = await crawl(session);
     const findings: Finding[] = [];
-    for (const rule of held) findings.push(...(await OBSERVERS[rule]({ target, session, visits, routes, dist })));
+    for (const rule of held) findings.push(...(await OBSERVERS[rule]({ target, session, root, visits, routes, dist })));
     return [...findings, ...unjudgedFindings(session.unjudged)];
   });
 }

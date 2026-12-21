@@ -517,17 +517,24 @@ export async function withSession<T>(dist: string, kind: PageKind, work: (sessio
 }
 
 export interface Crawl {
+  root: Visit;
   visits: Visit[];
   routes: string[];
 }
 
 export async function crawl(session: Session): Promise<Crawl> {
+  const visitRoute = (route: string) => session.visit(route, { host: true, click: true, events: session.presentation === 'game' });
   const routes = ['/'];
-  const visits: Visit[] = [];
-  for (let next = 0; next < routes.length && visits.length < MAX_ROUTES; next++) {
-    const visit = await session.visit(routes[next]!, { host: true, click: true, events: session.presentation === 'game' });
-    visits.push(visit);
+  const root = await visitRoute('/');
+  const visits = [root];
+  const addRoutesOf = (visit: Visit) => {
     for (const route of visit.routes) if (!routes.includes(route)) routes.push(route);
+  };
+  addRoutesOf(root);
+  for (let next = 1; next < routes.length && visits.length < MAX_ROUTES; next++) {
+    const visit = await visitRoute(routes[next]!);
+    visits.push(visit);
+    addRoutesOf(visit);
   }
-  return { visits, routes };
+  return { root, visits, routes };
 }
