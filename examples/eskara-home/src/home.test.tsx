@@ -62,8 +62,8 @@ describe('the ESKARA home on the fake host', () => {
     for (const row of ROWS) {
       const params = row.action.kind === 'page' ? { url: row.action.url } : { place: row.action.place };
       const method = row.action.kind === 'page' ? 'link.open' : 'map.openPlace';
-      expect(sheetFor({ direction: 'page-to-app', method, params, at: 0 })?.title).toBe(row.title);
+      expect(sheetFor({ direction: 'page-to-app', method, params, msSinceMount: 0 })?.title).toBe(row.title);
     }
-    expect(sheetFor({ direction: 'page-to-app', method: 'link.open', params: { url: 'https://example.com' }, at: 0 })).toBeNull();
+    expect(sheetFor({ direction: 'page-to-app', method: 'link.open', params: { url: 'https://example.com' }, msSinceMount: 0 })).toBeNull();
   });
 });

@@ -4,7 +4,7 @@ export interface PanelEntry {
   direction: Direction;
   method: string;
   params: unknown;
-  at: number;
+  msSinceMount: number;
 }
 
 export type MethodEffect = 'shake' | 'toast' | 'sheet' | 'map';
@@ -34,11 +34,11 @@ export interface PanelHost {
   visibility(visible: boolean): void;
 }
 
-export function toPanelEntry(entry: LogEntry, at: number): PanelEntry {
-  if (entry.from === 'host') return { direction: 'app-to-page', method: entry.event, params: entry.data, at };
-  if (entry.message === null) return { direction: 'page-to-app', method: '(unparsed)', params: entry.raw, at };
-  if ('cancel' in entry.message) return { direction: 'page-to-app', method: 'cancel', params: entry.message.cancel, at };
-  return { direction: 'page-to-app', method: entry.message.method, params: entry.message.params, at };
+export function toPanelEntry(entry: LogEntry, msSinceMount: number): PanelEntry {
+  if (entry.from === 'host') return { direction: 'app-to-page', method: entry.event, params: entry.data, msSinceMount };
+  if (entry.message === null) return { direction: 'page-to-app', method: '(unparsed)', params: entry.raw, msSinceMount };
+  if ('cancel' in entry.message) return { direction: 'page-to-app', method: 'cancel', params: entry.message.cancel, msSinceMount };
+  return { direction: 'page-to-app', method: entry.message.method, params: entry.message.params, msSinceMount };
 }
 
 export interface SheetSpec {
@@ -90,7 +90,7 @@ export function renderEntry(entry: PanelEntry): HTMLLIElement {
   head.append(
     el('span', 'hp-direction', entry.direction === 'page-to-app' ? 'page to app' : 'app to page'),
     el('code', 'hp-method', entry.method),
-    el('span', 'hp-time', `+${(entry.at / 1000).toFixed(1)}s`),
+    el('span', 'hp-time', `+${(entry.msSinceMount / 1000).toFixed(1)}s`),
   );
   item.append(head);
   if (note) item.append(el('div', 'hp-note', note.label));
@@ -200,8 +200,8 @@ export function mountHostPanel(options: PanelOptions): PanelHandle {
 
   const poll = () => {
     if (!host || host.log.length === seen) return;
-    const at = performance.now() - started;
-    const fresh = host.log.slice(seen).map((entry) => toPanelEntry(entry, at));
+    const msSinceMount = performance.now() - started;
+    const fresh = host.log.slice(seen).map((entry) => toPanelEntry(entry, msSinceMount));
     seen = host.log.length;
     empty.hidden = true;
     for (const entry of fresh) {
