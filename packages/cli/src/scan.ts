@@ -18,7 +18,7 @@ export interface Use extends Spot {
 export interface ScriptFacts {
   references: ModuleReference[];
   evals: Use[];
-  navigations: Use[];
+  foreignNavigations: Use[];
 }
 
 export function parseScript(fileName: string, text: string): ts.SourceFile {
@@ -98,13 +98,13 @@ function isForeignFrameTag(node: ts.JsxOpeningLikeElement): boolean {
 }
 
 export function scriptFacts(sf: ts.SourceFile): ScriptFacts {
-  const facts: ScriptFacts = { references: [], evals: [], navigations: [] };
+  const facts: ScriptFacts = { references: [], evals: [], foreignNavigations: [] };
   const reference = (specifier: ts.Node | undefined, via: ModuleReference['via'], at: ts.Node) => {
     const text = literalText(specifier);
     if (text !== undefined) facts.references.push({ specifier: text, via, ...spotOf(sf, at) });
   };
   const evaluates = (what: string, at: ts.Node) => facts.evals.push({ what, ...spotOf(sf, at) });
-  const navigates = (what: string, at: ts.Node) => facts.navigations.push({ what, ...spotOf(sf, at) });
+  const navigates = (what: string, at: ts.Node) => facts.foreignNavigations.push({ what, ...spotOf(sf, at) });
 
   const visit = (node: ts.Node): void => {
     if (ts.isImportDeclaration(node)) reference(node.moduleSpecifier, 'import', node);

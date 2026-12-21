@@ -25,7 +25,7 @@ export function checkBundleTrust(file: string, facts: ScriptFacts, add: Add): vo
   );
   limited(
     'T3',
-    facts.navigations.map(({ what, line, column }) => `${file}:${line}:${column} ${what}; a page leaves its origin only through Link.open`),
+    facts.foreignNavigations.map(({ what, line, column }) => `${file}:${line}:${column} ${what}; a page leaves its origin only through Link.open`),
   );
 }
 
