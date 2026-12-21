@@ -85,7 +85,8 @@ export function gapFor(type: ObstacleType, width: number, speed: number, rng: { 
 
 export function spawnObstacle(s: Spawner, speed: number): Obstacle {
   const pool = OBSTACLE_TYPES.filter((t) => t.minSpeed <= speed && !repeatsTooOften(s.history, t.kind));
-  const type = pool[Math.floor(nextRandom(s) * pool.length)]!;
+  const type = pool[Math.floor(nextRandom(s) * pool.length)];
+  if (!type) throw new Error(`no obstacle type may spawn at speed ${speed}`);
 
   const size = speed > type.multipleSpeed ? randomInt(s, 1, MAX_OBSTACLE_LENGTH) : 1;
   const { w, h } = spriteOf(type.kind, size);
