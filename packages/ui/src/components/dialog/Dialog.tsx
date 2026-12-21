@@ -207,9 +207,19 @@ function ConfirmDialog({ cancelButton, confirmButton, ...rest }: ConfirmDialogPr
   );
 }
 
+/** `Dialog.Alert` or `Dialog.Confirm`. The dimmer, Escape and the back button close it through `onClose`. */
+export interface DialogComponent<P extends DialogBaseProps> {
+  (props: P & { onClose: () => void }): React.JSX.Element;
+  /** @deprecated Pass `onClose`. Without it, the dimmer, Escape and the back button cannot close the dialog. */
+  (props: P): React.JSX.Element;
+}
+
+const Alert: DialogComponent<AlertDialogProps> = AlertDialog;
+const Confirm: DialogComponent<ConfirmDialogProps> = ConfirmDialog;
+
 export const Dialog = {
-  Alert: AlertDialog,
-  Confirm: ConfirmDialog,
+  Alert,
+  Confirm,
   Title: DialogTitle,
   Description: DialogDescription,
   AlertButton: DialogButton,
