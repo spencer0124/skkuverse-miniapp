@@ -23,6 +23,9 @@
         "$TURBO_ROOT$/packages/miniapp-contract/test/**"
       ]
     },
+    "@skkuverse/tokens#test": {
+      "dependsOn": ["build"]
+    },
     "repo-checks#test": {
       "dependsOn": ["^build"],
       "cache": false

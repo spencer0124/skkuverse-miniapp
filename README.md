@@ -105,7 +105,7 @@ Each command below exits with a non-zero code and names what broke. Run the one 
 | A miniapp or a game package | `miniapp-cli check --json` | The package breaks a rule that the [miniapp spec](docs/reference/miniapp-spec.md) marks `checked`. Each finding names its rule ID |
 | What a page sends to the app | A test that installs `createFakeHost()` from `@skkuverse/miniapp/testing` | The test's assertions on `host.log` fail. `checkGameContract(host.log)` names each protocol rule the page broke |
 | A built miniapp's runtime behavior: leaving the app, debug switches, `<MiniappRoot>`, backend calls | `pnpm exec miniapp-contract` after the build, once `pnpm exec miniapp-contract install` has fetched Chromium | The page breaks rule N1, N2, N3, N4, N6, P1 or P2 of the spec. [The package README](packages/miniapp-contract/README.md) says what it cannot see |
-| This repository | `pnpm check:ci` | A step that CI runs fails: <!-- docs-gen:begin ci-steps -->`install`, `build`, `typecheck`, `test`, `lint`, `lint-md` and `knip`<!-- docs-gen:end ci-steps --> |
+| This repository | `pnpm check:ci` | A step that CI runs fails: <!-- docs-gen:begin ci-steps -->`install`, `build`, `typecheck`, `test`, `lint`, `lint-md`, `knip` and `contracts`<!-- docs-gen:end ci-steps --> |
 
 ## AI Integration
 
@@ -142,7 +142,7 @@ The miniapps' source lives outside this repository. The [festival home demo](htt
 
 - `@skkuverse/ui` and `@skkuverse/tokens` have no tests. CI builds them, type-checks them and runs publint and are-the-types-wrong on them.
 - No code linter, such as ESLint, runs on the source. `pnpm lint` is publint and are-the-types-wrong, which check what a package publishes.
-- The <!-- docs-gen:begin token-files form=count -->four<!-- docs-gen:end token-files --> token files in `packages/tokens` are copies of skkuverse-app's, and nothing checks that they still match ([why](docs/explanation/ci-and-branch-protection.md#what-ci-does-not-check)).
+- The <!-- docs-gen:begin token-files form=count -->four<!-- docs-gen:end token-files --> token files in `packages/tokens` adapt copies of skkuverse-app's, and CI checks the copies against their hash lock but not against the app ([why](docs/explanation/ci-and-branch-protection.md#what-ci-does-not-check)).
 - `@skkuverse/miniapp-cli` and `@skkuverse/miniapp-contract` depend on `@skkuverse/miniapp` with a caret on a `0.x` version, which never crosses a minor. Each minor release of the SDK therefore needs a release of both.
 
 ## Contributing

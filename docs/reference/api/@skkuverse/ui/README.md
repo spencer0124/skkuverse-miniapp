@@ -473,7 +473,7 @@ The style of one line of `ListRow.Texts`. `numberOfLines` above 1 lets the line 
 
 ##### danger
 
-> `readonly` **danger**: `"#F04452"` = `SdsColors.red500`
+> `readonly` **danger**: `string` = `SdsColors.red500`
 
 ##### primary
 
@@ -481,11 +481,11 @@ The style of one line of `ListRow.Texts`. `numberOfLines` above 1 lets the line 
 
 ##### success
 
-> `readonly` **success**: `"#03B26C"` = `SdsColors.green500`
+> `readonly` **success**: `string` = `SdsColors.green500`
 
 ##### warning
 
-> `readonly` **warning**: `"#FE9800"` = `SdsColors.orange500`
+> `readonly` **warning**: `string` = `SdsColors.orange500`
 
 ***
 

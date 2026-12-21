@@ -56,11 +56,9 @@ const sizeToTypography: Record<ButtonSize, TypographyKeys> = {
   xlarge: 'st9',
 };
 
-const whiteOpacity900 = '#FFFFFFDE';
-
 const colorToSeed: Record<Exclude<ButtonColor, 'primary'>, string> = {
   danger: SdsColors.red500,
-  light: whiteOpacity900,
+  light: SdsColors.whiteOpacity900,
   dark: SdsColors.grey700,
 };
 
