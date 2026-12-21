@@ -359,8 +359,8 @@ export class Session {
       const idle = async (deadline: number) => {
         const since = quietSince;
         const ran = page!.evaluate(untilIdle).then(
-          (broken) => {
-            if (broken) throw new RunnerError(`the runner cannot tell when ${path} is idle: ${broken}, so a load would run to the ${SETTLE_MAX_MS} ms cap every time`);
+          (wait) => {
+            if (wait.kind === 'unavailable') throw new RunnerError(`the runner cannot tell when ${path} is idle: ${wait.reason}, so a load would run to the ${SETTLE_MAX_MS} ms cap every time`);
             return true;
           },
           () => false,
@@ -444,11 +444,14 @@ export class Session {
 
 declare const scheduler: { postTask(task: () => void, options: { priority: 'background' }): Promise<void> } | undefined;
 
-async function untilIdle(): Promise<string | undefined> {
+type IdleWait = { kind: 'idle' } | { kind: 'unavailable'; reason: string };
+
+async function untilIdle(): Promise<IdleWait> {
   try {
     await scheduler!.postTask(() => {}, { priority: 'background' });
+    return { kind: 'idle' };
   } catch (error) {
-    return `scheduler.postTask is unavailable or throws (${String(error)})`;
+    return { kind: 'unavailable', reason: `scheduler.postTask is unavailable or throws (${String(error)})` };
   }
 }
 
