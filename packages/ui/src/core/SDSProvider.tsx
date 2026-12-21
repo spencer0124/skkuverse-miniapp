@@ -3,7 +3,6 @@ import type { ColorPreference } from '../foundation/colors';
 import { AdaptiveColorProvider } from './AdaptiveColorProvider';
 import { OverlayProvider } from './OverlayProvider';
 import { ThemeProvider, type ThemeProviderProps } from './ThemeProvider';
-import { TypographyProvider } from './TypographyProvider';
 
 export interface SDSProviderProps extends ThemeProviderProps {
   /** Light or dark color scheme. @default 'light' */
@@ -17,11 +16,9 @@ export function SDSProvider({
 }: PropsWithChildren<SDSProviderProps>) {
   return (
     <AdaptiveColorProvider colorPreference={colorPreference}>
-      <TypographyProvider>
-        <ThemeProvider token={token}>
-          <OverlayProvider>{children}</OverlayProvider>
-        </ThemeProvider>
-      </TypographyProvider>
+      <ThemeProvider token={token}>
+        <OverlayProvider>{children}</OverlayProvider>
+      </ThemeProvider>
     </AdaptiveColorProvider>
   );
 }
