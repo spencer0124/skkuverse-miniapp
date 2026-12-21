@@ -6,6 +6,7 @@ import { useTypographyTheme } from '../../core/TypographyProvider';
 import { FONT_FAMILY, fontWeightMap, type TypographyKeys } from '../../foundation/typography';
 import { mergeStyles } from '../../internal/style';
 import { TRANSITION } from '../../internal/keyframes';
+import { useCloseOnBack } from '../../internal/useCloseOnBack';
 import { useExitTransition } from '../../internal/useExitTransition';
 import type { ParagraphFontWeight } from '../paragraph/Paragraph';
 
@@ -57,13 +58,7 @@ function DialogShell({
   const adaptive = useAdaptive();
   const mounted = useExitTransition(open, EXIT_MS, onEntered, onExited);
 
-  useEffect(() => {
-    if (!open || !closeOnBackEvent || typeof window === 'undefined') return;
-    const onPop = () => onClose?.();
-    window.history.pushState({ sdsDialog: true }, '');
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
-  }, [open, closeOnBackEvent, onClose]);
+  useCloseOnBack(open && closeOnBackEvent, onClose);
 
   useEffect(() => {
     if (!open || typeof document === 'undefined') return;
