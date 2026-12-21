@@ -57,9 +57,9 @@ export async function renderApi(out) {
   if (app.logger.hasErrors()) throw new Error('TypeDoc could not write the API reference, listed above');
 }
 
-function unfence(name, text) {
+function inlineDefaultFences(name, text) {
   const inline = text.replace(/^(#+ Default\n\n)```ts\n([^\n]+)\n```$/gm, (_whole, heading, value) => `${heading}\`${value}\``);
-  if (/^```/m.test(inline)) throw new Error(`${API_DIR}/${name} holds a code fence that the doc-code test would compile. Teach unfence in docs-gen.mjs about it.`);
+  if (/^```/m.test(inline)) throw new Error(`${API_DIR}/${name} holds a code fence that the doc-code test would compile. Teach inlineDefaultFences in docs-gen.mjs about it.`);
   return inline;
 }
 
@@ -100,7 +100,7 @@ export async function plan({ read = (file) => fs.readFileSync(path.join(root, fi
   try {
     await renderApi(scratch);
     if (!fs.existsSync(path.join(scratch, 'README.md'))) throw new Error('TypeDoc wrote no README.md, which the docs index links to');
-    const fresh = new Map([...readTree(scratch)].map(([name, text]) => [name, unfence(name, text)]));
+    const fresh = new Map([...readTree(scratch)].map(([name, text]) => [name, inlineDefaultFences(name, text)]));
     const onDisk = readTree(path.join(root, API_DIR));
     const removed = [...onDisk.keys()].filter((name) => !fresh.has(name));
     const changed = [...fresh].filter(([name, text]) => onDisk.get(name) !== text);
