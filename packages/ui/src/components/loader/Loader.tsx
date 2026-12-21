@@ -5,7 +5,7 @@ import { useTheme } from '../../core/ThemeProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
 import { FONT_FAMILY, fontWeightMap } from '../../foundation/typography';
 import { mergeStyles, withAlpha } from '../../internal/style';
-import { ensureKeyframes } from '../../internal/keyframes';
+import { ensureStylesheet } from '../../internal/keyframes';
 
 export type LoaderSize = 'small' | 'medium' | 'large';
 export type LoaderType = 'primary' | 'dark' | 'light';
@@ -29,7 +29,7 @@ const sizePx: Record<LoaderSize, { box: number; stroke: number }> = {
 };
 
 export default function Loader({ size = 'medium', type = 'primary', label, style, className, id }: LoaderProps) {
-  ensureKeyframes();
+  ensureStylesheet();
   const adaptive = useAdaptive();
   const { token } = useTheme();
   const { typography } = useTypographyTheme();

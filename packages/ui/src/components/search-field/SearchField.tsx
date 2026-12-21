@@ -5,6 +5,7 @@ import { FONT_FAMILY } from '../../foundation/typography';
 import { useControlled } from '../../utils/useControlled';
 import { mergeStyles, type Style } from '../../internal/style';
 import { MagnifyingGlassIcon, XCircleIcon } from '../../internal/icons';
+import { ensureStylesheet } from '../../internal/keyframes';
 
 export interface SearchFieldProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, 'style' | 'size' | 'type'> {
@@ -19,6 +20,7 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
   { hasClearButton = false, onClear, value, defaultValue, onChange, disabled, placeholder, style, ...rest },
   ref,
 ) {
+  ensureStylesheet();
   const adaptive = useAdaptive();
   const { typography } = useTypographyTheme();
   const [inner, setInner] = useControlled({
@@ -48,6 +50,7 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
       <input
         ref={ref}
         type="search"
+        data-sds-search-field=""
         value={inner}
         disabled={disabled}
         placeholder={placeholder}
@@ -66,7 +69,6 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
           fontSize: typo.fontSize,
           lineHeight: `${typo.lineHeight}px`,
           color: adaptive.grey900,
-          WebkitAppearance: 'none',
         }}
         {...rest}
       />

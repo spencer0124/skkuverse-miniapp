@@ -15,7 +15,7 @@ import { ThemeProvider, useTheme } from '../../core/ThemeProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
 import { FONT_FAMILY, fontWeightMap, type TypographyKeys } from '../../foundation/typography';
 import { mergeStyles, type Style } from '../../internal/style';
-import { ensureKeyframes, TRANSITION } from '../../internal/keyframes';
+import { ensureStylesheet, TRANSITION } from '../../internal/keyframes';
 
 export type ButtonColor = 'primary' | 'danger' | 'light' | 'dark';
 export type ButtonVariant = 'fill' | 'weak';
@@ -115,7 +115,7 @@ const ButtonInner = forwardRef<HTMLButtonElement & HTMLAnchorElement, Omit<Butto
   },
   ref,
 ) {
-  ensureKeyframes();
+  ensureStylesheet();
   const { token } = useTheme();
   const { typography } = useTypographyTheme();
   const isInteractive = !(disabled || loading);

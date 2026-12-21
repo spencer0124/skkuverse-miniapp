@@ -2,7 +2,7 @@ import React from 'react';
 import { SdsColors } from '@skkuverse/tokens';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { mergeStyles, type Style } from '../../internal/style';
-import { ensureKeyframes } from '../../internal/keyframes';
+import { ensureStylesheet } from '../../internal/keyframes';
 
 export type SkeletonModule = 'list' | 'title' | 'subtitle' | 'card' | 'listWithIcon' | `spacer(${number})`;
 export type SkeletonPattern = 'topList' | 'topListWithIcon' | 'listOnly' | 'listWithIconOnly' | 'cardOnly';
@@ -55,7 +55,7 @@ export default function Skeleton({
   background = 'grey',
   style,
 }: SkeletonProps) {
-  ensureKeyframes();
+  ensureStylesheet();
   const adaptive = useAdaptive();
 
   if (play === 'hide') return null;

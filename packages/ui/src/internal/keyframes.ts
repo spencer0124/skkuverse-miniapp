@@ -1,6 +1,6 @@
-const STYLE_ID = 'skkuverse-ui-keyframes';
+const STYLE_ID = 'skkuverse-ui-styles';
 
-const KEYFRAMES = `
+const STYLESHEET = `
 @keyframes sds-dot-pulse {
   0%, 100% { opacity: 0.3; }
   50%      { opacity: 1; }
@@ -13,11 +13,17 @@ const KEYFRAMES = `
   from { transform: rotate(0deg); }
   to   { transform: rotate(360deg); }
 }
+input[data-sds-search-field] {
+  -webkit-appearance: none;
+}
+input[data-sds-search-field]::-webkit-search-cancel-button {
+  display: none;
+}
 `;
 
 let injected = false;
 
-export function ensureKeyframes(): void {
+export function ensureStylesheet(): void {
   if (injected || typeof document === 'undefined') return;
   if (document.getElementById(STYLE_ID)) {
     injected = true;
@@ -25,7 +31,7 @@ export function ensureKeyframes(): void {
   }
   const el = document.createElement('style');
   el.id = STYLE_ID;
-  el.textContent = KEYFRAMES;
+  el.textContent = STYLESHEET;
   document.head.appendChild(el);
   injected = true;
 }
