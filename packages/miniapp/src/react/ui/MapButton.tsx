@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Button, type ButtonProps } from '@skkuverse/ui';
+import { Button, containerStylesBySize, type ButtonProps } from '@skkuverse/ui';
 import { CampusMap } from '../../sdk/campus-map';
 import { useSupported } from '../hooks';
 
@@ -29,7 +29,7 @@ export function MapButton({ place, children, ...rest }: MapButtonProps) {
       size="large"
       display="block"
       style={{ width: '100%' }}
-      containerStyle={{ borderRadius: 16 }}
+      containerStyle={{ borderRadius: containerStylesBySize.xlarge.borderRadius }}
       {...rest}
       onClick={() => CampusMap.openPlace(place)}
     >

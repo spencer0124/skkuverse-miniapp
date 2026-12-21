@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, type ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
+import { Button } from '@skkuverse/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App, CampusMap, Haptic, Link } from '../src';
 import { MiniappRoot, useCapabilities, useIsInApp, useSupported } from '../src/react';
@@ -281,6 +282,24 @@ describe('MapButton', () => {
       button?.click();
     });
     expect(host.messages.at(-1)).toEqual({ method: 'map.openPlace', params: { place: 'event:42' } });
+  });
+
+  it('rounds its corners as the CTA button does, though it takes its height from a smaller size', async () => {
+    const host = app();
+    host.install();
+    await render(
+      inRoot(
+        <>
+          <MapButton place="event:42">Open the map</MapButton>
+          <Button size="xlarge">Continue</Button>
+        </>,
+      ),
+    );
+    const radiusOf = (button: Element | undefined) => (button?.firstElementChild as HTMLElement | null | undefined)?.style.borderRadius;
+    const [mapButton, cta] = container.querySelectorAll('button');
+
+    expect(radiusOf(cta)).not.toBe('');
+    expect(radiusOf(mapButton)).toBe(radiusOf(cta));
   });
 
   it('stays out of a page whose app does not serve the map', async () => {
