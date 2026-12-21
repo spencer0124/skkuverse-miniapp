@@ -94,7 +94,7 @@ const containerDisplayStyles: Record<ButtonDisplay, CSSProperties> = {
 
 const ABSOLUTE_FILL: CSSProperties = { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 };
 
-const ButtonInner = forwardRef<HTMLButtonElement & HTMLAnchorElement, ButtonProps>(function ButtonInner(
+const ButtonInner = forwardRef<HTMLButtonElement & HTMLAnchorElement, Omit<ButtonProps, 'color'>>(function ButtonInner(
   {
     children,
     as = 'button',
@@ -111,7 +111,6 @@ const ButtonInner = forwardRef<HTMLButtonElement & HTMLAnchorElement, ButtonProp
     onPointerDown,
     onPointerUp,
     onClick,
-    color: _color,
     ...restProps
   },
   ref,
