@@ -361,7 +361,7 @@ function hasRelease(gh, repo, ghRepo, tag) {
   }
 }
 
-export function push(repo, records, { remote = 'origin', gh = 'gh', log = () => {}, allowLocalRemote = false } = {}) {
+function preflight(repo, records, { remote, gh, allowLocalRemote }) {
   const ghRepo = releaseRepository(repo, remote, { allowLocalRemote });
   const table = packageTable(repo, 'HEAD');
   const plan = tagPlan(records, remoteTags(repo, remote));
@@ -380,6 +380,11 @@ export function push(repo, records, { remote = 'origin', gh = 'gh', log = () => 
     if (git(repo, 'rev-parse', `${tag}^{commit}`).trim() !== commit) throw new Error(`local ${tag} is not at ${commit}`);
   }
   checkCanRelease(gh, repo, ghRepo);
+  return { ghRepo, plan, notes };
+}
+
+export function push(repo, records, { remote = 'origin', gh = 'gh', log = () => {}, allowLocalRemote = false } = {}) {
+  const { ghRepo, plan, notes } = preflight(repo, records, { remote, gh, allowLocalRemote });
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'backfill-notes-'));
   const release = (tag) => {
     const file = path.join(work, 'notes.md');
