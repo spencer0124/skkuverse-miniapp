@@ -6,11 +6,28 @@
 export type Tone = readonly number[];
 
 const MASTER = 0.3;
+const PI2 = Math.PI * 2;
+
+const SHAPE = { sine: 0, triangle: 1, saw: 2, tan: 3, noise: 4 } as const;
+
+const sine = (t: number) => Math.sin(t);
+const triangle = (t: number) => 1 - 4 * Math.abs(Math.round(t / PI2) - t / PI2);
+const saw = (t: number) => 1 - ((((2 * t) / PI2) % 2) + 2) % 2;
+const tan = (t: number) => Math.max(Math.min(Math.tan(t), 1), -1);
+const noise = (t: number) => Math.sin(t ** 3);
+
+function waveformOf(shape: number): (t: number) => number {
+  if (!shape) return sine;
+  if (shape <= SHAPE.triangle) return triangle;
+  if (shape <= SHAPE.saw) return saw;
+  if (shape <= SHAPE.tan) return tan;
+  return noise;
+}
 
 export function renderTone(tone: Tone, sampleRate: number): Float32Array {
   const [
     toneVolume = 1,
-    ,
+    _toneRandomness,
     toneFrequency = 220,
     toneAttack = 0,
     toneSustain = 0,
@@ -32,7 +49,7 @@ export function renderTone(tone: Tone, sampleRate: number): Float32Array {
     filter = 0,
   ] = tone;
 
-  const PI2 = Math.PI * 2;
+  const waveform = waveformOf(shape);
   const sign = (v: number) => (v < 0 ? -1 : 1);
 
   let slide = (toneSlide * 500 * PI2) / sampleRate / sampleRate;
@@ -78,15 +95,7 @@ export function renderTone(tone: Tone, sampleRate: number): Float32Array {
 
   for (let i = 0; i < length; i++) {
     if (!crushEvery || !(++c % crushEvery)) {
-      s = shape
-        ? shape > 1
-          ? shape > 2
-            ? shape > 3
-              ? Math.sin(t ** 3)
-              : Math.max(Math.min(Math.tan(t), 1), -1)
-            : 1 - ((((2 * t) / PI2) % 2) + 2) % 2
-          : 1 - 4 * Math.abs(Math.round(t / PI2) - t / PI2)
-        : Math.sin(t);
+      s = waveform(t);
 
       s =
         (repeatTime ? 1 - tremolo + tremolo * Math.sin((PI2 * i) / repeatTime) : 1) *
