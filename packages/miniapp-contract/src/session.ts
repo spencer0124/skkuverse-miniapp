@@ -96,13 +96,6 @@ const SIMPLE_CONTENT_TYPES = new Set(['application/x-www-form-urlencoded', 'mult
 const INSTRUMENT = `(function () {
   var report = window[${JSON.stringify(BINDING)}];
   if (window.top !== window || typeof report !== 'function') return;
-  var seed = 0x2f6b4ac1;
-  Math.random = function () {
-    seed = (seed + 0x6d2b79f5) | 0;
-    var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
   var last = 0;
   new MutationObserver(function () {
     var now = performance.now();
@@ -166,6 +159,17 @@ const INSTRUMENT = `(function () {
     report('csp', JSON.stringify({ directive: event.effectiveDirective, blocked: event.blockedURI }));
   });
   report('ready', '');
+})();`;
+
+const SEEDED_RANDOM = `(function () {
+  if (window.top !== window) return;
+  var seed = 0x2f6b4ac1;
+  Math.random = function () {
+    seed = (seed + 0x6d2b79f5) | 0;
+    var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 })();`;
 
 function hostScript({ presentation }: PageKind): string {
@@ -311,6 +315,7 @@ export class Session {
         if (kind === 'webrtc') unjudged.push({ kind: 'webrtc', iceServers: JSON.parse(payload) as string[], trigger });
       });
       await context.addInitScript(INSTRUMENT);
+      await context.addInitScript(SEEDED_RANDOM);
       if (host) await context.addInitScript(hostScript(this.kind));
       await context.clock.setFixedTime(FIXED_TIME);
       await context.route('**/*', async (route) => {

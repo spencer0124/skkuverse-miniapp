@@ -610,6 +610,12 @@ document.body.append('items');`;
     assert.deepEqual(run.rules, ['N2']);
     assert.match(run.findings[0]!.message!, /query key "api": with \?api=1 the page requests other addresses \(GET http:\/\/127\.0\.0\.1:\d+\/1\/items\)/);
   });
+
+  test.concurrent('a page that draws Math.random() renders the same on every load, so a key it ignores passes', async () => {
+    const run = await judge(page(`new URLSearchParams(location.search).get('ref');
+document.body.append(String(Math.random()));`));
+    assert.deepEqual({ status: run.status, stdout: run.stdout }, { status: 0, stdout: '[]\n' }, run.stderr);
+  });
 });
 
 const AFTER_WORK = `const afterWork = (done) => {
