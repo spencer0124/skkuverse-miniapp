@@ -1,216 +1,205 @@
----
-title: One Kind of Miniapp With Declared Capabilities
-type: adr
-status: accepted
-owner: zoyoong124@gmail.com
-last-updated: 2026-11-29
-audience: public
----
+# 0005. miniapp은 한 종류, capability는 manifest에 선언
 
-# ADR 0005. One kind of miniapp with declared capabilities
+- 문제: game과 miniapp이 folder, host, grant 목록, runner를 따로 가져 backend와 보상을 두 번 설계
+- 결정: package는 한 종류, manifest가 presentation·capability·backend 선언, host는 선언한 capability만 grant
 
-> Games and miniapps become one kind of package. Each declares, in one manifest, which bar the app draws over it, which capabilities the host may grant it and which backend it calls. For anyone changing the protocol, the SDK, the manifest, the CLI or a contract runner.
-
-## Status
-
-accepted (2026-11-28)
-
-It supersedes [ADR 0003](0003-spec-checker-in-this-repository.md) and [ADR 0004](0004-run-miniapp-contracts-in-a-browser.md) where they split the contract runners, and [ADR 0002](0002-miniapp-protocol-shell-viewport.md) where it says the manifest changes presentation only. Each of the three carries an amendment that points here.
-
-## Context
-
-A game and a miniapp are two kinds of package. They share the id namespace, the message envelope, the CLI and the spec. Everything that grants trust is separate, as the spec's [Kinds](../reference/miniapp-spec.md#kinds) section lists: the folder (`apps/` or `games/`), the host (`*.mini.skkuverse.com` or `*.game.skkuverse.com`), the Pages project, the registry and its origin list, and the methods the app grants (`NOTIFY_METHODS` or `GAME_NOTIFY_METHODS`).
-
-The split comes from skkuverse-app's ADR 0021, which moved games onto their own origins under the rule that trust is per kind. No origin list, registry or grant is shared, so a mistake in one list cannot hand a game the methods a miniapp holds. This repository followed the split. [ADR 0003](0003-spec-checker-in-this-repository.md) shipped the game contract as a package of its own, and [ADR 0004](0004-run-miniapp-contracts-in-a-browser.md) kept it on happy-dom when miniapps moved to Chromium. G1 to G5 and N6 are spec rules for games only, N1 to N5 and B1 are for miniapps only, and two runners report in two formats.
-
-Three things changed.
-
-1. **Games will have backends.** G3 says a game calls no server. Games now need backends of their own, as a miniapp has one under N4 or B1.
-2. **Pages need answers.** A rewarded ad and a backend call both return a result. The channel carries requests, but `RequestMethods` in `packages/miniapp/src/protocol/messages.ts` is empty. A game's one reward, a revive, arrives as the host event `game.revive`, after an ad the host drew and ran.
-3. **No compatibility path is needed.** The owner builds every miniapp and the app, so the SDK keeps no path for pages built against `0.4.x`.
-
-With backends and rewards in both kinds, two kinds would mean each capability designed twice: two grant lists, two error models, two runners and two templates.
-
-## Decision
-
-A miniapp is one kind of package. Its manifest names a `presentation`, `shell` or `game`, which picks the bar the app draws over the page (D14). The Apps in Toss web SDK 3.x also runs every app on one platform, with a field that says which type of app a page is. No grant follows the presentation. The host grants each page the capabilities its own manifest declares, and nothing else. That rule follows Chrome extension `permissions` (D4), not Apps in Toss. Apps in Toss declares only six OS permissions in its config: clipboard, geolocation, contacts, photos, camera and microphone. A page there can always call ads, haptic, share and the leaderboard, and only the host version gates them.
-
-The decisions are numbered so that later changes can cite them, as "ADR 0005, D6".
-
-### D1. The page draws the rewarded-ad offer
-
-`Ads.showRewarded()` is one API for every presentation. The page draws the offer and names the reward. The host runs the ad and decides the grant, and the call resolves with the outcome.
-
-Today a revive is host UI. The host draws the offer, runs the ad and sends `game.revive`, so the only reward is a revive and only a game gets one. When the page draws the offer, any page can offer any reward, and the design stays with the page, as ADR 0002 kept the shell with the miniapp. The grant stays with the host, so a page never asserts a reward. In Meta Instant Games, a game likewise grants a rewarded-ad reward only when the ad's `showAsync()` resolves. The host event `game.revive` goes away. `GameOver` reports the reward ids the page redeemed during the run, in place of `revives` and `revivesLeft`.
-
-### D2. Every package lives under `apps/<id>`
-
-`games/` goes away. The CLI reads the presentation from the manifest, not from the folder.
-
-Today the folder is the kind, so a package cannot change kind without moving, and the CLI scans two roots. G1 exists only to keep an id unique across the two folders, and one folder makes the file system do that. The host suffix and the headers `ship` writes are derived from `presentation` and `backend`, so a package that keeps its presentation deploys to the same host with the same headers. `./game` stays an entry of its own, so a `shell` page bundles no game code, as the Apps in Toss web SDK 3.x keeps its game type out of the page bundle.
-
-### D3. The SDK groups calls by domain
-
-The SDK exports one namespace per domain, such as `Haptic.impact()`, `Backend.call()` and `Ads.showRewarded()`. Each domain has `isSupported()`.
-
-Wire methods are already named `<namespace>.<verb>` (ADR 0002). Today's flat functions, such as `haptic()`, `openUrl()` and `GameClient.haptic()`, hide that mapping. A namespace that mirrors the wire name takes a reader from a call to its method and its capability with no lookup. The Apps in Toss web SDK 3.x groups its calls by domain, and the Microsoft Teams JavaScript client library gives each capability its own `isSupported()`.
-
-### D4. The host trusts only the registry's copy of the manifest
-
-The manifest stays in the package as `public/skkuverse.json`, where the author writes it. The host grants capabilities only from the copy the registry holds. A page bundle can never grant itself a capability.
-
-The `capabilities` and the `backend` in the registry's copy, `functions` and `origins` included, must come from a source that a page deploy cannot change. Whoever can deploy a page can change every file it serves, `skkuverse.json` included. Under ADR 0002, skkuverse-server fetches that file from the page's origin and merges it into what the registry serves. That fetch must not supply either field unless this rule holds for what it reads. How a manifest reaches the registry is decided outside this repository.
-
-The author declares a capability next to the code that uses it, and `check` reads both together. Chrome extensions under Manifest V3 follow the same rule. An extension calls only the APIs its packaged manifest declares in `permissions`, and the browser enforces that list, not the extension's scripts.
-
-### D5. The envelope keeps its shape and gains `cancel`
-
-Messages stay notifications, requests, responses and events. A page may also send `cancel { id }` for a request it no longer needs. The host still injects a frozen `window.skkuverse` before the page loads. That object carries the constants a page reads at once: the protocol version, the presentation and the capability map.
-
-The envelope from ADR 0002 already carries requests and is tested, so a new feature is still an entry, not an envelope change. A backend call can outlast the page's need for it, such as when the user leaves the screen, so `Backend.call` takes an `AbortSignal` and the wire carries the cancellation. Constants in the injected object need no round trip, so `isSupported()` answers before the first message. The Apps in Toss web SDK 3.x uses its injected object the same way.
-
-### D6. A capability is in one of three named states
-
-The host injects `capabilities: Partial<Record<Capability, 'granted' | 'not_declared' | 'unsupported'>>`. A capability is `granted` when the registry's copy of the manifest declares it and the host serves it. It is `not_declared` when the manifest does not declare it, and `unsupported` when the manifest declares it but the host cannot serve it. When a capability is both undeclared and unsupported, the host reports `not_declared`, because the author fixes that in the manifest. `isSupported()` returns true only for `granted`. The map is partial because a host built before a capability existed leaves that key out. The SDK reads a missing key as `unsupported`, because that host cannot serve the capability whatever the manifest declares, so `isSupported()` returns false and D7 rejects with `unsupported`. The SDK treats that map as the only truth about what the page may do, and a page never compares versions to decide. A capability is what a manifest declares, such as `haptic` or `ads.rewarded`, and it may unlock several methods (D8).
-
-Today `capabilities` lists method names, and a game receives the host's `GAME_PROTOCOL` in `game.init` to learn which game protocol the host speaks. A page that reasons from a version needs a table of host releases, and that table drifts from what a host grants. The host knows what it grants, so it says so directly. A boolean per capability cannot tell an undeclared capability from an unsupported one, and D7 needs that difference to choose an error code. A second map of booleans for declarations could tell them apart, but the two maps could then contradict each other, such as a capability granted but not declared. One map of three states keeps one source of truth, and no value in it contradicts another. What this shares with the Apps in Toss web SDK 3.x is the source of truth. Its host injects `is*Supported` flags, and those flags alone say whether an API is available. The `not_declared` state has no counterpart there, because Apps in Toss declares nothing at the API level.
-
-### D7. A call the host cannot serve rejects in the page
-
-A call whose capability is not `granted` rejects with a typed `MiniappError` before any message leaves the page. The SDK reads the capability's state from the host object (D6) and rejects with the code of the same name, `not_declared` or `unsupported`. The call never resolves `undefined`. An expected outcome is a result, not an error. When the user closes an ad early, `Ads.showRewarded()` resolves `{ granted: false, reason: "dismissed" }`.
-
-Today an SDK function whose method the host does not grant is a no-op or a browser fallback, so a missing grant shows up as a button that does nothing. A rejection with `not_declared` or `unsupported` fails in a test or in development instead. A dismissed ad is normal use, so a page handles it with an `if`, not a `catch`. Telegram Mini Apps pairs its functions with `isAvailable()` and `ifAvailable()`, and Teams pairs each capability with `isSupported()`, so that a page checks support before it calls. `isSupported()` (D3) does that here.
-
-### D8. One method registry defines every method
-
-`./protocol` holds one method registry. Each entry gives a method's name, its capability, its kind (notification or request), its params guard, its timeout and its params byte cap. The host imports the registry to grant methods, the SDK reads it to gate calls, and `docs-gen` builds the protocol tables from it.
-
-Today the facts about one method sit in four places: the `NotifyMethods` and `RequestMethods` interfaces, the `NOTIFY_METHODS` and `GAME_NOTIFY_METHODS` lists, the guards and limits in `parseMessage`, and the app's own grant lists. With one table, the host, the SDK and the docs cannot disagree about a method. A game-only method that duplicates a general one folds into it, as the Apps in Toss web SDK 3.x folded its game-only functions into generic aliases. `game.haptic` merges into `haptic.impact`, with one style union.
-
-### D9. The manifest schema is zod 4 in its own entry, and parsing is strict
-
-A new entry, `@skkuverse/miniapp/manifest`, defines the manifest with zod 4. The package ships the matching JSON Schema as `@skkuverse/miniapp/schema/skkuverse.schema.json`, and `packages/miniapp/test/schema.test.ts` fails when that file is stale. `./protocol`, `.`, `./game` and `./testing` stay free of dependencies. An unknown key or a bad value fails the parse.
-
-The manifest now carries grants and a backend, so a typo must fail before the page ships, not fall back to a default. One zod schema gives the TypeScript type, the parser and the JSON Schema that an editor uses to flag a misspelled key. In its own entry, zod stays out of the page bundle and out of what the app imports from `./protocol`, and `packages/miniapp/test/entry-boundaries.test.ts` keeps it out.
-
-### D10. A backend is one of four kinds
-
-The manifest's `backend` is an object whose `kind` is one of these:
-
-- `none`.
-- `firebase`, with `functions`, the callables the page may name. The page calls them through the host with `Backend.call`. Before the host calls any callable, it refuses a name that the `functions` of the registry's copy (D4) does not list, and the call rejects with `not_declared`. The page never imports the Firebase SDK and holds no credential.
-- `pages`. The Pages Functions backend that B1 describes, served on the miniapp's own origin.
-- `http`, with `origins`, the origins of a backend of the miniapp's own, under N4.
-
-`functions` and `origins` each hold at least one entry and no duplicates. A function name matches `^[a-z][a-zA-Z0-9]{0,39}$`. An origin is a lowercase `https` origin in the form a browser sends in `Origin`: a DNS name, an optional port and no path. `capabilities` lists `backend` exactly when `kind` is `firebase`, because the `backend` capability is the host making the call for the page.
-
-For a `firebase` backend, the host calls the callable `mini_<id>_<fn>`. Here `<id>` is the miniapp id with every `-` replaced by `_`, and `<fn>` is the name the page passed. The mapping is injective, so no two pairs of id and function name reach the same callable. An id has no `_`, because it matches `^[a-z0-9-]+$`, and a function name has neither `_` nor `-`. So the last `_` in a callable name separates `<id>` from `<fn>`, and every `_` between `mini_` and that last `_` stands for a `-` in the id. The whole name must fit the Cloud Functions limit of 63 characters, so an id and a function name together hold at most 57. The manifest schema does not check that length yet. A later change adds the check.
-
-`pages` and `http` are the two backends the spec allows today. `firebase` adds one that the host calls for the page, so a game or a miniapp gets a server with no token in the page. The callables live outside this repository.
-
-### D11. One Chromium runner holds both presentations to the contract
-
-`@skkuverse/miniapp-contract` loads both presentations in Chromium. `@skkuverse/game-contract` and its happy-dom harness go away. The game sequence rules that `checkGameContract` reports by name become numbered spec rules. N6 becomes a checked rule, because the runner now runs N1 and N2 on games.
-
-ADR 0004 kept games on happy-dom because a game's contract was a sequence of `game.*` messages, and a real browser added nothing to it. Two facts undo that. First, happy-dom runs a page that the production CSP would stop, as ADR 0004 measured, and a game with a backend makes requests that N4 must judge. Second, two runners mean two finding formats, two exit-code schemes and two installs for one spec. ADR 0003 kept the game contract out of the CLI because of its install size. That reason still holds, because the merged runner is `miniapp-contract`, which is already a package of its own.
-
-### D12. Identity waits for external backends
-
-A page gets no identity of its own yet. A per-miniapp key with a one-time code, the design for a page to prove who it is to its own backend, waits until a page needs it. `Backend.call` goes through the host, which makes the call for the page, so the page needs no identity for it.
-
-### D13. The SDK ships once, as 0.5.0
-
-Every change that carries out this record lands on `main` unpublished. A maintainer publishes one `0.5.0` after the last of them lands. The app keeps `0.4.x` from npm until its own migration.
-
-The states in between are not a coherent API, so none of them is published. A `0.4.x` range never resolves to `0.5.0`, so the app keeps working against the release it has. One release also means one migration for each page.
-
-### D14. The page draws every screen, and the host draws only its bar
-
-The page draws every screen. The host draws only its top bar with the close button. Everything else the host does is a function the page calls or an event the page subscribes to, such as ads, haptic, share, backend, the leaderboard, back, visibility and the safe area. For the leaderboard, the host opens its native ranking screen.
-
-`presentation` stays, and it only picks the host bar. A `shell` page gets the full bar. A `game` page gets a transparent bar with only the close button. The manifest's `game` block goes away. Display identity, such as the name and the logos, lives in the registry, outside the manifest, because a second copy in the manifest would drift from the registry's. Apps in Toss moved the name and the logo out of its config into its console in SDK 3.0, and deprecated `brand` in 3.10.0. The host's start, pause and result overlays become shared UI components that the page renders. A later change deletes the wire parts that exist only to drive a host overlay: `game.phase`, the reported rect in `game.ready` and `game.layout`, and the parts of `game.over` that only fill the host's result panel. Another change removes the `game` block that `@skkuverse/miniapp/manifest` ships today.
-
-A host-drawn overlay keeps each game's look in the app, so a new look waits for an app release. A page-drawn screen ships with the page. Apps in Toss divides the work the same way. A game there gets a navigation bar with only the more button and the close button, and it draws its own start and result screens. Its `appType` picks that bar. Its leaderboard's sort order and unit are set in its console, not in the app's config. Here, too, the sort order and the unit leave the manifest with the `game` block, and where the leaderboard is configured is decided outside this repository.
-
-## Consequences
-
-- **ADR 0003 loses its second package.** `@skkuverse/game-contract` goes away, and `@skkuverse/miniapp-contract` judges games too. The rest stands: the spec, its checker and its tests live here, the browser runner stays out of the CLI, and every package ships built JavaScript.
-- **ADR 0004 loses "Games stay on happy-dom".** The runner judges both presentations. The rest of ADR 0004 stands.
-- **ADR 0002 loses "the manifest can change presentation only".** The manifest also declares capabilities and a backend, and the host grants from the registry's copy (D4). Its envelope, host object and viewport stand, with `cancel` added (D5) and `capabilities` turned into a map (D6).
-- **The SDK can throw.** The rule in `CLAUDE.md` that every SDK function is a no-op or a browser fallback, never a throw, gives way to D7 for an undeclared or unsupported call. The change that ships the domain API rewrites that rule.
-- **The docs keep describing the code.** The spec, the protocol reference and the how-tos describe what the code does at each commit, as `pnpm docs:gen` and the docs checks require. Each change rewrites the parts it changes, and this record says where they are going.
-- **ADR 0001's case for version skew does not cover this release.** ADR 0001 accepts skew because the protocol changes additively, so an old SDK against a new app stays safe. This record removes and reshapes messages (D1, D6, D8), so a page and an app on different sides of `0.5.0` work together only if the app still speaks the page's protocol.
-- **The changes before the last carry no changeset.** The last change leaves one changeset per package for `0.5.0`, so the release notes describe the end state, not each step (D13).
-
-These rules and parts of the protocol change:
-
-| Today | After this record |
+| ID | 결정 |
 | --- | --- |
-| [Kinds](../reference/miniapp-spec.md#kinds): the folder is the kind, and every grant follows the kind | One kind with a `presentation`, and grants per miniapp (D2, D4) |
-| G1: an id is unique across `apps/` and `games/` | One folder, `apps/`, keeps ids unique (D2) |
-| G3: a game has no backend | Retired. A game declares a backend like any other page (D10) |
-| B1: `"backend": "functions"` in `deploy.config.json` | `backend` kind `pages` in the manifest (D10) |
-| N4: a backend named by a `VITE_*` value, for miniapps only | `backend` kind `http`, for both presentations (D10, D11) |
-| N6: the operator reviews N1 and N2 for a game | Checked by the runner (D11) |
-| M1: the manifest holds one key, `shell`, and the parser drops a bad field | A strict manifest for every package (D9) |
-| Protocol rule 3: grants follow the origin and its kind | Grants follow the miniapp's declared capabilities (D4, D6) |
-| `capabilities` in the host object lists method names | A map from each capability to `granted`, `not_declared` or `unsupported` (D6) |
-| `RequestMethods`, `NOTIFY_METHODS` and `GAME_NOTIFY_METHODS` | One method registry (D8) |
-| `game.haptic` | Merged into `haptic.impact` (D8) |
-| `game.revive`, and `revives` and `revivesLeft` in `GameOver` | `Ads.showRewarded()`, and the reward ids redeemed in a run (D1) |
-| `GAME_PROTOCOL` in `game.init` | One protocol version, and no version tables (D6) |
-| `@skkuverse/game-contract` and the rules `checkGameContract` names | One runner, and numbered spec rules (D11) |
-| The host draws a game's start, pause and result overlays | The page draws them with shared UI components, and the host draws only its bar (D14) |
-| `game.phase`, the reported rect, and the result-panel parts of `game.over` | Deleted (D14) |
-| The manifest's `game` block | Removed. Display identity stays in the registry, outside the manifest (D14) |
+| D1 | page가 보상형 광고 제안을 그림 |
+| D2 | 모든 package는 `apps/<id>` 아래 |
+| D3 | SDK는 domain별 namespace, `isSupported()`는 지금 호출 가능 |
+| D4 | host는 registry의 manifest 사본만 신뢰 |
+| D5 | envelope은 모양 유지, `cancel`과 `ack` 추가 |
+| D6 | capability는 이름 붙은 세 상태 중 하나 |
+| D7 | host가 처리 못 하는 호출은 page에서 reject |
+| D8 | method registry 하나가 모든 method 정의 |
+| D9 | manifest schema는 별도 entry의 zod 4, parse는 strict |
+| D10 | backend는 네 종류 중 하나 |
+| D11 | Chromium runner 하나가 두 presentation 판정 |
+| D12 | page는 자기 identity 없음 |
+| D14 | page가 모든 화면을 그리고 host는 bar만 |
 
-Some of the design stays unproven:
+## 결정
 
-- How a manifest reaches the registry is not chosen yet. Until it is, nothing shows that the `capabilities` and the `backend` in the registry's copy come from a source a page deploy cannot change (D4).
-- The app host is not built against the method registry yet, so the grant model is proven only against the fake host in `./testing`.
-- `Ads.showRewarded()` is proven only against scripted results. The real ad flow belongs to the app, and confirming a reward happens outside this repository.
-- The order in which the app and the pages move to `0.5.0` is not decided. The app's own migration decides it, and with it how a live `0.4.x` page behaves in a migrated app and how a `0.5.0` page behaves in an app that still runs `0.4.x` (D13).
-- `check` will compare the domains a page's source uses against its declared capabilities. A static scan misses a dynamic access, so the host's refusal at run time stays the boundary.
+### D1. page가 보상형 광고 제안을 그림
 
-## Alternatives considered
+- 결정: `Ads.showRewarded({ placement })`는 모든 presentation에 같은 API
+  - page가 제안 화면을 그리고 `placement` 지정
+  - host가 광고 실행과 grant 결정
+- 결정: 결과는 `{ granted: true, rewardId }` 또는 `{ granted: false, reason }`
+  - `reason`: `dismissed`, `no_fill`, `rate_limited`, `unavailable`
+  - 사용자가 광고를 일찍 닫으면 error 아닌 `dismissed`
+- 결정: page는 `rewardId`를 `Backend.call`로 자기 callable에 전달
+  - `rewardId`는 page에 불투명
+  - `rewardId`는 1회용, 사용자·miniapp id·placement에 묶임
+  - backend가 app의 grant 기록과 대조한 뒤 보상, 그 기록과 확인은 저장소 밖
+- 결정: host event `game.revive` 없음
+- 근거: Meta Instant Games도 광고 `showAsync()`가 resolve할 때만 보상
 
-**Keep two kinds.** Rejected. Backends and rewarded ads now apply to both kinds, so each would be designed twice. D4 and D6 meet the split's purpose, that a game never holds a miniapp's grant, more narrowly. A page holds only what its own manifest declares.
+### D2. 모든 package는 `apps/<id>` 아래
 
-**A kind flag on a shared origin map.** Rejected. skkuverse-app's ADR 0021 rejected it because every consumer of the map would have to learn to exclude games, and one miss would hand a game every miniapp grant. Per-miniapp grants change what a miss does. The host grants a capability only when the miniapp's declared list names it, so a consumer that misses a capability removes a grant instead of adding one. No grant set exists per kind, so none can leak.
+- 결정: `games/` folder 없음, CLI는 presentation을 folder 아닌 manifest에서 읽음
+  - folder 하나가 id 유일성 보장
+- 결정: host suffix와 `ship`이 쓰는 header는 `presentation`과 `backend`에서 유도
+- 결정: `./game`은 별도 entry 유지
+  - `shell` page는 game 코드를 bundle하지 않음
+- 근거: Apps in Toss web SDK 3.x도 한 platform에서 type 필드로 app 종류 구분
 
-**Penpal or Comlink as the transport.** Rejected. Both are RPC libraries for `postMessage` between windows, workers or ports. This channel is `ReactNativeWebView.postMessage` one way and `injectJavaScript` the other, so either library needs an adapter here. Both let one side call any function the other side exposes, while the host must check each message against a declared method, its guard and its byte cap (D8). `./protocol` also imports no package, so the app imports it with nothing else.
+### D3. SDK는 domain별 namespace, `isSupported()`는 지금 호출 가능
 
-**Version tables in the page.** Rejected. A page that maps a host version to its features needs the host's release history, and that table drifts from what a host grants. Today `game.init` carries such a version, `GAME_PROTOCOL`. The host knows what it grants, and D6 has it say so.
+- 결정: SDK는 domain마다 namespace 하나
+  - `App`, `Haptic`, `Link`, `CampusMap`, `Miniapp`, `Share`, `Analytics`, `Shell`, `Viewport`, `Backend`, `Ads`, `Leaderboard`
+  - 호출 하나가 wire method 하나 (`Haptic.impact()` → `haptic.impact`)
+- 결정: domain마다 `isSupported()`, 그 method 호출이 지금 SDK gate를 통과하면 true
+  - `App.ready()` resolve 전에는 false
+  - 그 뒤 host가 capability를 `granted`로 보고하면 true
+- 결정: handshake 없이 답하는 예외 둘
+  - `App.isSupported()`: host object가 있으면 true
+  - `Viewport.isSupported()`: app 안이면 true
+- 근거: wire 이름 `<namespace>.<verb>`를 그대로 따라 호출에서 method와 capability로 바로 이동
+- 근거: Microsoft Teams JavaScript client library도 capability마다 `isSupported()`
 
-**Keep host-drawn game overlays.** Rejected. Every new game look would need an app release, and a game should ship without an app release or an OTA update. The host drew no screen that carries a security property. Score trust comes from validation on the server, not from who draws the result panel.
+### D4. host는 registry의 manifest 사본만 신뢰
 
-**A tolerant manifest.** Rejected. Today a bad field falls back to its default, so a broken manifest still opens. That was safe while the manifest held presentation only. With capabilities and a backend in it, a dropped field changes what a page may do or where it may call, and nothing says so. `ship` refuses a package that fails `check`, so under a strict parse a broken manifest never deploys.
+- 결정: manifest는 package의 `skkuverse.json`, 작성자가 기록
+- 결정: host는 registry가 보유한 사본으로만 capability grant
+  - page bundle은 자기에게 capability를 줄 수 없음
+- 결정: registry 사본의 `capabilities`와 `backend`(`functions`, `origins` 포함)는 page 배포가 못 바꾸는 출처에서
+  - page origin에서 받은 manifest는 이 두 필드 공급 금지
+  - manifest가 registry에 닿는 경로는 저장소 밖
+- 근거: Chrome extension Manifest V3도 packaged manifest의 `permissions`만 browser가 강제
+- 기각: kind 두 개 유지
+  - backend와 보상형 광고가 두 kind에 모두 필요, 설계 두 번
+  - 이 결정이 "game은 miniapp grant를 갖지 않음"을 더 좁게 충족
+- 기각: 공유 origin map에 kind flag
+  - skkuverse-app ADR 0021이 기각, map consumer 하나의 누락이 game에 모든 miniapp grant
+  - miniapp별 grant에서는 누락이 grant 추가 대신 grant 제거
 
-## Amendment 2026-11-29: what the code shipped changes in D1, D3, D5 and D10
+### D5. envelope은 모양 유지, `cancel`과 `ack` 추가
 
-The code that carries out this record differs from it in four places. The decisions above stay as written, and each paragraph says what holds now.
+- 결정: message는 notification, request, response, event 유지 (ADR 0002 D1)
+- 결정: page는 더 필요 없는 request에 `{ cancel: { id } }` 전송
+  - `Backend.call`은 `AbortSignal`을 받고 wire로 취소 전달
+  - app은 취소된 request에 응답 없음, 시작 전이면 시작하지 않음
+  - 이미 시작한 작업은 되돌리지 않음
+- 결정: app은 받아들인 request에 response 전 `{ ack: { id } }`
+  - 받아들임: message parse 성공, method grant, params guard 통과
+  - 거부한 request는 ack 없이 error response
+- 결정: page는 두 단계로 대기
+  - 전송부터 `ACK_TIMEOUT_MS`(2000 ms) 안에 ack 없으면 `internal` reject, `cancel` 전송
+  - ack 뒤 method의 `timeoutMs`, 넘으면 `timeout` reject, `cancel` 전송
+  - `timeoutMs`가 null인 method(`ads.showRewarded`)는 ack 뒤 response나 `signal`까지 대기
+  - response는 어느 단계에서든 request 종료
+- 결정: host는 page load 전에 frozen `window.skkuverse` 주입
+  - 즉시 읽는 상수: protocol version, presentation, capability map
+- 근거: ack 없으면 유실된 `backend.call`이 timeout 75 s 내내 hang으로 보임
+- 기각: Penpal이나 Comlink를 transport로 사용
+  - 이 채널은 `ReactNativeWebView.postMessage`와 `injectJavaScript`, adapter 필요
+  - 상대가 노출한 모든 함수 호출 허용, host는 message마다 선언된 method·guard·byte 한도 확인 필요
+  - `./protocol`은 package를 import하지 않음
 
-### D1. A reward is a `rewardId`, not a field of `GameOver`
+### D6. capability는 이름 붙은 세 상태 중 하나
 
-D1 says `GameOver` reports the reward ids the page redeemed during the run. That no longer holds. D14 deleted `game.over` along with the rest of the host-overlay protocol, so there is no `GameOver` and no field on it. The reward is the `rewardId` in the outcome of `Ads.showRewarded()`, `{ granted: true, rewardId }`. The page passes that id to a callable of its own through `Backend.call`, and the backend accepts it only after it checks it against the app's record of the grant. The app writes that record before it answers `granted: true`, and a `rewardId` is single-use and bound to the user, the miniapp id and the placement. The record and the check live outside this repository. The rest of D1 stands: the page draws the offer, the host runs the ad and decides the grant, and the host event `game.revive` is gone.
+- 결정: host가 `capabilities: Partial<Record<Capability, 'granted' | 'not_declared' | 'unsupported'>>` 주입
+  - `granted`: registry 사본이 선언했고 host가 제공 가능
+  - `not_declared`: manifest가 선언하지 않음
+  - `unsupported`: 선언했지만 host가 제공 불가
+  - 둘 다 해당하면 `not_declared`, 작성자가 manifest에서 고침
+- 결정: map에 없는 key는 `unsupported`
+  - capability가 생기기 전에 build된 host는 key를 생략
+- 결정: SDK는 이 map만을 page가 할 수 있는 일의 근거로 사용
+  - page는 version을 비교하지 않음
+- 결정: capability 하나가 method 여러 개를 열 수 있음 (D8)
+- 근거: boolean 하나로는 미선언과 미지원 구분 불가, D7의 error code 선택에 필요
+- 기각: 선언 여부를 담은 두 번째 boolean map
+  - 두 map이 서로 모순 가능 (선언 없이 granted)
+- 기각: page 안의 host version 표
+  - host release 이력이 필요, host가 실제 grant하는 것과 어긋남
 
-### D3. `isSupported()` means callable now
+### D7. host가 처리 못 하는 호출은 page에서 reject
 
-D3 says each domain has `isSupported()`, and D5 says it answers before the first message. It answers a narrower question now. A domain's `isSupported()` is true when a call of its method would pass the SDK's gate at this moment, which takes two things: `App.ready()` has resolved, and the host reports the capability `granted` (D6). Before `App.ready()` resolves it is false, so a button drawn on it is a button whose call works, and a call before the handshake throws `not_ready`. Two functions answer earlier, because they need no handshake: `App.isSupported()` is true once the host object exists, and `Viewport.isSupported()` is true inside the app. A page that draws a control from `isSupported()` redraws it when the page becomes ready. `bootGame` calls its `onReady` for that, and the React hooks follow it.
+- 결정: capability가 `granted`가 아닌 호출은 message 전송 전 typed `MiniappError`로 reject
+  - code는 상태 이름 그대로, `not_declared` 또는 `unsupported`
+  - `App.ready()` resolve 전 호출은 `not_ready`
+  - 한도를 넘거나 guard가 거부한 params는 `invalid_params`
+  - app 밖에서도 같은 gate, browser fallback 없음
+- 결정: 호출은 `undefined`로 resolve하지 않음
+- 결정: 예상된 결과는 error 아닌 결과값 (D1의 `dismissed`)
+- 근거: no-op이나 fallback은 grant 누락을 동작 없는 button으로 숨김, reject는 test와 개발 중 실패
+- 근거: Telegram Mini Apps `isAvailable()`, Teams `isSupported()`도 호출 전 지원 확인
 
-### D5. A request carries an `ack`
+### D8. method registry 하나가 모든 method 정의
 
-D5 keeps the envelope's four kinds and adds `cancel`. A sixth message, `ack`, joined it with the request ack. The app answers a request it accepts with `{ ack: { id } }` before its response. Accepted means the message parsed, the page is granted the method and the params passed the guard. An app that refuses a request answers with an error response and no ack. The page waits in two stages. The ack must arrive within `ACK_TIMEOUT_MS`, 2000 ms, counted from the send. A request with no ack in that window rejects with `internal`, and the SDK posts `cancel { id }`, so the app drops a request it has not started. After the ack the method's own `timeoutMs` runs, counted from the ack, and a request that outlasts it rejects with `timeout` and posts `cancel` too. A response settles the request at either stage. A method whose `timeoutMs` is null, such as `ads.showRewarded`, keeps the ack window and then waits for its response or for the page's `signal`. Without the ack, a dropped `backend.call` would look like a hang for its whole 75 s timeout. The window is short because the bridge is local. `cancel` abandons the page's wait and never rolls back work the app already started.
+- 결정: `./protocol`의 `METHODS` 하나
+  - 항목: 이름, capability(또는 `every-page`), kind(notification·request), params guard, timeout, params byte 한도
+- 결정: host는 registry로 grant, SDK는 registry로 호출 gate, `docs-gen`은 registry로 protocol 표 생성
+- 결정: 일반 method와 겹치는 game 전용 method는 일반 method로 통합
+  - `game.haptic`은 `haptic.impact`로, style union 하나
+- 근거: method 하나의 사실이 한 곳, host·SDK·문서가 어긋나지 않음
 
-## Related
+### D9. manifest schema는 별도 entry의 zod 4, parse는 strict
 
-- [miniapp-spec](../reference/miniapp-spec.md): the rules this record changes
-- [protocol](../reference/protocol.md): the envelope, the host object and the game methods
-- [0002-miniapp-protocol-shell-viewport](0002-miniapp-protocol-shell-viewport.md): the envelope and the manifest this record builds on
-- [0003-spec-checker-in-this-repository](0003-spec-checker-in-this-repository.md): the checker and the game contract as two packages, superseded in part
-- [0004-run-miniapp-contracts-in-a-browser](0004-run-miniapp-contracts-in-a-browser.md): the browser runner, superseded in part
-- `skkuverse-app/docs/decisions/0021-host-games-and-check-their-scores-on-the-server.md`: trust per kind, and the rejected kind flag
+- 결정: `@skkuverse/miniapp/manifest`가 zod 4로 manifest 정의
+  - TypeScript type, parser, JSON Schema의 원본 하나
+  - JSON Schema는 `@skkuverse/miniapp/schema/skkuverse.schema.json`으로 출하
+  - JSON Schema가 낡으면 test 실패
+- 결정: `./protocol`, `.`, `./game`, `./game/ui`, `./testing`은 package import 없음
+  - zod는 `./manifest`만 import, entry 경계 test가 강제
+- 결정: 모르는 key나 잘못된 값은 parse 실패
+- 근거: manifest가 grant와 backend를 담아 오타는 출하 전 실패해야 함
+- 기각: 잘못된 필드를 기본값으로 대체하는 관대한 manifest
+  - 빠진 필드가 page의 권한이나 호출 대상을 소리 없이 변경
+  - `ship`은 `check` 실패 package를 거부, strict parse면 깨진 manifest 배포 불가
 
-### D10. The manifest parser checks the callable length
+### D10. backend는 네 종류 중 하나
 
-D10 says the manifest schema does not check the callable name's length yet, and that a later change adds the check. The check exists. `parseManifest` rejects a `firebase` backend when `callableName(id, fn)` is longer than 63 characters, the Cloud Functions limit, and the issue names the callable, its path in `backend.functions` and its length. The JSON Schema cannot express the sum of an id and a function name, so only `parseManifest` carries the check, and `miniapp-cli check` reports it as M1. The rest of D10 stands.
+- 결정: manifest `backend`는 `kind`가 다음 중 하나인 object
+  - `none`
+  - `firebase`: page가 이름 댈 수 있는 callable 목록 `functions`, host가 `Backend.call`로 대신 호출
+  - `pages`: miniapp 자기 origin의 Pages Functions backend (B1)
+  - `http`: miniapp 자기 backend의 `origins` (N4)
+- 결정: `firebase` host는 registry 사본의 `functions`에 없는 이름을 callable 호출 전 `not_declared`로 거부
+  - page는 Firebase SDK를 import하지 않고 credential 없음
+- 결정: `functions`와 `origins`는 항목 1개 이상, 중복 없음
+  - 함수 이름: `^[a-z][a-zA-Z0-9]{0,39}$`
+  - origin: browser가 `Origin`에 보내는 소문자 `https` origin, DNS 이름, 선택 port, path 없음
+- 결정: `capabilities`에 `backend`는 `kind`가 `firebase`일 때만
+- 결정: host가 부르는 callable 이름은 `mini_<id>_<fn>`
+  - `<id>`의 `-`는 `_`로
+  - id에 `_` 없음, 함수 이름에 `_`·`-` 없음, 마지막 `_`가 둘을 구분, 대응은 단사
+  - 이름 전체 63자 이하 (Cloud Functions 한도), `parseManifest`가 거부, `check`는 M1으로 보고
+  - JSON Schema는 이 합을 표현 못 함
+- 근거: game과 miniapp 모두 page에 token 없이 server 사용
+
+### D11. Chromium runner 하나가 두 presentation 판정
+
+- 결정: `@skkuverse/miniapp-contract`가 두 presentation을 Chromium에서 load (ADR 0004)
+  - happy-dom harness 없음
+  - game이 지키는 protocol rule은 번호 붙은 spec rule (P1, P2)
+  - N6은 `checked` rule, game에 N1·N2와 같은 판정
+- 근거: happy-dom은 production CSP가 막을 page를 실행, backend 있는 game의 요청은 N4 판정 필요
+- 근거: runner 둘은 finding 형식, exit code, install이 둘
+
+### D12. page는 자기 identity 없음
+
+- 결정: page는 자기 backend에 자신을 증명하는 identity나 credential 없음
+- 결정: `Backend.call`은 host가 page 대신 호출
+
+### D14. page가 모든 화면을 그리고 host는 bar만
+
+- 결정: page가 시작, 일시정지, 결과 화면 포함 모든 화면을 그림
+  - 공유 UI component는 `./game/ui`
+- 결정: host는 상단 bar와 닫기 button만
+  - 그 밖은 page가 부르는 함수나 구독하는 event (광고, haptic, 공유, backend, leaderboard, back, visibility, safe area)
+  - leaderboard는 host의 native 순위 화면
+- 결정: `presentation`은 host bar만 선택
+  - `shell`: 전체 bar
+  - `game`: 닫기 button만 있는 투명 bar
+- 결정: manifest에 `game` block 없음
+  - 이름과 logo는 registry에, manifest 사본은 registry와 어긋남
+- 결정: host overlay를 몰던 wire method 없음
+  - `game.ready`, `game.start`, `game.phase`, `game.layout`, `game.over`
+- 근거: Apps in Toss game도 더보기·닫기 button만 있는 bar, 시작·결과 화면은 game이 그림
+- 기각: host가 그리는 game overlay 유지
+  - 새 game 모양마다 app release나 OTA 필요
+  - host가 그리는 화면에 보안 속성 없음, 점수 신뢰는 server 검증

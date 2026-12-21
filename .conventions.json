@@ -1,3 +1,26 @@
 {
-  "productCopy": ["docs/reference/api/@skkuverse/ui/**"]
+  "productCopy": ["docs/reference/api/@skkuverse/ui/**"],
+
+  "_language": "ADRs in docs/decisions/ are Korean decision cards, so the language check scans every other path under docs/, plus README.md and CLAUDE.md. A new top-level path under docs/ is scanned only once it is listed here.",
+  "language": {
+    "include": [
+      "CLAUDE.md",
+      "README.md",
+      "docs/README.md",
+      "docs/_template.md",
+      "docs/explanation",
+      "docs/how-to",
+      "docs/reference",
+      "docs/tutorials"
+    ]
+  },
+
+  "_frontmatterExempt": "ADRs carry no frontmatter. The check takes exact paths, so a new ADR is added here in the commit that creates it.",
+  "frontmatterExempt": [
+    "docs/decisions/0001-sdk-distribution.md",
+    "docs/decisions/0002-miniapp-protocol-shell-viewport.md",
+    "docs/decisions/0003-spec-checker-in-this-repository.md",
+    "docs/decisions/0004-run-miniapp-contracts-in-a-browser.md",
+    "docs/decisions/0005-one-kind-with-declared-capabilities.md"
+  ]
 }

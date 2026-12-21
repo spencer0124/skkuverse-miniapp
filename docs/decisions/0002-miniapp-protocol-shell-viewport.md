@@ -1,66 +1,79 @@
----
-title: A Dedicated Miniapp Protocol, Shell Manifest and Injected Viewport
-type: adr
-status: accepted
-owner: zoyoong124@gmail.com
-last-updated: 2026-11-28
-audience: public
----
+# 0002. miniapp 전용 protocol, manifest의 shell, 주입한 viewport
 
-# ADR 0002 — A dedicated miniapp protocol, shell manifest and injected viewport
+- 문제: 0.1.0이 app의 v1 단방향 message 재사용, 응답·safe area·miniapp 소유 shell 없음
+- 결정: miniapp 채널은 자기 request/response protocol, miniapp이 선언한 shell, app이 주입한 safe area
 
-> In 0.2.0 the miniapp channel stopped reusing the app's v1 messages. It has its own request/response protocol, a shell each miniapp declares for itself, and safe-area values the app injects.
+| ID | 결정 |
+| --- | --- |
+| D1 | 모든 message는 한 envelope |
+| D2 | app이 page script 전에 host object 주입 |
+| D3 | safe area는 주입한 두 층 |
+| D4 | miniapp이 manifest에 shell 선언 |
+| D5 | `MiniappRoot`가 일반 browser를 기본 차단 |
 
-## Status
+## 결정
 
-accepted (2026-09-25)
+### D1. 모든 message는 한 envelope
 
-## Context
+- 결정: page → app은 `window.ReactNativeWebView.postMessage`
+  - notification `{ method, params }`
+  - request `{ id, method, params }`
+  - `{ cancel: { id } }` (ADR 0005 D5)
+- 결정: app → page는 `window.skkuverse.receive`
+  - `{ ack: { id } }` (ADR 0005 D5)
+  - response `{ id, ok: true, result }` 또는 `{ id, ok: false, error }`
+  - event `{ event, data }`
+- 결정: method 이름은 `<namespace>.<verb>`
+  - 새 method는 method registry 항목 하나, envelope 변경 없음 (ADR 0005 D8)
+- 감수: v1 `web:*` message를 보내는 page는 mini-app shell에서 응답 없음
+- 기각: v1 유지, v2 병행
+  - 출시 전이라 보호할 page 없음, parser마다 두 번째 형식 비용
 
-`@skkuverse/miniapp` 0.1.0 carried the app's first-party bridge over unchanged. That was fire-and-forget `{ type }` messages, with capabilities guessed from `window.ReactNativeWebView` and a `bridge.actions` list. Three needs did not fit.
+### D2. app이 page script 전에 host object 주입
 
-1. **Nothing could answer.** Rewarded ads, sign-in and launch tokens all need a response, and v1 had no request ids.
-2. **Pages could not lay themselves out.** The app never told a page its safe area. `env(safe-area-inset-*)` reads zero on recent Android WebViews and doubles up on iOS when the scroll view insets as well. The app also reserved a hard-coded 66 px for its bottom bar with `contentInset`.
-3. **The shell belonged to the wrong repository.** The server registry's `shell.bar` decided how each page was framed, so a design change in a miniapp needed a server release. The header was always opaque, so no page could paint up to the top of the screen.
+- 결정: `hostBootstrapScript`가 page script 전에 frozen `window.skkuverse` 정의
+  - 내용: `protocol`, `presentation`, `capabilities`, `getViewport`, `receive`
+  - `origin`을 주면 그 origin의 top window에서만 설치
+- 결정: script는 이 저장소가 build, app은 값만 공급
+- 결정: `hostDeliverScript`가 전달마다 page origin 재확인
+- 근거: `receive` 동작과 CSS 변수 이름을 한 곳이 소유, app과 page가 어긋나지 않음
 
-Nothing built on the miniapp channel had been released to users yet, so the design did not need backward compatibility.
+### D3. safe area는 주입한 두 층
 
-## Decision
+- 결정: viewport는 `safeArea`, `contentSafeArea`, `chrome`
+  - `safeArea`: 기기가 가리는 영역 (status bar, notch, home indicator)
+  - `contentSafeArea`: app header와 bar가 가리는 영역
+  - `chrome`: app UI가 `glass`인지 `opaque`인지
+- 결정: host가 CSS 변수 `--sv-safe-*`, `--sv-content-*`, 합 `--sv-inset-*` 설정
+  - `<html>`의 `data-sv-chrome`에 `chrome`
+  - `viewport.changed` event로 갱신
+- 결정: app 밖에서 `MiniappRoot`가 safe 층은 `env(safe-area-inset-*)`, content 층은 0
+- 기각: `env(safe-area-inset-*)`만 사용
+  - Android WebView 138 이상에서 0
+  - app 자신의 UI를 모름
+  - iOS에서 scroll view inset과 중복
 
-**One envelope for everything.** Page to app is a notification `{ method, params }` or a request `{ id, method, params }`. App to page is a response `{ id, ok, result | error }` or an event `{ event, data }`. Methods are named `<namespace>.<verb>`, and adding one is an entry in `messages.ts`, not an envelope change. The request channel ships and is tested before any request method exists.
+### D4. miniapp이 manifest에 shell 선언
 
-**The app owns the runtime it injects.** `hostBootstrapScript` defines a frozen `window.skkuverse` before the page's script runs. It contains `protocol`, `capabilities`, `getViewport` and `receive`. The script is built in `protocol/host.ts`, and the app only supplies the values. `hostDeliverScript` re-checks the page origin before every delivery.
+- 결정: shell은 miniapp이 serve하는 `skkuverse.json`의 `shell` block
+  - 필드: `bar`, `header`, `statusBar`, `background`
+  - `presentation`이 `game`이면 `shell` block 없음 (ADR 0005 D14)
+- 결정: skkuverse-server가 first-party miniapp의 manifest를 받아 `GET /miniapps/:id`에 병합
+  - 순서: 기본값, registry 항목, manifest
+  - registry가 identity 보유
+  - page origin에서 받은 manifest는 `shell`만 공급 (ADR 0005 D4)
+- 결정: `shell.set`이 session 중 표현 필드 변경
+  - `bar`는 layout이라 manifest 전용
+- 근거: miniapp의 frame 변경이 server release 없이 miniapp 저장소 한 줄
+- 감수: manifest 변경은 server의 manifest cache와 registry 응답 cache만큼 늦게 도달
+- 감수: server가 shell parser 사본 유지
+- 기각: page가 runtime에만 shell 선언
+  - app이 기본 frame을 먼저 그린 뒤 page script 실행 때 jump
 
-**Safe areas come in two injected layers.** `safeArea` is what the device covers. `contentSafeArea` is what the app's own header and bars cover. `chrome` says whether that UI is glass or opaque. The app sets them as `--sv-safe-*`, `--sv-content-*` and `--sv-inset-*` CSS variables, and keeps them current with `viewport.changed`. Outside the app, `MiniappRoot` sets the safe layer to `env()` and the content layer to zero.
+### D5. `MiniappRoot`가 일반 browser를 기본 차단
 
-**Each miniapp declares its shell in `public/skkuverse.json`.** The shell has `bar`, `header`, `statusBar` and `background`. skkuverse-server fetches the manifest of each first-party miniapp and merges it into `GET /miniapps/:id`, after the default and the registry entry. The registry keeps identity, and the manifest can change presentation only. `shell.set` changes the presentation fields mid-session. `bar` changes the layout, so it stays manifest-only.
-
-**`MiniappRoot` blocks plain browsers by default.** A miniapp renders inside it, and the SDK hooks throw outside it. It shows an "open in the skkuverse app" page unless the miniapp writes `browser="allow"`.
-
-## Consequences
-
-- ✅ **The next feature is an entry, not a protocol change.** Ads, sign-in and anything else that answers back fit the existing request channel.
-- ✅ **Layout works everywhere.** Pages lay out correctly on iOS and Android, under an opaque or a glass header, with one CSS variable.
-- ✅ **Design stays with the miniapp.** A miniapp changes its own framing with one line in its own repository, and the first frame is already right.
-- ⚠️ **The protocol, the app and the miniapps must ship in order.** A miniapp on 0.2.x inside an app without the new shell finds no `window.skkuverse` and shows the browser gate. The app's OTA ships before any miniapp is merged to production.
-- ⚠️ **Old pages lose their buttons.** Pages still sending v1 `web:*` messages get no response in the mini-app shell. The app's generic `/webview` screen keeps v1 for skkuverse-web.
-- ⚠️ **A manifest change takes time to reach users.** The delay is the server's manifest cache plus the registry's response cache, and skkuverse-server's `docs/reference/miniapps-api.md` states both.
-- ⚠️ **The server keeps a copy of the manifest parser.** The server is CommonJS and the package is ESM-only. The copy is pinned by tests that mirror this repository's vectors.
-
-## Alternatives considered
-
-**Keep v1 and add v2 beside it.** Rejected. Since nothing was released, the compatibility layer would have protected no one and cost a second message format in every parser.
-
-**Let the page declare its shell at runtime only.** Rejected. The app would draw a default frame first and then jump once the page's script ran. Runtime changes remain available through `shell.set`.
-
-**Rely on `env(safe-area-inset-*)`.** Rejected. It reads zero on Android WebView 138 and later. It knows nothing about the app's own UI, and it doubles up with scroll-view insets on iOS.
-
-## Amendment 2026-11-28: the manifest declares capabilities
-
-[ADR 0005](0005-one-kind-with-declared-capabilities.md) supersedes this record where it says the manifest can change presentation only. The manifest also declares the capabilities the host may grant and the backend the page calls, and the host grants only from the registry's copy, never from the page (D4). The envelope gains `cancel` (D5), and `capabilities` in the host object becomes a map that gives each capability one of three states, `granted`, `not_declared` or `unsupported` (D6). The rest of this record stands.
-
-## Related
-
-- [protocol](../reference/protocol.md) — the resulting contract
-- [architecture](../explanation/architecture.md) — how the pieces fit
-- [0001-sdk-distribution](0001-sdk-distribution.md) — the packaging this builds on
+- 결정: miniapp은 `MiniappRoot` 안에서 render
+  - SDK hook은 `MiniappRoot` 밖에서 throw
+- 결정: app 밖이면 "skkuverse app에서 열기" 화면
+  - `browser="allow"`로 해제
+- 감수: browser에서 열려도 안 되는 동작은 server 확인 필요

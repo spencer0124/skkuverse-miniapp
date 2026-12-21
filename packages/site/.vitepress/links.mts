@@ -9,10 +9,12 @@ const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
 const isRelative = (href: string) => href !== '' && !/^[#?/]/.test(href) && !SCHEME.test(href);
 
+const TEMPLATES = ['docs/_template.md', 'docs/decisions/_template.md'];
+
 export const isPublishedPage = (rel: string) =>
   rel === 'README.md' ||
   /^packages\/[^/]+\/README\.md$/.test(rel) ||
-  (/^docs\/.+\.md$/.test(rel) && rel !== 'docs/_template.md');
+  (/^docs\/.+\.md$/.test(rel) && !TEMPLATES.includes(rel));
 
 // Closed world: VitePress publishes every Markdown file these globs do not exclude, and they leave exactly the files
 // isPublishedPage names. A Markdown file a later change adds anywhere else is never published.
@@ -22,7 +24,7 @@ export const srcExclude = [
   'packages/*.md',
   'packages/*/!(README).md',
   'packages/*/*/**/*.md',
-  'docs/_template.md',
+  ...TEMPLATES,
   '**/node_modules/**',
 ];
 

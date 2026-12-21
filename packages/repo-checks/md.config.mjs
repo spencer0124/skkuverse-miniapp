@@ -73,12 +73,6 @@ function table(header, rows) {
   return [line(header), line(header.map(() => '---')), ...rows.map((row) => line(row.map((text) => (text === '' ? '-' : cell(text)))))].join('\n');
 }
 
-function frontmatter(text) {
-  const match = /^---\n([\s\S]*?)\n---\n/.exec(text);
-  if (match === null) return {};
-  return Object.fromEntries([...match[1].matchAll(/^([A-Za-z][\w-]*):\s*(.*)$/gm)].map((pair) => [pair[1], pair[2]]));
-}
-
 function leadQuote(text) {
   const match = /^> (.+)$/m.exec(text);
   return match === null ? '' : match[1];
@@ -222,19 +216,9 @@ function rulesetScope(ruleset) {
 
 function docsIndex(folder) {
   const dir = path.join(root, 'docs', folder);
-  const names = fs.readdirSync(dir).filter((name) => name.endsWith('.md')).sort();
+  const names = fs.readdirSync(dir).filter((name) => name.endsWith('.md') && !name.startsWith('_')).sort();
   const link = (name) => `[${name}](${folder}/${name})`;
-  if (folder === 'decisions') {
-    return table(
-      ['Document', 'Status'],
-      names.map((name) => {
-        const text = readText(`docs/${folder}/${name}`);
-        const amended = [...text.matchAll(/^## Amendment (\d{4}-\d{2}-\d{2})\b/gm)].map((match) => match[1]);
-        const status = frontmatter(text).status;
-        return [link(name), amended.length === 0 ? status : `${status} (amended ${amended.join(', ')})`];
-      }),
-    );
-  }
+  if (folder === 'decisions') return table(['Document'], names.map((name) => [link(name)]));
   const rows = names.map((name) => [link(name), leadQuote(readText(`docs/${folder}/${name}`))]);
   if (folder === 'reference') {
     rows.push([`[api/README.md](reference/api/README.md)`, 'The API of every package entry point, generated from the TypeScript source by TypeDoc']);
