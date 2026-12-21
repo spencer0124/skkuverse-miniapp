@@ -233,6 +233,12 @@ function post(message: unknown): void {
   }
 }
 
+function postCancelBestEffort(id: string): void {
+  try {
+    post({ cancel: { id } });
+  } catch {}
+}
+
 export function notify<M extends NotifyMethod>(method: M, params: NotifyParams[M]): void {
   const entry = findMethod(method)!;
   post({ method, params: admit(entry, params) });
@@ -267,9 +273,7 @@ export function request<M extends RequestMethod>(
     const giveUp = (error: MiniappError) => {
       end();
       reject(error);
-      try {
-        post({ cancel: { id } });
-      } catch {}
+      postCancelBestEffort(id);
     };
     function onAbort() {
       giveUp(new MiniappError({ code: 'cancelled', message: `${method} was cancelled` }));
