@@ -14,6 +14,7 @@ export {
 } from './messages';
 export {
   METHODS,
+  SDK_DOMAINS,
   MAX_PARAMS_BYTES,
   ACK_TIMEOUT_MS,
   findMethod,
@@ -21,6 +22,7 @@ export {
   type Grant,
   type Method,
   type MethodEntry,
+  type MethodNamespace,
   type NotifyMethod,
   type RequestMethod,
   type NotifyParams,

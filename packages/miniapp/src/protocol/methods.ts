@@ -120,6 +120,26 @@ export type Method = MethodEntry['name'];
 export type NotifyMethod = Extract<MethodEntry, { kind: 'notify' }>['name'];
 export type RequestMethod = Extract<MethodEntry, { kind: 'request' }>['name'];
 
+type NamespaceOf<M extends string> = M extends `${infer N}.${string}` ? N : never;
+
+/** The part of a method name before the dot, such as `map` in `map.openPlace`. */
+export type MethodNamespace = NamespaceOf<Method>;
+
+/** The name `@skkuverse/miniapp` exports the domain of each method namespace under, such as `CampusMap` for `map`. */
+export const SDK_DOMAINS = {
+  haptic: 'Haptic',
+  link: 'Link',
+  map: 'CampusMap',
+  miniapp: 'Miniapp',
+  share: 'Share',
+  analytics: 'Analytics',
+  app: 'App',
+  shell: 'Shell',
+  backend: 'Backend',
+  ads: 'Ads',
+  leaderboard: 'Leaderboard',
+} as const satisfies Record<MethodNamespace, string>;
+
 type ParamsOf<M extends Method> = NonNullable<ReturnType<Extract<MethodEntry, { name: M }>['guard']>>;
 
 /** The params each notification carries, keyed by method. */
