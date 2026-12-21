@@ -170,6 +170,25 @@ The method of each page message, `'cancel'` for a cancellation and `'?'` for one
 
 ***
 
+### onLog()
+
+> **onLog**(`callback`): () => `void`
+
+Called for each entry as it joins `log`, in either direction: a page message as it arrives, and an event when the
+host delivers it, so one it held until `app.ready` comes then. Returns the unsubscribe function.
+
+#### Parameters
+
+##### callback
+
+(`entry`) => `void`
+
+#### Returns
+
+() => `void`
+
+***
+
 ### onMessage()
 
 > **onMessage**(`callback`): () => `void`

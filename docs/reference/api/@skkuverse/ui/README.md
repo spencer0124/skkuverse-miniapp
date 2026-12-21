@@ -29,6 +29,7 @@ audience: public
 - [DerivedToken](interfaces/DerivedToken.md)
 - [DialogBaseProps](interfaces/DialogBaseProps.md)
 - [DialogButtonProps](interfaces/DialogButtonProps.md)
+- [DialogComponent](interfaces/DialogComponent.md)
 - [DropdownItemProps](interfaces/DropdownItemProps.md)
 - [DropdownProps](interfaces/DropdownProps.md)
 - [ErrorPageProps](interfaces/ErrorPageProps.md)
@@ -177,6 +178,14 @@ audience: public
 ### ListFooterBorderType
 
 > **ListFooterBorderType** = `"full"` \| `"none"`
+
+***
+
+### ListRowTextLineProps
+
+> **ListRowTextLineProps** = `Pick`\<[`ParagraphProps`](interfaces/ParagraphProps.md), `"typography"` \| `"fontWeight"` \| `"color"` \| `"numberOfLines"`\>
+
+The style of one line of `ListRow.Texts`. `numberOfLines` above 1 lets the line wrap.
 
 ***
 
@@ -500,17 +509,7 @@ audience: public
 
 ##### Alert
 
-> **Alert**: (`__namedParameters`) => `Element` = `AlertDialog`
-
-###### Parameters
-
-###### \_\_namedParameters
-
-[`AlertDialogProps`](interfaces/AlertDialogProps.md)
-
-###### Returns
-
-`Element`
+> **Alert**: [`DialogComponent`](interfaces/DialogComponent.md)\<[`AlertDialogProps`](interfaces/AlertDialogProps.md)\>
 
 ##### AlertButton
 
@@ -542,17 +541,7 @@ audience: public
 
 ##### Confirm
 
-> **Confirm**: (`__namedParameters`) => `Element` = `ConfirmDialog`
-
-###### Parameters
-
-###### \_\_namedParameters
-
-[`ConfirmDialogProps`](interfaces/ConfirmDialogProps.md)
-
-###### Returns
-
-`Element`
+> **Confirm**: [`DialogComponent`](interfaces/DialogComponent.md)\<[`ConfirmDialogProps`](interfaces/ConfirmDialogProps.md)\>
 
 ##### ConfirmButton
 
@@ -626,9 +615,21 @@ audience: public
 
 ***
 
-### fontFamilyByWeight
+### FONT\_STACK
+
+> `const` **FONT\_STACK**: `"WantedSans, system-ui, sans-serif"`
+
+The `font-family` every component sets: WantedSans, then the system's sans-serif face on a page that loads no WantedSans.
+
+***
+
+### ~~fontFamilyByWeight~~
 
 > `const` **fontFamilyByWeight**: `Record`\<[`FontWeightKeys`](#fontweightkeys), `string`\>
+
+#### Deprecated
+
+Every weight maps to `FONT_FAMILY`. Set `fontFamily` to `FONT_STACK` and the weight with `fontWeightMap`.
 
 ***
 

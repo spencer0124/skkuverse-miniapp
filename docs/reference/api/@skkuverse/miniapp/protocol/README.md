@@ -115,6 +115,14 @@ Events the app sends, keyed by name, valued by data.
 
 ***
 
+### MethodNamespace
+
+> **MethodNamespace** = `NamespaceOf`\<[`Method`](../README.md#method)\>
+
+The part of a method name before the dot, such as `map` in `map.openPlace`.
+
+***
+
 ### Notification
 
 > **Notification** = `{ [M in NotifyMethod]: { id?: undefined; method: M; params: NotifyParams[M] } }`\[[`NotifyMethod`](#notifymethod)\]
@@ -296,6 +304,60 @@ Why no reward was granted, for an outcome that is not an error.
 - `rate_limited`: another ad is refused now: the host's own pacing, or the SDK, because an ad is already waiting.
   Pacing is only ever this decline, never the `rate_limited` error code.
 - `unavailable`: this host cannot show the placement's ad, or has no unit for it.
+
+***
+
+### SDK\_DOMAINS
+
+> `const` **SDK\_DOMAINS**: `object`
+
+The name `@skkuverse/miniapp` exports the domain of each method namespace under, such as `CampusMap` for `map`.
+
+#### Type Declaration
+
+##### ads
+
+> `readonly` **ads**: `"Ads"` = `'Ads'`
+
+##### analytics
+
+> `readonly` **analytics**: `"Analytics"` = `'Analytics'`
+
+##### app
+
+> `readonly` **app**: `"App"` = `'App'`
+
+##### backend
+
+> `readonly` **backend**: `"Backend"` = `'Backend'`
+
+##### haptic
+
+> `readonly` **haptic**: `"Haptic"` = `'Haptic'`
+
+##### leaderboard
+
+> `readonly` **leaderboard**: `"Leaderboard"` = `'Leaderboard'`
+
+##### link
+
+> `readonly` **link**: `"Link"` = `'Link'`
+
+##### map
+
+> `readonly` **map**: `"CampusMap"` = `'CampusMap'`
+
+##### miniapp
+
+> `readonly` **miniapp**: `"Miniapp"` = `'Miniapp'`
+
+##### share
+
+> `readonly` **share**: `"Share"` = `'Share'`
+
+##### shell
+
+> `readonly` **shell**: `"Shell"` = `'Shell'`
 
 ***
 
