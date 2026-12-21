@@ -1,5 +1,5 @@
 import type { PageHostEvents } from '../protocol/events';
-import { channel, handshake, host, hostInfo, isCallable, isGranted, listenerCount, MiniappError, notify, subscribe, surface, type HostInfo } from '../transport';
+import { channel, handshake, host, hostInfo, isCallable, isGranted, listenerCount, MiniappError, notify, subscribe, throwOnMicrotask, type HostInfo } from '../transport';
 import { watchHost, type HostWatchOptions } from '../watch-host';
 
 /** How long `App.ready` looks for the host, and how often. */
@@ -82,7 +82,7 @@ export const App = {
             });
           } catch (error) {
             if (awaited) reject(error);
-            else surface(error);
+            else throwOnMicrotask(error);
             return;
           }
           if (awaited) resolve(hostInfo());

@@ -1,5 +1,5 @@
 import { App, releaseHostSearch, type ReadyOptions } from '../sdk/app';
-import { MiniappError, onReadyChange, surface } from '../transport';
+import { MiniappError, onReadyChange, throwOnMicrotask } from '../transport';
 import { installPageGuard } from './guard';
 
 /**
@@ -43,7 +43,7 @@ function isolated(call: () => void): void {
   try {
     call();
   } catch (error) {
-    surface(error);
+    throwOnMicrotask(error);
   }
 }
 
@@ -87,7 +87,7 @@ export function bootGame(handlers: GameHandlers, options: BootOptions = {}): () 
     if (stopped) return;
     asked = true;
     App.ready(options).catch((error: unknown) => {
-      if (!(error instanceof MiniappError && error.code === 'unsupported')) surface(error);
+      if (!(error instanceof MiniappError && error.code === 'unsupported')) throwOnMicrotask(error);
     });
   });
 

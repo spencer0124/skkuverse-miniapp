@@ -113,7 +113,7 @@ export function channel(): Channel {
   return found;
 }
 
-export function surface(error: unknown): void {
+export function throwOnMicrotask(error: unknown): void {
   queueMicrotask(() => {
     throw error;
   });
@@ -124,7 +124,7 @@ function callEach<A>(callbacks: Iterable<(arg: A) => void>, arg: A): void {
     try {
       callback(arg);
     } catch (error) {
-      surface(error);
+      throwOnMicrotask(error);
     }
   }
 }
