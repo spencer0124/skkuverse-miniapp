@@ -131,6 +131,7 @@ function ListRowTexts({ align, type, top, middle, bottom, topProps, middleProps,
         display: 'flex',
         flexDirection: 'column',
         alignItems: alignRight ? 'flex-end' : 'flex-start',
+        textAlign: alignRight ? 'right' : 'left',
         marginTop,
         minWidth: 0,
       }}
