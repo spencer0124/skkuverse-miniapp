@@ -10,6 +10,27 @@ let lastEntry = 0;
 
 const isEntry = (state: unknown, id: string) => (state as Partial<BackEntry> | null)?.sdsBack === id;
 
+// A dialog that closes another way goes back off its own entry. The popstate that follows is no one's back press,
+// whatever entry it lands on.
+let ownTraversals = 0;
+const ownPops = new WeakSet<Event>();
+const isOwnPop = (event: Event) => {
+  if (ownPops.has(event)) return true;
+  if (ownTraversals === 0) return false;
+  ownTraversals -= 1;
+  ownPops.add(event);
+  return true;
+};
+let consumingOwnPops = false;
+const goBackOff = () => {
+  if (!consumingOwnPops) {
+    window.addEventListener('popstate', isOwnPop);
+    consumingOwnPops = true;
+  }
+  ownTraversals += 1;
+  window.history.back();
+};
+
 export function useCloseOnBack(active: boolean, onClose: (() => void) | undefined): void {
   const [id] = useState(() => `${thisLoad}:${(lastEntry += 1)}`);
   const latest = useRef(onClose);
@@ -29,7 +50,7 @@ export function useCloseOnBack(active: boolean, onClose: (() => void) | undefine
     }
     listening.current = true;
     const onPop = (event: PopStateEvent) => {
-      if (isEntry(event.state, id)) return;
+      if (isOwnPop(event) || isEntry(event.state, id)) return;
       pushed.current = false;
       latest.current?.();
     };
@@ -40,7 +61,7 @@ export function useCloseOnBack(active: boolean, onClose: (() => void) | undefine
       queueMicrotask(() => {
         if (listening.current || !pushed.current) return;
         pushed.current = false;
-        if (isEntry(history.state, id)) history.back();
+        if (isEntry(history.state, id)) goBackOff();
       });
     };
   }, [active, id]);
