@@ -4,7 +4,7 @@ import {
   MAX_GAP_COEFFICIENT,
   MAX_OBSTACLE_DUPLICATION,
   MAX_OBSTACLE_LENGTH,
-  VIEW_WIDTH,
+  VIEW_WIDTH_PX,
 } from './constants';
 import { toWorld, type WorldBox } from './collision';
 import {
@@ -95,8 +95,8 @@ export function spawnObstacle(s: Spawner, speed: number): Obstacle {
 
   const obstacle: Obstacle = {
     kind: type.kind,
-    x: VIEW_WIDTH,
-    prevX: VIEW_WIDTH,
+    x: VIEW_WIDTH_PX,
+    prevX: VIEW_WIDTH_PX,
     alt,
     size,
     w,
@@ -120,7 +120,7 @@ export function updateObstacles(s: Spawner, speed: number, spawning: boolean): v
 
   if (!spawning) return;
   const last = s.obstacles[s.obstacles.length - 1];
-  if (!last || last.x + last.w + last.gap < VIEW_WIDTH) spawnObstacle(s, speed);
+  if (!last || last.x + last.w + last.gap < VIEW_WIDTH_PX) spawnObstacle(s, speed);
 }
 
 export function animFrame(o: Obstacle, tick: number): number {

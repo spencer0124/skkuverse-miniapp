@@ -1,12 +1,12 @@
 import {
-  ACCELERATION,
+  ACCELERATION_PX_PER_TICK2,
   CLEAR_TICKS,
-  MAX_SPEED,
-  MILESTONE,
-  NIGHT_EVERY,
+  MAX_SPEED_PX_PER_TICK,
+  MILESTONE_POINTS,
+  NIGHT_EVERY_POINTS,
   NIGHT_FADE_TICKS,
-  PROGRESS_COEFFICIENT,
-  START_SPEED,
+  POINTS_PER_PX,
+  START_SPEED_PX_PER_TICK,
 } from './constants';
 import { anyOverlap } from './collision';
 import { obstacleBoxes, updateObstacles, type Obstacle, type ObstacleKind } from './obstacles';
@@ -56,7 +56,7 @@ export function createGame(seed: number): GameState {
     rng: seed,
     status: 'ready',
     tick: 0,
-    speed: START_SPEED,
+    speed: START_SPEED_PX_PER_TICK,
     distance: 0,
     prevDistance: 0,
     progress: 0,
@@ -127,14 +127,14 @@ export function step(s: GameState, inputs: readonly Input[] = []): void {
 
   s.prevDistance = s.distance;
   s.distance += s.speed;
-  const progress = Math.floor(s.distance * PROGRESS_COEFFICIENT);
-  if (Math.floor(progress / MILESTONE) > Math.floor(s.progress / MILESTONE)) {
-    s.events.push({ type: 'milestone', at: Math.floor(progress / MILESTONE) * MILESTONE });
+  const progress = Math.floor(s.distance * POINTS_PER_PX);
+  if (Math.floor(progress / MILESTONE_POINTS) > Math.floor(s.progress / MILESTONE_POINTS)) {
+    s.events.push({ type: 'milestone', at: Math.floor(progress / MILESTONE_POINTS) * MILESTONE_POINTS });
   }
   s.progress = progress;
-  if (s.speed < MAX_SPEED) s.speed = Math.min(MAX_SPEED, s.speed + ACCELERATION);
+  if (s.speed < MAX_SPEED_PX_PER_TICK) s.speed = Math.min(MAX_SPEED_PX_PER_TICK, s.speed + ACCELERATION_PX_PER_TICK2);
 
-  const nightTarget = Math.floor(s.progress / NIGHT_EVERY) % 2;
+  const nightTarget = Math.floor(s.progress / NIGHT_EVERY_POINTS) % 2;
   const fade = 1 / NIGHT_FADE_TICKS;
   s.night = nightTarget > s.night ? Math.min(1, s.night + fade) : Math.max(0, s.night - fade);
 

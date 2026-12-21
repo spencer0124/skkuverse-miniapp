@@ -1,7 +1,7 @@
 import { animate, FixedStep, PhaseMachine, strongerHaptic, type HapticStyle, type Phase } from '../kit/loop';
 import { newSeed } from '../kit/rng';
 import type { CueName } from '../sound/sfx';
-import { BIG_MILESTONE, TICK_MS } from './constants';
+import { BIG_MILESTONE_POINTS, TICK_MS } from './constants';
 import { beginRun, createGame, resultOf, step, type GameResult, type GameState, type Input } from './engine';
 import { Renderer, type Overlay } from './render/draw';
 
@@ -136,7 +136,7 @@ export class GameLoop {
           }
           break;
         case 'milestone':
-          chime = e.at % BIG_MILESTONE === 0 ? 'thousand' : 'milestone';
+          chime = e.at % BIG_MILESTONE_POINTS === 0 ? 'thousand' : 'milestone';
           haptic = strongerHaptic(haptic, chime === 'thousand' ? 'medium' : 'light');
           break;
         case 'crash':

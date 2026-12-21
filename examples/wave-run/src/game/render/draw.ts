@@ -1,4 +1,4 @@
-import { PLAYER_X, VIEW_HEIGHT, VIEW_WIDTH } from '../constants';
+import { PLAYER_X_PX, VIEW_HEIGHT_PX, VIEW_WIDTH_PX } from '../constants';
 import type { GameState } from '../engine';
 import { animFrame, spriteOf, type Obstacle } from '../obstacles';
 import {
@@ -96,7 +96,7 @@ export class Renderer {
 
     ctx.save();
     ctx.beginPath();
-    ctx.rect(L.worldLeft, 0, VIEW_WIDTH * L.scale, L.h);
+    ctx.rect(L.worldLeft, 0, VIEW_WIDTH_PX * L.scale, L.h);
     ctx.clip();
     this.water.drawWakes(ctx, L, s, alpha, t);
     for (const o of s.obstacles) this.drawObstacle(o, s, alpha);
@@ -171,14 +171,14 @@ export class Renderer {
     const p = s.player;
     const y = p.prevY + (p.y - p.prevY) * alpha;
     const b = this.baked;
-    if (s.status === 'crashed') return this.blit(b.crash, PLAYER_X, y, PLAYER_CRASH);
+    if (s.status === 'crashed') return this.blit(b.crash, PLAYER_X_PX, y, PLAYER_CRASH);
     if (s.status === 'ready') {
-      return this.blit(b.idle, PLAYER_X, Math.max(0, Math.sin(t * 4)) * 2, PLAYER_IDLE);
+      return this.blit(b.idle, PLAYER_X_PX, Math.max(0, Math.sin(t * 4)) * 2, PLAYER_IDLE);
     }
-    if (p.jumping) return this.blit(b.jump, PLAYER_X, y, PLAYER_JUMP);
+    if (p.jumping) return this.blit(b.jump, PLAYER_X_PX, y, PLAYER_JUMP);
     const frame = Math.floor(s.tick / 5) % 2;
-    if (p.ducking) return this.blit(b.duck[frame]!, PLAYER_X, 0, PLAYER_DUCK[frame]!);
-    this.blit(b.run[frame]!, PLAYER_X, 0, PLAYER_RUN[frame]!);
+    if (p.ducking) return this.blit(b.duck[frame]!, PLAYER_X_PX, 0, PLAYER_DUCK[frame]!);
+    this.blit(b.run[frame]!, PLAYER_X_PX, 0, PLAYER_RUN[frame]!);
   }
 
   private drawKick(y: number, ms: number): void {
@@ -187,7 +187,7 @@ export class Renderer {
     const L = this.layout;
     const { ctx } = this;
     const k = ms / life;
-    const cx = L.worldLeft + (PLAYER_X + 18 - k * 30) * L.scale;
+    const cx = L.worldLeft + (PLAYER_X_PX + 18 - k * 30) * L.scale;
     const cy = L.groundY - y * L.scale;
     const r = (6 + k * 16) * L.scale;
     const p = L.pixel;
@@ -205,7 +205,7 @@ export class Renderer {
     const L = this.layout;
     const { ctx } = this;
     const sec = ms / 1000;
-    const ox = L.worldLeft + (PLAYER_X + 24) * L.scale;
+    const ox = L.worldLeft + (PLAYER_X_PX + 24) * L.scale;
     const oy = L.groundY - (s.player.y + 20) * L.scale;
     const p = L.pixel;
     ctx.globalAlpha = Math.max(0, 1 - ms / 900);

@@ -1,5 +1,5 @@
 import { nextRandom } from '../../kit/rng';
-import { VIEW_HEIGHT } from '../constants';
+import { VIEW_HEIGHT_PX } from '../constants';
 import type { Layout } from './layout';
 import { BRAND, CROWD, FIELD, GROUND_LINE, LIGHT_DOT, SKY, SKYLINE, SKYLINE_DETAIL, phase } from './palette';
 
@@ -60,7 +60,7 @@ export function drawLightWaves(
   scroll: number,
 ): void {
   const top = L.h * 0.07;
-  const bottom = L.groundY - VIEW_HEIGHT * L.scale * 0.55;
+  const bottom = L.groundY - VIEW_HEIGHT_PX * L.scale * 0.55;
   const span = bottom - top;
   const color = phase(LIGHT_DOT, night);
   const g = glow();

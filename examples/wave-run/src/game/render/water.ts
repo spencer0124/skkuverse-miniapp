@@ -1,4 +1,4 @@
-import { PLAYER_X, TICK_HZ } from '../constants';
+import { PLAYER_X_PX, TICK_HZ } from '../constants';
 import type { GameState } from '../engine';
 import { crestsOf, type Obstacle } from '../obstacles';
 import type { Layout } from './layout';
@@ -15,7 +15,7 @@ interface Drop {
   tone: number;
 }
 
-const GRAVITY = 520;
+const DROP_GRAVITY_PX_PER_S2 = 520;
 const MAX_DROPS = 260;
 const CREST_RATE = 14;
 const FOOT_RATE = 10;
@@ -53,13 +53,13 @@ export class WaterFx {
     for (const d of this.drops) {
       d.age += dt;
       d.x += (d.vx - track) * dt;
-      d.vy -= GRAVITY * dt;
+      d.vy -= DROP_GRAVITY_PX_PER_S2 * dt;
       d.y += d.vy * dt;
     }
     this.drops = this.drops.filter((d) => d.age < d.life && d.y > -2);
     if (s.status === 'crashed' && s.hit !== 'bus' && !this.crashed.has(s)) {
       this.crashed.add(s);
-      this.burst(PLAYER_X + 20, s.player.y + 10, 40);
+      this.burst(PLAYER_X_PX + 20, s.player.y + 10, 40);
     }
     if (!running) return;
 
@@ -78,10 +78,10 @@ export class WaterFx {
       }
       this.budget.set(o, budget);
 
-      const under = o.x < PLAYER_X + 24 && o.x + o.w > PLAYER_X + 8;
+      const under = o.x < PLAYER_X_PX + 24 && o.x + o.w > PLAYER_X_PX + 8;
       if (under && s.player.y > 6 && !this.splashed.has(o)) {
         this.splashed.add(o);
-        this.burst(PLAYER_X + 16, 2, 22);
+        this.burst(PLAYER_X_PX + 16, 2, 22);
         this.onSplash();
       }
     }

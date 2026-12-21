@@ -1,11 +1,11 @@
 import {
-  DOUBLE_JUMP_VELOCITY,
-  DROP_VELOCITY,
-  GRAVITY,
-  JUMP_VELOCITY,
-  MAX_JUMP_HEIGHT,
-  MIN_JUMP_HEIGHT,
-  PLAYER_X,
+  DOUBLE_JUMP_VELOCITY_PX_PER_TICK,
+  DROP_VELOCITY_PX_PER_TICK,
+  GRAVITY_PX_PER_TICK2,
+  JUMP_VELOCITY_PX_PER_TICK,
+  MAX_JUMP_HEIGHT_PX,
+  MIN_JUMP_HEIGHT_PX,
+  PLAYER_X_PX,
   SPEED_DROP_COEFFICIENT,
 } from './constants';
 import { toWorld, type WorldBox } from './collision';
@@ -50,10 +50,10 @@ export function startJump(p: Player, speed: number): JumpKind | null {
   if (!p.jumping) {
     p.jumping = true;
     p.jumps = 1;
-    p.vy = JUMP_VELOCITY + speed / 10;
+    p.vy = JUMP_VELOCITY_PX_PER_TICK + speed / 10;
   } else if (p.jumps < 2) {
     p.jumps = 2;
-    p.vy = DOUBLE_JUMP_VELOCITY + speed / 10;
+    p.vy = DOUBLE_JUMP_VELOCITY_PX_PER_TICK + speed / 10;
     p.speedDrop = false;
   } else {
     return null;
@@ -71,7 +71,7 @@ export function releaseJump(p: Player): void {
 }
 
 function endJump(p: Player): void {
-  if (p.vy > DROP_VELOCITY) p.vy = DROP_VELOCITY;
+  if (p.vy > DROP_VELOCITY_PX_PER_TICK) p.vy = DROP_VELOCITY_PX_PER_TICK;
 }
 
 export function pressDuck(p: Player): void {
@@ -95,14 +95,14 @@ export function updatePlayer(p: Player): void {
   if (!p.jumping) return;
 
   p.y += p.speedDrop ? p.vy * SPEED_DROP_COEFFICIENT : p.vy;
-  p.vy -= GRAVITY;
+  p.vy -= GRAVITY_PX_PER_TICK2;
 
   const rise = p.y - p.jumpBase;
-  if (rise > MIN_JUMP_HEIGHT || p.speedDrop) {
+  if (rise > MIN_JUMP_HEIGHT_PX || p.speedDrop) {
     p.reachedMinHeight = true;
     if (p.releaseQueued) endJump(p);
   }
-  if (rise > MAX_JUMP_HEIGHT || p.speedDrop) endJump(p);
+  if (rise > MAX_JUMP_HEIGHT_PX || p.speedDrop) endJump(p);
 
   if (p.y <= 0) {
     p.y = 0;
@@ -121,5 +121,5 @@ export function playerBoxes(p: Player): WorldBox[] {
   const ducking = p.ducking && !p.jumping;
   const sprite = ducking ? PLAYER_DUCK[0]! : PLAYER_RUN[0]!;
   const boxes = ducking ? PLAYER_DUCK_BOXES : PLAYER_RUN_BOXES;
-  return boxes.map((b) => toWorld(b, PLAYER_X, p.y, sprite.h));
+  return boxes.map((b) => toWorld(b, PLAYER_X_PX, p.y, sprite.h));
 }

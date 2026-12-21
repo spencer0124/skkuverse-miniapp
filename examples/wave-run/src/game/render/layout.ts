@@ -1,4 +1,4 @@
-import { VIEW_HEIGHT, VIEW_WIDTH } from '../constants';
+import { VIEW_HEIGHT_PX, VIEW_WIDTH_PX } from '../constants';
 
 export interface Layout {
   w: number;
@@ -14,14 +14,14 @@ export const GROUND_RATIO = 0.58;
 
 export function computeLayout(w: number, h: number, dpr: number): Layout {
   const groundY = Math.round(h * GROUND_RATIO);
-  const scale = Math.min(w / VIEW_WIDTH, groundY / (VIEW_HEIGHT * 2));
+  const scale = Math.min(w / VIEW_WIDTH_PX, groundY / (VIEW_HEIGHT_PX * 2));
   return {
     w,
     h,
     dpr,
     scale,
     groundY,
-    worldLeft: Math.round((w - VIEW_WIDTH * scale) / 2),
+    worldLeft: Math.round((w - VIEW_WIDTH_PX * scale) / 2),
     pixel: Math.max(2, Math.round(2 * scale)),
   };
 }
