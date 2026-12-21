@@ -43,11 +43,7 @@ skeleton here. Ignore the skeletons for types you do not write.
     ## Rationale / trade-offs
     ## Related
 
-- adr (decisions/NNNN-kebab-title.md)
-    ## Status
-    ## Context
-    ## Decision
-    ## Consequences
+- adr: not from this file. Start from decisions/_template.md, with no frontmatter.
 
 - postmortem (internal/YYYY-MM-topic.md)
     metadata table (Date / Status / Detection / Trigger / Root cause)

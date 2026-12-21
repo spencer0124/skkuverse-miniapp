@@ -1,62 +1,39 @@
----
-title: The Spec Checker and the Game Contract Live Beside the Spec
-type: adr
-status: accepted
-owner: zoyoong124@gmail.com
-last-updated: 2026-11-28
-audience: public
----
+# 0003. spec checker와 contract runner는 spec 옆에
 
-# ADR 0003. The spec checker and the game contract live beside the spec
+- 문제: 공개 spec의 `checked` rule이 private 저장소 skkuverse-mini의 checker를 가리킴
+- 결정: spec, CLI, contract runner, scaffold template을 이 저장소에 두고 built JavaScript npm package로 출하
 
-> The miniapp spec, the CLI that enforces it, the runner that holds a game to the protocol contract and the templates `new` scaffolds all live in this repository. They ship as two npm packages of built JavaScript, `@skkuverse/miniapp-cli` and `@skkuverse/game-contract`.
+## 결정
 
-## Status
+### D1. spec, checker, test는 한 저장소
 
-accepted (2026-11-10)
+- 결정: `@skkuverse/miniapp-cli`가 `check`, `new`, `ship` 보유
+  - `check`: spec의 file 기반 `checked` rule 구현
+  - `new`: 동봉한 template으로 scaffold
+- 결정: spec rule, 그 check, 그 test는 한 PR에서 변경
+- 근거: private 저장소의 checker는 외부 독자에게 404, rule 하나가 PR 2개로 분리
+- 감수: CLI는 SDK minor마다 release
+  - CLI가 `@skkuverse/miniapp`에 `0.x` caret 의존, caret은 minor를 넘지 않음
+- 감수: npm에 무관한 `miniapp-cli` 존재
+  - scoped 이름 `npx @skkuverse/miniapp-cli`나 install 안의 `pnpm exec miniapp-cli`로 실행
+- 기각: skkuverse-mini 전체를 이 저장소로 이동
+  - 공개 의도 없던 product, 빌린 asset, history 공개
+- 기각: private 저장소를 git submodule로 연결
+  - GitHub가 submodule을 저장소 링크로 표시, private이면 404
+- 기각: CLI는 private 저장소에 두고 링크
+  - spec이 외부에서 못 여는 file을 계속 가리킴
+- 기각: spec에 "Enforced by" 열
+  - checker가 가진 값의 사본
 
-## Context
+### D2. browser contract runner는 CLI와 별도 package
 
-The [miniapp spec](../reference/miniapp-spec.md) was public in this repository, and every `checked` rule in it pointed at `check.ts`. That file, the game contract runner and the scaffold templates lived in skkuverse-mini, the private repository of the first-party miniapps. Three problems followed.
+- 결정: `@skkuverse/miniapp-contract`가 CLI subcommand 아닌 별도 package (ADR 0004)
+- 근거: runner는 Playwright와 Chromium 필요, `check`만 쓰는 사용자에게 불필요
+- 기각: CLI 하나에 runner를 subcommand로 포함
+  - `check` 사용자 모두가 browser를 install
 
-1. **A reader could not see what a rule meant in code.** The spec said a rule was enforced, and the enforcing file returned 404 to anyone outside the team.
-2. **A rule change touched two repositories.** The spec says a new rule lands together with its check. With the spec here and the check there, "together" meant two pull requests that nothing tied to each other.
-3. **The contract rules and the runner were split the same way.** `checkGameContract` and its rules are in `@skkuverse/miniapp/testing`, here. The runner that plays every game against them was in the private repository, so nobody outside it could run the contract on a game.
+### D3. 모든 package는 built JavaScript로 출하
 
-## Decision
-
-**One repository holds the spec, its checker and its tests.** `packages/cli` holds `check`, `new` and `ship`, with `src/check.ts` implementing the `checked` rules and `templates/` holding what `new` scaffolds. `packages/game-contract` plays a built game against `createFakeHost` and holds it to `checkGameContract`. A spec rule, its check and its test now change in one pull request. The code moved with its history: `git log -- packages/cli packages/game-contract` starts at the first CLI commit of 2026-10-05, with the original dates.
-
-**Two packages, not one.** Installed, `@skkuverse/miniapp-cli` is 320 KiB across 3 packages. `@skkuverse/game-contract` is 58,772 KiB across 57 packages, because it runs each page in vitest with happy-dom. A miniapp that is not a game never runs the game contract, so the runner is a package of its own rather than a subcommand of `check`.
-
-**Both packages ship built JavaScript.** Node refuses to strip types from a `.ts` file under `node_modules`. Running the CLI's source from an install failed with `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING` on Node 22.23.4 and 26.12.1. `tsup` builds each package to `dist/`, and the CLI ships `templates/` beside it.
-
-## Consequences
-
-- **The move kept the behavior.** On 12 healthy packages, and on about 20 planted violations (142 normalized lines of output), the packed CLI printed byte-identical output to the private copy. `new` produced byte-identical folders, and `ship` passed the same arguments to a stub `wrangler`.
-- **The built CLI starts faster.** A `check` took 105 ms where the TypeScript source took 126 ms on Node 26.12.1, and 79 ms against 94 ms on Node 22.23.4 (medians of 9 and 7 interleaved runs).
-- **The CLI follows each SDK minor.** It depends on `@skkuverse/miniapp` with a caret on a `0.x` version, and such a caret never crosses a minor. Each minor release of the SDK therefore needs a CLI release.
-- **An unrelated `miniapp-cli` exists on npm.** Run the scoped name, `npx @skkuverse/miniapp-cli`, or `pnpm exec miniapp-cli` inside an install. A bare `npx miniapp-cli` outside an install runs the other package.
-
-## Alternatives considered
-
-**Move all of skkuverse-mini into this repository.** Rejected. It would publish the products, borrowed assets and history that was never meant to be public, along with the tools.
-
-**Point at the private repository with a git submodule.** Rejected. GitHub shows a submodule as a link to its repository, and a private one returns 404 to a reader.
-
-**Keep the CLI in the private repository and link to it.** Rejected. The spec would keep pointing at a file nobody outside the team can open.
-
-**One package, with the game contract as a subcommand.** Rejected. Every user of `check` would install about 57 MiB of vitest, vite and happy-dom.
-
-**An "Enforced by" column in the spec.** Rejected. It copies a value that `check.ts` owns, which [docs/README.md](../README.md) forbids.
-
-## Amendment 2026-11-28: one contract runner
-
-[ADR 0005](0005-one-kind-with-declared-capabilities.md), D11, supersedes "Two packages, not one" where it splits the runners. `@skkuverse/game-contract` and its happy-dom harness go away, and `@skkuverse/miniapp-contract` holds games to the contract in Chromium. The rest of this record stands. The spec, its checker and its tests live in this repository, the browser runner stays out of the CLI for the install-size reason above, and every package ships built JavaScript.
-
-## Related
-
-- [miniapp-spec](../reference/miniapp-spec.md): the rules `check` enforces
-- [protocol](../reference/protocol.md): the game protocol contract the runner holds a page to
-- [0001-sdk-distribution](0001-sdk-distribution.md): why the shared code is on npm
-- [release-packages](../how-to/release-packages.md): how the two packages are versioned and published
+- 결정: CLI와 runner는 tsup이 build한 JavaScript 출하
+  - CLI는 template 동봉
+- 근거: Node 22.23.4·26.12.1이 `node_modules` 아래 `.ts`의 type stripping 거부 (`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`)

@@ -1,81 +1,99 @@
----
-title: Miniapp Contracts Run in a Real Browser
-type: adr
-status: accepted
-owner: zoyoong124@gmail.com
-last-updated: 2026-11-28
-audience: public
----
+# 0004. miniapp contract는 실제 browser에서 실행
 
-# ADR 0004. Miniapp contracts run in a real browser
+- 문제: `check`는 file만 읽어 page가 실행 중 하는 일을 다루는 rule을 판정 못 함
+- 결정: `@skkuverse/miniapp-contract`가 built miniapp을 Playwright Chromium에 올려 runtime rule 판정
 
-> `@skkuverse/miniapp-contract` judges the spec's runtime rules N1 to N4 by loading a built miniapp in Chromium through Playwright. The game contract stays on happy-dom. For anyone changing either runner, or adding a rule about what a page does rather than what its files say.
+| ID | 결정 |
+| --- | --- |
+| D1 | runtime rule은 Chromium에서 판정 |
+| D2 | rule은 page가 한 일로 판정 |
+| D3 | config 필드는 흔적 없이 rule을 끄지 않음 |
+| D4 | page는 runner 밖에 닿지 못함 |
+| D5 | 판정할 수 없으면 exit 2 |
 
-## Status
+## 결정
 
-accepted (2026-11-15)
+### D1. runtime rule은 Chromium에서 판정
 
-## Context
+- 결정: `@skkuverse/miniapp-contract`가 exact version `playwright`의 headless Chromium 구동
+  - 판정 rule: N1–N4, N6, P1, P2
+  - 두 presentation 모두 실행 (ADR 0005 D11)
+- 결정: 실행마다 `dist/`를 127.0.0.1에서 serve
+  - `ship`이 쓰는 `_headers`·`_redirects`를 `@skkuverse/miniapp-cli/platform`에서 import, CSP 소유자 하나
+- 결정: load마다 page script 전에 실제 `hostBootstrapScript` 주입
+  - 모든 capability `granted`
+  - 모든 post를 기록하는 `ReactNativeWebView`
+- 결정: finding은 `check --json`과 같은 필드, rule을 정의한 spec heading 포함
+- 결정: `miniapp-contract install`이 Chromium download, package test setup이 같은 명령 실행
+- 근거: 2026-11-15 happy-dom 21.0.4가 `script-src 'self'` 아래 inline script 실행, `securitypolicyviolation` 없음
+- 감수: browser download는 pnpm `minimumReleaseAge` 밖
+  - `playwright` release만 지연, 그 release가 가리키는 browser build는 지연 없이 CDN에서
+- 기각: happy-dom에서 runtime rule 실행
+  - CSP 미적용, top-level navigation·popup·request interception 없음
 
-`miniapp-cli check` reads a package's files. Four rules of the [miniapp spec](../reference/miniapp-spec.md) are about what the page does once it runs, so `check` cannot see them, and they were marked `review`:
+### D2. rule은 page가 한 일로 판정
 
-- N1. Inside the app, the page leaves its origin only through `link.open`.
-- N2. A debug switch read from the query string works only under `import.meta.env.DEV`.
-- N3. Every user-facing route renders inside `<MiniappRoot>`.
-- N4. A backend comes from a `VITE_*` value in `.env.production`, allows the miniapp's origin through CORS, and does not authenticate with cookies.
+- 결정: N1은 도달한 same-origin route마다 link와 button을 DOM 순서로 click
+  - `link.open` post 없는 다른 origin navigation이나 popup은 실패
+- 결정: N2는 production bundle이 `.get`·`.getAll`·`.has`로 읽는 query key마다 load
+  - 보이는 text, host message, 요청 주소가 plain load와 다르면 실패
+- 결정: N3은 host 없이 route마다 load
+  - `<html>`에 `data-sv-chrome`이 없으면 `<MiniappRoot>` 밖 render
+  - route: 확장자 없는 path나 `.html` path
+- 결정: N4는 모든 load의 다른 origin fetch, XHR, EventSource, WebSocket 기록
+  - `VITE_*` 값이 이름 대지 않는 origin은 실패
+  - cookie를 요구하는 요청은 실패
+  - preflight가 필요한 요청은 preflight 전송, 응답이 `Authorization`을 명시해야 함
+  - `Access-Control-Allow-Headers: *`는 `Authorization` 미포함
+  - simple `GET`·`HEAD`는 production `Origin`으로 그대로 전송
+  - simple `POST`는 쓰기라 미전송, `warn` 줄
+- 감수: runner가 못 보는 위반은 통과
+  - `<a href>`, `<button>`, `[role="button"]`, `<input>` button만 click, `<div onClick>` 제외
+  - click으로 같은 자리에 생긴 control은 click하지 않음
+  - 150 ms 동안 요청, message, DOM 변화가 없으면 settle, 그 뒤 timer 동작 놓침
+  - route는 path 단위, hash route는 `/`
+  - N2는 literal `.get`·`.getAll`·`.has` 호출만
+  - beacon과 다른 origin image는 abort만, 판정 없음
+  - browser 저장소의 `Cookie` header는 전송 전 차단이라 안 보임
+- 기각: React 내부로 `<MiniappRoot>` 밖 route 탐지
+  - component 이름이 production build에서 사라짐
 
-A rule left to review is a rule an agent cannot verify on its own work. Judging these four means running the page under the conditions it meets in production: the CSP `ship` deploys, the host the app injects, and real navigation.
+### D3. config 필드는 흔적 없이 rule을 끄지 않음
 
-The game contract already runs pages, in vitest with a happy-dom window. Its harness rejected a browser because a browser adds pixels and layout, not protocol coverage. That holds for games, whose contract is a sequence of `game.*` messages. It does not hold here. happy-dom 21.0.4 ran an inline script under a `script-src 'self'` policy and dispatched no `securitypolicyviolation` event (measured on 2026-11-15). Under happy-dom a page that the production CSP would stop runs anyway, and the rules would be judged on a page that production never shows. happy-dom also has no top-level navigation, no popups and no request interception, which N1 and N4 are about.
+- 결정: `operatorPaths`·`queryParams`는 `deploy.config.json` parser 하나(`@skkuverse/miniapp-cli/config`)가 검증
+  - `check`, `ship`, runner가 공유
+- 결정: `operatorPaths` 항목 규칙
+  - `/`로 시작, segment 이름 포함, `*` 없음
+  - browser가 보고하는 pathname 형식, `/a/../b`와 escape 안 한 비ASCII 문자 거부
+  - 모든 route를 끄는 항목, 어느 route와도 맞지 않는 항목 거부
+  - `/admin`은 `/admin`과 `/admin/` 아래만, `/admin.html` 제외
+- 결정: 건너뛴 path와 key마다 `warn` 줄
 
-## Decision
+### D4. page는 runner 밖에 닿지 못함
 
-**A new package runs the four rules in Chromium.** `@skkuverse/miniapp-contract` depends on `playwright` at an exact version and drives its headless Chromium. Each run serves `dist/` on 127.0.0.1 with the `_headers` and `_redirects` that `ship` writes, imported from `@skkuverse/miniapp-cli/platform` so the CSP has one owner. Before the page's own script, each load gets the app's real `hostBootstrapScript` with the `granted` preset and a `ReactNativeWebView` that records every post.
+- 결정: 다른 origin navigation은 빈 204 응답, page는 제자리
+- 결정: 다른 origin 요청은 abort
+  - WebSocket은 `context.routeWebSocket`으로 연결 전 close
+- 결정: load마다 browser context에 모든 연결을 거부하는 proxy
+  - served origin만 bypass
+  - Worker가 연 WebSocket을 잡음
+  - 거부는 그 proxy의 load 탓, `warn` 줄만
+- 결정: Chromium은 `--force-webrtc-ip-handling-policy=disable_non_proxied_udp`
+  - WebRTC UDP는 proxy로만, 이 proxy는 UDP 없음
+  - `RTCPeerConnection`은 `warn` 줄만
+- 결정: runner 밖으로 나가는 요청은 N4 CORS 확인뿐
+  - Node에서 `.env.production`이 이름 댄 backend의 정확한 production URL로
+- 결정: 시계 고정, `Math.random` seed
+  - N2가 query만 다른 두 load를 비교
+- 근거: 2026-11-16 STUN·TURN packet 4개를 보내던 page가 flag 뒤 0개
+- 감수: side effect 있는 `GET`은 실행마다 1회 실행
+- 기각: backend 요청을 network로 허용
+  - runner가 모든 button을 click, button이 backend에 쓸 수 있음
 
-**Each rule is judged from what the page did.**
+### D5. 판정할 수 없으면 exit 2
 
-- N1. The runner clicks every link and button in DOM order on each same-origin route it reaches. A navigation or popup to another origin with no `link.open` post for that URL fails.
-- N2. The runner finds each query key the production bundle names in `.get`, `.getAll` or `.has`, and loads the page with each one set. Other visible text, other host messages or other request addresses than the plain load fails.
-- N3. Outside the app, `<MiniappRoot>` sets `data-sv-chrome` on `<html>`, whether it shows the page or the browser gate. The runner loads each route with no host. A route that leaves the attribute unset renders outside `<MiniappRoot>`, and fails unless `deploy.config.json` lists it in `operatorPaths`. A route is a path with no file extension, or an `.html` one, so a link to `/rules.txt` is not a route.
-- N4. The runner records each fetch, XHR, EventSource and WebSocket to another origin, in every load it makes, N2's and N3's included. An origin that no `VITE_*` value names fails, and a request that asks for cookies fails. For each URL of a named backend, the runner asks what a browser on the production origin asks. A request that needs a preflight, by the Fetch standard's rule (a method other than `GET`, `HEAD` or `POST`, or a header CORS does not allow by default), gets the preflight, and the answer must name `Authorization`, which `Access-Control-Allow-Headers: *` does not cover. A simple `GET` or `HEAD` is sent as itself with the production `Origin`, because a browser sends no preflight for it and judges CORS on its answer. A simple `POST` is not sent, because that would be the write, and the run prints a `warn` line for it.
-
-**A config field never silences a rule without a trace.** `operatorPaths` and `queryParams` are declared and validated in the one `deploy.config.json` parser, `@skkuverse/miniapp-cli/config`, which `check`, `ship` and this runner share. A path must start with `/`, name a segment, hold no `*`, and be a pathname as a browser reports it, so `/a/../b` and a path with an unescaped non-ASCII character are refused. No entry can skip every route, and none is one that no route can match. `/admin` covers `/admin` and every route under `/admin/`, and not `/admin.html`, so a skip is never wider than the path written. The run prints a `warn` line for every path and key it skips.
-
-**The page cannot reach anything.** A navigation to another origin gets an empty 204 answer, which keeps the page in place. Every other request to another origin is aborted, and every WebSocket the page opens is closed before it connects, through `context.routeWebSocket`, because `context.route` does not see WebSockets. A WebSocket a Worker opens escapes both, so each page load's browser context has its own proxy, a server inside the runner that refuses every connection, and only the served origin bypasses it. A refusal is blamed on the load whose proxy saw it. WebRTC sends STUN and TURN over UDP, which no HTTP proxy sees, so Chromium runs with `--force-webrtc-ip-handling-policy=disable_non_proxied_udp`: it sends WebRTC's UDP only through a proxy, and this one carries none. A page that sent 4 STUN and TURN packets to a local UDP server sent none with the flag (measured on 2026-11-16). Clicking every button writes nothing to a real backend. The only requests that leave the runner are its own CORS checks, sent from Node to the backends `.env.production` names: a preflight, or a simple `GET` or `HEAD` itself, to the exact production URL the page asked for, so a `GET` with side effects runs once in every run. The clock is pinned and `Math.random` is seeded, so N2 compares two loads that differ only in the query.
-
-**Games stay on happy-dom.** The game contract keeps its harness. N1 and N2 apply to games too, and this runner does not judge a game.
-
-## Consequences
-
-- **N1 to N4 can become `checked` rules.** Each finding has the fields of `miniapp-cli check --json` and links to the spec heading that defines the rule. `CONTRACT_RULES` in `src/rules.ts` maps each rule to that heading, in the shape of the CLI's `RULE_SECTIONS`.
-- **A run downloads a browser once.** On macOS arm64, Playwright 1.65.0's headless Chromium was a 100.1 MiB download, took 7.2 s and used 207 MiB of disk (measured on 2026-11-15). `miniapp-contract install` downloads it, and the package's test setup runs the same command, so CI needs no new step.
-- **The download sits outside pnpm's `minimumReleaseAge`.** That setting holds back a `playwright` release for five days. The browser build that release names comes from Playwright's CDN when `install` runs, with no such delay of its own.
-- **A page the production CSP blocks gets no verdict.** The runner exits 2 and names what the CSP blocked, rather than passing a page that does not run.
-- **N4 needs the network for a page that calls a backend.** The CORS check goes to the real backend. When it cannot be reached, the runner exits 2 rather than guess.
-- **Some causes stay out of reach.** A run passes a page it could not watch break a rule:
-  - It clicks `<a href>`, `<button>`, `[role="button"]` and `<input>` buttons, so a `<div onClick>` is never clicked. It clicks them by their place in DOM order, so a control a click puts in the place of the clicked one, without a navigation, is never clicked.
-  - A load or click counts as settled after 150 ms with no request, message or DOM change, so a navigation a timer fires 1 s after a click is missed, and so is a query key read inside a 500 ms timer.
-  - Routes are tracked by path, so a hash route such as `#/settings` is the route `/`, and a route reached only by typed input is never found.
-  - N2 finds a key only in a literal `.get`, `.getAll` or `.has` call. A read through `Object.fromEntries(new URLSearchParams(location.search))` or a loop over the parameters is not found.
-  - A connection the proxy refuses, such as a WebSocket from a Worker, gets a `warn` line and no verdict, whichever load, N2's and N3's included, made it. So does an `RTCPeerConnection`, whose ICE servers the line names when the page created it in its top frame. A beacon or an image to another origin is aborted and not judged.
-  - A `Cookie` header that the browser adds from its own store never appears, because every request to another origin is stopped before it is sent.
-
-## Alternatives considered
-
-**Run N1 to N4 in happy-dom beside the game contract.** Rejected. happy-dom enforces no CSP and has no navigation or request interception, so the four rules would be judged on a page production never shows.
-
-**Make the runner a subcommand of `miniapp-cli check`.** Rejected. Every user of `check` would install Playwright and a 100 MiB browser for rules that only some runs need. ADR 0003 kept the game contract out of the CLI for the same reason.
-
-**Let backend requests reach the network.** Rejected. The runner clicks every button, and a button can write to a backend.
-
-**Find a route outside `<MiniappRoot>` through React's internals.** Rejected. Component names do not survive a production build, and the attribute `<MiniappRoot>` already sets outside the app answers the question without them.
-
-## Amendment 2026-11-28: games run in the browser too
-
-[ADR 0005](0005-one-kind-with-declared-capabilities.md), D11, supersedes "Games stay on happy-dom". The runner loads both presentations, N1 to N4 apply to games, and N6 becomes a checked rule. The rest of this record stands.
-
-## Related
-
-- [miniapp-spec](../reference/miniapp-spec.md): the rules N1 to N4
-- [0003-spec-checker-in-this-repository](0003-spec-checker-in-this-repository.md): why the checker and the game contract are separate packages
-- [protocol](../reference/protocol.md): the host, the presets and `link.open`
+- 결정: 판정할 수 없는 package는 exit 2, 통과 아님
+  - production CSP가 막는 page: CSP가 막은 것을 이름 댐
+  - N4 backend에 닿지 못함
+  - 유효한 manifest 없음, Chromium 없음, page load 실패
+- 결정: rule 위반은 exit 1, 모두 지키면 exit 0

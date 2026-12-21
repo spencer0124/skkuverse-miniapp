@@ -98,6 +98,7 @@ describe('published set', () => {
       'docs/a.md',
       'docs/how-to/b.md',
       'docs/_template.md',
+      'docs/decisions/_template.md',
       'packages/notes.md',
       'packages/x/README.md',
       'packages/x/CHANGELOG.md',

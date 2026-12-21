@@ -1,112 +1,71 @@
----
-title: Distribute The Miniapp SDK And SDS As Public npm Packages
-type: adr
-status: accepted
-owner: zoyoong124@gmail.com
-last-updated: 2026-11-28
-audience: public
----
+# 0001. miniapp SDK와 SDS는 공개 npm package로 배포
 
-# ADR 0001 — Distribute the miniapp SDK and SDS as public npm packages
+- 문제: miniapp마다 design system과 bridge 계약을 복사, 사본을 검사하는 것 없음
+- 결정: 이 저장소가 공유 코드를 build한 공개 npm package로 배포, 버전과 출하는 로컬 Changesets
 
-> Six miniapps each carried their own copy of the design system and the bridge contract. They now import three packages from this repository instead, published to public npm.
-
-## Status
-
-accepted (2026-09-25)
-
-## Context
-
-By the sixth miniapp, every repository carried `packages/{tokens,ui,bridge}` plus an
-`apps/webview/src/bridge.ts` of helpers. The copies came from `skkuverse-web`, which holds
-hash-checked copies of the app's files, but the miniapps' copies were checked by nothing:
-
-- `bridge/src/types.ts` had already split. Three miniapps lacked `appUrl`, and
-  `skkuverse-web` lacked both `appUrl` and `web:action`.
-- `bridge.ts` existed in four different subsets: map helpers, link helpers, haptics with a
-  vibration fallback, or nothing at all.
-- The upcoming work (rewarded ads, sign-in, launch tokens) would have multiplied the
-  helpers across every repository.
-
-The miniapp repositories are separate Cloudflare Pages projects, most of them private, and
-the build must install without credentials.
-
-## Decision
-
-**One repository, `skkuverse/skkuverse-miniapp`, publishes three packages to public npm:**
-
-| Package | Holds |
+| ID | 결정 |
 | --- | --- |
-| `@skkuverse/tokens` | Design tokens. The four token files are hash-checked copies of the app's, and `css.ts` adapts them for the browser |
-| `@skkuverse/ui` | The web port of the SKKU Design System: providers and components |
-| `@skkuverse/miniapp` | The bridge protocol (`/protocol`), the SDK (`.`), and React bindings (`/react`) |
+| D1 | 공유 코드는 이 저장소의 npm package |
+| D2 | package는 build한 ESM과 declaration으로 출하 |
+| D3 | 공개 npm, install에 credential 없음 |
+| D4 | 버전과 출하는 로컬 Changesets |
+| D5 | page와 app의 계약은 wire protocol, module 아님 |
 
-- **The bridge protocol's source of truth moves here.** `packages/miniapp/src/protocol/`
-  has no DOM, React or dependencies, and the app and skkuverse-server import it from
-  npm rather than copying it. Since 0.2.0 the miniapp channel has its own envelope,
-  with requests, responses and events. skkuverse-web keeps the older
-  `@skkuverse/bridge` messages on the app's generic `/webview` screen.
-- **Built, not raw source.** Each package ships ESM plus declarations built by tsup. Raw
-  TypeScript in `node_modules` gets type-checked under every consumer's compiler flags,
-  because `skipLibCheck` skips only `.d.ts` files.
-- **Public.** Nothing here is secret: all of it ends up in a browser. Public npm lets
-  Cloudflare Pages install with no token, which matches the umbrella's no-credentials
-  principle from its ADR 0002.
-- **Released by Changesets.** Merging to `main` opens a "Version Packages" PR. Merging that
-  publishes through npm trusted publishing, so no npm token is stored anywhere. Both steps
-  are local now; see the amendments below.
+## 결정
 
-### Relation to the hosted SDK in the app's ADR 0006
+### D1. 공유 코드는 이 저장소의 npm package
 
-The app's ADR 0006 decision 3 plans a hosted `<script src=".../miniapp-sdk/vN.js">`, so
-that old app builds can be shimmed without third-party miniapps rebuilding. That still
-holds, and this decision narrows it. **The contract is the wire protocol and the capability
-handshake, not a module.** First-party miniapps, which we rebuild ourselves, bundle
-`@skkuverse/miniapp` from npm. The hosted script for third parties is built from the same
-source: `packages/miniapp` already emits `dist/miniapp-sdk.global.js`, not yet served anywhere.
+- 결정: 이 저장소 하나가 `@skkuverse/*` package 배포
+  - `@skkuverse/tokens`: design token, browser용 `css.ts`
+  - `@skkuverse/ui`: SKKU Design System의 web port
+  - `@skkuverse/miniapp`: bridge protocol, SDK, React binding
+  - CLI와 contract runner는 ADR 0003, ADR 0004
+- 결정: bridge protocol의 원본은 `@skkuverse/miniapp`의 `./protocol`
+  - DOM, React, 의존성 없음
+  - skkuverse-app은 npm에서 import, 사본 없음
+- 근거: miniapp 6개 시점 `types.ts` 사본 3개가 `appUrl` 누락, bridge helper는 4가지 subset
+- 감수: fix는 miniapp이 의존성을 올리고 재배포해야 도달
+  - 모든 miniapp은 owner가 재빌드
+- 기각: GitHub Packages
+  - 공개 package도 install에 token 필요, Pages project마다 secret
+- 기각: tag에 고정한 git 의존성
+  - pnpm이 install마다 build, lockfile이 artifact 대신 commit 고정
+  - private 저장소는 token 필요
+- 기각: 사본 유지, miniapp을 contracts manifest에 등록
+  - `types.ts` drift만 잡고 helper drift는 못 잡음
+  - 저장소마다 design system 사본 유지
 
-## Consequences
+### D2. package는 build한 ESM과 declaration으로 출하
 
-- ✅ A miniapp's bridge and design code is a dependency line. The scaffold loses `packages/`.
-- ✅ Contract drift between miniapps becomes version skew, which is visible in each
-  `package.json` and harmless while the protocol changes additively.
-- ⚠️ A fix reaches a miniapp only when that miniapp bumps its dependency and redeploys.
-  Accepted: every miniapp is rebuilt by us, and the protocol rules make an old SDK against a
-  new app safe.
-- ⚠️ Publishing needs a one-time manual setup: the npm org, the first publish, and the trusted
-  publisher per package.
+- 결정: 각 package는 tsup이 build한 ESM과 `.d.ts` 출하, raw TypeScript 없음
+- 근거: `skipLibCheck`는 `.d.ts`만 건너뜀, raw `.ts`는 consumer마다의 compiler flag로 type check
 
-## Alternatives considered
+### D3. 공개 npm, install에 credential 없음
 
-**GitHub Packages.** Rejected because installs need a token even for public packages, which
-means a secret in every Cloudflare Pages project.
+- 결정: 공개 package는 모두 public access
+  - Cloudflare Pages가 token 없이 install
+- 근거: 모든 코드가 browser에 도달, 비밀 없음
 
-**Git dependencies pinned to tags.** Rejected. No registry is needed, but pnpm builds a git
-dependency on install, lockfiles pin commits instead of immutable artifacts, and a private
-repository would still need a token.
+### D4. 버전과 출하는 로컬 Changesets
 
-**Keep copying, add the miniapps to the contracts manifest.** Rejected. It would catch drift
-in `types.ts` but not in the helpers, and it keeps a design system's worth of files in every
-repository.
+- 결정: 사용자에게 보이는 변경마다 changeset 하나
+- 결정: maintainer가 `main`에서 자른 `chore/version-packages`에서 `pnpm changeset version`
+  - 그 branch를 Version Packages PR로 `main`에 merge
+- 결정: maintainer가 `main`에서 로컬 publish script 실행
+  - npm에 없는 version만 의존성 순서로 publish
+  - pnpm이 pack하며 `workspace:` 범위를 실제 version으로 변환
+  - npm web 2FA login 필요, agent는 publish 불가
+- 결정: version이나 publish를 하는 workflow 없음
+- 근거: npm trusted publishing이 이 저장소의 OIDC token 거부 (npm/cli#9969)
+- 감수: release마다 사람이 package당 browser 2FA 확인
+- 기각: workflow가 Version Packages PR 생성
+  - workflow `GITHUB_TOKEN`이 연 PR은 check를 시작하지 않음, `main` required check 불충족
 
-## Amendment 2026-09-26: publishing is local for now
+### D5. page와 app의 계약은 wire protocol, module 아님
 
-Trusted publishing from CI does not work for this repository. GitHub gives repositories created after 2026-07-15 an immutable OIDC `sub` claim (`repo:owner@id/repo@id`). npm's token exchange does not match that claim yet and answers `package not found` ([npm/cli#9969](https://github.com/npm/cli/issues/9969)). The repository cannot opt out of the immutable claim.
-
-Until npm fixes it, `release.yml` only opens the Version Packages PR. A maintainer then publishes from a local checkout with `scripts/publish.mjs`, which uses npm's web two-factor login. The trusted publishers stay configured, so restoring CI publishing is one line in the workflow. See [release-packages](../how-to/release-packages.md).
-
-## Amendment 2026-11-10: versioning is local too
-
-`release.yml` is removed. `main` requires status checks, and a PR that a workflow opens with its own `GITHUB_TOKEN` starts no workflows, so the Version Packages PR could never merge. A branch ruleset also keeps workflows from creating `changeset-release/main`. A maintainer now runs `pnpm changeset version` on `dev`, commits it, merges `dev → main` through a PR and publishes from `main` with `scripts/publish.mjs`. Restoring CI publishing, once npm fixes the claim, means a new workflow that does not open PRs. See [release-packages](../how-to/release-packages.md).
-
-## Amendment 2026-11-14: versioning on a branch off `main`
-
-`dev` is retired. Every change now reaches `main` through its own pull request, so the version commit has no `dev` to land on. A maintainer runs `pnpm changeset version` on a `chore/version-packages` branch cut from `main` and opens it as the Version Packages pull request, which the owner merges. Publishing is unchanged: a maintainer runs `scripts/publish.mjs` from `main`. See [release-packages](../how-to/release-packages.md).
-
-## Amendment 2026-11-28: the global script build is removed
-
-`packages/miniapp` no longer emits `dist/miniapp-sdk.global.js`. Nothing served it and nothing loaded it, and the exports map never listed it. When the hosted script of the app's ADR 0006 is built, it gets a build of its own then.
-
-## Related
-
-- [protocol](../reference/protocol.md) — the messages, the shell manifest, and the viewport
+- 결정: miniapp은 `@skkuverse/miniapp`을 npm에서 받아 bundle
+- 결정: page와 app 사이 계약은 wire protocol과 host가 주입하는 capability 상태
+  - app은 page에 SDK module을 주입하지 않음
+  - skkuverse-app ADR 0006 D3의 hosted script를 이 범위로 좁힘
+- 감수: miniapp마다 SDK version이 다를 수 있음
+  - 각 miniapp `package.json`에 version으로 보임

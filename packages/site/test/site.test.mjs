@@ -22,7 +22,7 @@ const REPO_URL = `https://github.com/${owner}/skkuverse-miniapp`;
 function publishedSources(root) {
   const out = execFileSync(
     'git',
-    ['ls-files', '-z', ':(glob)docs/**/*.md', ':(glob)packages/*/README.md', 'README.md', ':!docs/_template.md'],
+    ['ls-files', '-z', ':(glob)docs/**/*.md', ':(glob)packages/*/README.md', 'README.md', ':!docs/_template.md', ':!docs/decisions/_template.md'],
     { cwd: root, encoding: 'utf8' },
   );
   return out.split('\0').filter(Boolean).sort();
