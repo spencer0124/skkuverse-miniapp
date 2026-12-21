@@ -133,7 +133,7 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
   const timers = new Set<ReturnType<typeof setTimeout>>();
   const cancelled = new Set<string>();
   const grants: { placement: string; rewardId: string }[] = [];
-  let ad: { id: string; started: boolean } | undefined;
+  let adInFlight: { id: string; started: boolean } | undefined;
   let page: PageGrants = { capabilities: resolveCapabilities([], []) };
   const held: { event: string; data: unknown }[] = [];
   let pageReady = false;
@@ -235,23 +235,24 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
     const lateMs = typeof failure === 'object' && 'lateMs' in failure ? failure.lateMs : 0;
     const showsAd = entry.name === 'ads.showRewarded' && works;
     const begin = () => {
-      if (lateMs > 0 && cancelled.has(id)) return;
-      if (showsAd && ad) return refuse(id, 'busy', 'an ad is already showing');
+      const cancelledBeforeTaken = lateMs > 0 && cancelled.has(id);
+      if (cancelledBeforeTaken) return;
+      if (showsAd && adInFlight) return refuse(id, 'busy', 'an ad is already showing');
       if (typeof failure !== 'string' || !REFUSALS.includes(failure)) acknowledge(id);
       if (failure === 'timeout') return;
       if (typeof failure === 'string') return refuse(id, failure, `${method} was answered ${failure} by the fake host`);
-      if (showsAd) ad = { id, started: false };
+      if (showsAd) adInFlight = { id, started: false };
       after(slowMs, () => {
         if (showsAd && cancelled.has(id)) {
-          if (ad?.id === id) ad = undefined;
+          if (adInFlight?.id === id) adInFlight = undefined;
           return;
         }
-        if (ad?.id === id) ad.started = true;
+        if (adInFlight?.id === id) adInFlight.started = true;
         const placement = params.placement as string;
         const loaded = showsAd && options.adsAvailable?.[placement] === true;
         if (loaded) deliver('ads.availability', { placement, available: false });
         void perform(entry.name, params).then((outcome) => {
-          if (ad?.id === id) ad = undefined;
+          if (adInFlight?.id === id) adInFlight = undefined;
           if (born === epoch && !cancelled.has(id)) respond({ id, ...outcome });
           if (loaded && born === epoch && !endedNoFill(outcome)) deliver('ads.availability', { placement, available: true });
         });
@@ -267,7 +268,7 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
     if (message === null) return;
     if ('cancel' in message) {
       cancelled.add(message.cancel.id);
-      if (ad?.id === message.cancel.id && !ad.started) ad = undefined;
+      if (adInFlight?.id === message.cancel.id && !adInFlight.started) adInFlight = undefined;
       return;
     }
     if (message.id !== undefined) return answer(message.id, message.method, message.params);
@@ -369,7 +370,7 @@ export function createFakeHost(options: FakeHostOptions = {}): FakeHost {
       timers.clear();
       held.length = 0;
       installScheduled = false;
-      ad = undefined;
+      adInFlight = undefined;
     },
     async flush() {
       for (let i = 0; i < 5; i++) await Promise.resolve();
