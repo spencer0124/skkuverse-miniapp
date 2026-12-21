@@ -42,6 +42,11 @@ describe('checkApp', () => {
     assert.deepEqual(rules(target('a', { 'src/main.tsx': decoy })), ['R2']);
   });
 
+  it('R2, R3: read every prop of <MiniappRoot>, past a > inside an expression or a string', () => {
+    const page = '<MiniappRoot onError={() => undefined} dev={1 > 0} title="a > b" id="a" browser="block">';
+    assert.deepEqual(rules(target('a', { 'src/main.tsx': page })), []);
+  });
+
   it('R2: a spread on <MiniappRoot> fails, since it could replace the literal id', () => {
     assert.deepEqual(rules(target('a', { 'src/main.tsx': '<MiniappRoot id="a" browser="block" {...props}>' })), ['R2']);
   });
