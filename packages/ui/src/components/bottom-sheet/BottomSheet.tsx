@@ -1,4 +1,4 @@
-import React, { useEffect, useState, type ReactNode } from 'react';
+import React, { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { SdsColors } from '@skkuverse/tokens';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
@@ -6,6 +6,7 @@ import { useTypographyTheme } from '../../core/TypographyProvider';
 import { FONT_FAMILY, fontWeightMap } from '../../foundation/typography';
 import { mergeStyles, type Style } from '../../internal/style';
 import { TRANSITION } from '../../internal/keyframes';
+import { useExitTransition } from '../../internal/useExitTransition';
 import { Button, type ButtonProps } from '../button';
 
 const EXIT_MS = 250;
@@ -32,14 +33,7 @@ function BottomSheetRoot({
   style,
 }: BottomSheetProps) {
   const adaptive = useAdaptive();
-  const [mounted, setMounted] = useState(open);
-
-  useEffect(() => {
-    if (open) { setMounted(true); return; }
-    if (!mounted) return;
-    const id = setTimeout(() => setMounted(false), EXIT_MS);
-    return () => clearTimeout(id);
-  }, [open]);
+  const mounted = useExitTransition(open, EXIT_MS);
 
   useEffect(() => {
     if (!open || typeof document === 'undefined') return;

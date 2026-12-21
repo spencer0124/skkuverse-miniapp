@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import React, { useCallback, useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { SdsColors } from '@skkuverse/tokens';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
@@ -6,6 +6,7 @@ import { useTypographyTheme } from '../../core/TypographyProvider';
 import { FONT_FAMILY, fontWeightMap, type TypographyKeys } from '../../foundation/typography';
 import { mergeStyles } from '../../internal/style';
 import { TRANSITION } from '../../internal/keyframes';
+import { useExitTransition } from '../../internal/useExitTransition';
 import type { ParagraphFontWeight } from '../paragraph/Paragraph';
 
 const weightValue: Record<ParagraphFontWeight, string> = {
@@ -54,23 +55,7 @@ function DialogShell({
   portalContainer,
 }: DialogBaseProps & { buttons: ReactNode }) {
   const adaptive = useAdaptive();
-  const [mounted, setMounted] = useState(open);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  useEffect(() => {
-    if (open) {
-      clearTimeout(timer.current);
-      setMounted(true);
-      const id = setTimeout(() => onEntered?.(), EXIT_MS);
-      return () => clearTimeout(id);
-    }
-    if (!mounted) return;
-    timer.current = setTimeout(() => {
-      setMounted(false);
-      onExited?.();
-    }, EXIT_MS);
-    return () => clearTimeout(timer.current);
-  }, [open]);
+  const mounted = useExitTransition(open, EXIT_MS, onEntered, onExited);
 
   useEffect(() => {
     if (!open || !closeOnBackEvent || typeof window === 'undefined') return;
