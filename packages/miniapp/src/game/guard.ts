@@ -72,27 +72,37 @@ export function lockGlobals(entries: readonly (readonly [object, string])[]): vo
 
 const guarded = new WeakSet<object>();
 
+const CLOCKS_AND_DICE = [
+  ['performance', 'now'],
+  ['Date', 'now'],
+  ['Math', 'random'],
+] as const;
+
+const TIMERS = ['requestAnimationFrame', 'setTimeout', 'setInterval'] as const;
+
+function pinsFor(win: Window): (readonly [object, string])[] {
+  const globals = win as unknown as Record<string, unknown>;
+  const pins: (readonly [object, string])[] = [];
+  for (const [name, member] of CLOCKS_AND_DICE) {
+    const owner = globals[name];
+    if ((typeof owner === 'object' || typeof owner === 'function') && owner !== null) pins.push([owner, member]);
+    pins.push([win, name]);
+  }
+  for (const name of TIMERS) pins.push([win, name]);
+  return pins;
+}
+
+function guardWindow(win: Window): void {
+  if (guarded.has(win)) return;
+  guarded.add(win);
+  installGuard(win);
+  lockGlobals(pinsFor(win));
+}
+
 /**
  * The page's guard. Idempotent: a second call on the same window does nothing.
  */
 export function installPageGuard(): void {
-  if (typeof window === 'undefined' || guarded.has(window)) return;
-  guarded.add(window);
-  installGuard(window);
-  const scope = window as unknown as Record<string, unknown>;
-  const owned = (name: string, key: string): (readonly [object, string])[] => {
-    const owner = scope[name];
-    return (typeof owner === 'object' || typeof owner === 'function') && owner !== null ? [[owner, key]] : [];
-  };
-  lockGlobals([
-    ...owned('performance', 'now'),
-    ...owned('Date', 'now'),
-    ...owned('Math', 'random'),
-    [window, 'performance'],
-    [window, 'Date'],
-    [window, 'Math'],
-    [window, 'requestAnimationFrame'],
-    [window, 'setTimeout'],
-    [window, 'setInterval'],
-  ]);
+  if (typeof window === 'undefined') return;
+  guardWindow(window);
 }
