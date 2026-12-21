@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 
 interface BackEntry {
-  sdsBack: number;
+  sdsBack: string;
 }
 
+// history.state outlives a reload, so each id carries a part random to this load: an entry an earlier load left never matches.
+const thisLoad = Math.random().toString(36).slice(2);
 let lastEntry = 0;
 
-const isEntry = (state: unknown, id: number) => (state as Partial<BackEntry> | null)?.sdsBack === id;
+const isEntry = (state: unknown, id: string) => (state as Partial<BackEntry> | null)?.sdsBack === id;
 
 export function useCloseOnBack(active: boolean, onClose: (() => void) | undefined): void {
-  const [id] = useState(() => (lastEntry += 1));
+  const [id] = useState(() => `${thisLoad}:${(lastEntry += 1)}`);
   const latest = useRef(onClose);
   const pushed = useRef(false);
   const listening = useRef(false);
