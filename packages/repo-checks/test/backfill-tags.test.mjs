@@ -365,7 +365,7 @@ describe('backfill-tags', () => {
   it('as a command, needs BACKFILL_ALLOW_LOCAL_REMOTE=1 for a local remote, and prints no URL credential', () => {
     const copy = path.join(dir, 'packages/repo-checks');
     fs.mkdirSync(path.join(copy, 'scripts'), { recursive: true });
-    fs.copyFileSync(path.join(import.meta.dirname, '../scripts/backfill-tags.mjs'), path.join(copy, 'scripts/backfill-tags.mjs'));
+    for (const script of ['backfill-tags.mjs', 'entry.mjs']) fs.copyFileSync(path.join(import.meta.dirname, '../scripts', script), path.join(copy, 'scripts', script));
     fs.writeFileSync(path.join(copy, 'release-provenance.json'), '[]\n');
     const cli = (env) =>
       spawnSync('node', [path.join(copy, 'scripts/backfill-tags.mjs'), '--push'], { encoding: 'utf8', env: { ...process.env, PATH: `${work}:${process.env.PATH}`, ...env } });

@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { runsAsScript } from './entry.mjs';
 
 export const RULE = 'rebuilds byte for byte';
 export const NO_COMMIT = 'no commit holds this version';
@@ -428,5 +428,4 @@ function main(argv) {
   }
 }
 
-const entry = process.argv[1] && fs.existsSync(process.argv[1]) ? pathToFileURL(fs.realpathSync(process.argv[1])).href : undefined;
-if (import.meta.url === entry) process.exitCode = main(process.argv.slice(2));
+if (runsAsScript(import.meta.url)) process.exitCode = main(process.argv.slice(2));

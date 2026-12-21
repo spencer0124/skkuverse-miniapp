@@ -1,11 +1,11 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { Application, ReflectionKind } from 'typedoc';
 import { MarkdownPageEvent } from 'typedoc-plugin-markdown';
 import { files, transforms, verifiers } from '../md.config.mjs';
 import { fill, unbalanced } from './engine.mjs';
+import { runsAsScript } from './entry.mjs';
 import { root } from './sources.mjs';
 
 export const STALE = 'Docs are out of date. Run `pnpm docs:gen` and commit the result.';
@@ -154,16 +154,7 @@ export async function run(args, options) {
   return 1;
 }
 
-function entryUrl() {
-  if (process.argv[1] === undefined) return undefined;
-  try {
-    return pathToFileURL(fs.realpathSync(process.argv[1])).href;
-  } catch {
-    return undefined;
-  }
-}
-
-if (import.meta.url === entryUrl()) {
+if (runsAsScript(import.meta.url)) {
   try {
     process.exitCode = await run(process.argv.slice(2));
   } catch (error) {
