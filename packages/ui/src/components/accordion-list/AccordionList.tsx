@@ -43,7 +43,6 @@ function AccordionListItem({ title, children, defaultOpen = false, disabled = fa
           padding: '18px 4px',
           cursor: disabled ? 'default' : 'pointer',
           opacity: disabled ? 0.38 : 1,
-          listStyle: 'none',
           fontFamily: FONT_FAMILY,
           fontSize: typography.t5.fontSize,
           lineHeight: `${typography.t5.lineHeight}px`,
