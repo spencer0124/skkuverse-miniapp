@@ -468,7 +468,7 @@ audience: public
 
 ##### primary
 
-> `readonly` **primary**: `"#1f3d2e"` = `'#1f3d2e'`
+> `readonly` **primary**: `"#1f3d2e"` = `pine900`
 
 ##### success
 

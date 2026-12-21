@@ -79,7 +79,7 @@ Applies to monotype icons only.
 
 > `optional` **name?**: `string`
 
-Icon name. Mutually exclusive with `src` and `icon`.
+Name of an icon on Toss's icon CDN. Mutually exclusive with `src` and `icon`.
 
 #### Overrides
 
