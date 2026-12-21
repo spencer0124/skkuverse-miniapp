@@ -41,6 +41,16 @@ function checkCoupling(
   }
 }
 
+const couplingJsonSchema = {
+  if: {
+    type: 'object',
+    properties: { backend: { type: 'object', properties: { kind: { const: 'firebase' } }, required: ['kind'] } },
+    required: ['backend'],
+  },
+  then: { type: 'object', properties: { capabilities: { type: 'array', contains: { const: 'backend' } } }, required: ['capabilities'] },
+  else: { type: 'object', properties: { capabilities: { not: { type: 'array', contains: { const: 'backend' } } } } },
+};
+
 /**
  * The callable names the host derives from `id` and `backend.functions` must fit a
  * Cloud Functions name. JSON Schema cannot say it: the limit sums the lengths of
@@ -85,13 +95,7 @@ export const manifestSchema = z
   .meta({
     title: 'skkuverse miniapp manifest',
     description: 'What a skkuverse miniapp declares: how it is presented, what the host may grant it, and where its backend lives.',
-    if: {
-      type: 'object',
-      properties: { backend: { type: 'object', properties: { kind: { const: 'firebase' } }, required: ['kind'] } },
-      required: ['backend'],
-    },
-    then: { type: 'object', properties: { capabilities: { type: 'array', contains: { const: 'backend' } } }, required: ['capabilities'] },
-    else: { type: 'object', properties: { capabilities: { not: { type: 'array', contains: { const: 'backend' } } } } },
+    ...couplingJsonSchema,
   });
 
 export type Manifest = z.infer<typeof manifestSchema>;
