@@ -46,6 +46,8 @@ export const BUS_ALTITUDE = {
 } as const;
 const BUS_ALTITUDES = Object.values(BUS_ALTITUDE);
 const BUS_DRIFT = 0.8;
+const BUS_FLAP_TICKS = 10;
+const WAVE_FRAME_TICKS = 6;
 
 export const OBSTACLE_TYPES: readonly ObstacleType[] = [
   { kind: 'ripple', multipleSpeed: 4, minSpeed: 0, minGap: 120 },
@@ -132,7 +134,9 @@ export function updateObstacles(s: Spawner, speed: number, spawning: boolean): v
 }
 
 export function animFrame(o: Obstacle, tick: number): number {
-  return o.kind === 'bus' ? Math.floor((tick - o.born) / 10) % 2 : Math.floor((tick - o.born) / 6) % WAVE_FRAMES;
+  return o.kind === 'bus'
+    ? Math.floor((tick - o.born) / BUS_FLAP_TICKS) % 2
+    : Math.floor((tick - o.born) / WAVE_FRAME_TICKS) % WAVE_FRAMES;
 }
 
 export function crestsOf(o: Obstacle): readonly { x: number; y: number }[] {
