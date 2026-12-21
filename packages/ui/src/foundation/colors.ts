@@ -26,8 +26,10 @@ export function getAdaptiveColors(preference: ColorPreference) {
   return { ...SdsColors };
 }
 
+const pine900 = '#1f3d2e';
+
 export const colorSeeds = {
-  primary: '#1f3d2e',
+  primary: pine900,
   danger: SdsColors.red500,
   success: SdsColors.green500,
   warning: SdsColors.orange500,
