@@ -280,8 +280,8 @@ export const transforms = {
   'node-floor': ({ form }) => (form === 'job' ? code(`test (node ${nodeFloor()})`) : nodeFloor()),
 
   'checks-version': () => {
-    const match = /skkuverse\/\.github (v[0-9.]+) \(/.exec(readText('.github/workflows/checks.yml'));
-    if (match === null) throw new Error('.github/workflows/checks.yml no longer says which skkuverse/.github version it copies');
+    const match = /^SKKUVERSE_GITHUB_VERSION=(v[0-9.]+)$/m.exec(readText('.github/checks/upstream.env'));
+    if (match === null) throw new Error('.github/checks/upstream.env no longer says which skkuverse/.github version it copies');
     return match[1];
   },
 
