@@ -58,15 +58,15 @@ const HOST_REACH: readonly { pattern: RegExp; what: string }[] = [
   },
 ];
 const GAME_HEADER_FILES = ['_headers', 'public/_headers'] as const;
-const GAME_URL_ATTRIBUTES: Readonly<Record<string, readonly { attr: string; data: boolean; list?: boolean }[]>> = {
-  img: [{ attr: 'src', data: true }, { attr: 'srcset', data: true, list: true }],
-  input: [{ attr: 'src', data: true }],
-  audio: [{ attr: 'src', data: true }],
-  video: [{ attr: 'src', data: true }, { attr: 'poster', data: true }],
-  source: [{ attr: 'src', data: true }, { attr: 'srcset', data: true, list: true }],
-  track: [{ attr: 'src', data: true }],
-  link: [{ attr: 'href', data: false }],
-};
+const GAME_URL_ATTRIBUTES: ReadonlyMap<string, readonly { attr: string; data: boolean; list?: boolean }[]> = new Map([
+  ['img', [{ attr: 'src', data: true }, { attr: 'srcset', data: true, list: true }]],
+  ['input', [{ attr: 'src', data: true }]],
+  ['audio', [{ attr: 'src', data: true }]],
+  ['video', [{ attr: 'src', data: true }, { attr: 'poster', data: true }]],
+  ['source', [{ attr: 'src', data: true }, { attr: 'srcset', data: true, list: true }]],
+  ['track', [{ attr: 'src', data: true }]],
+  ['link', [{ attr: 'href', data: false }]],
+]);
 const GAME_CLOSED_ELEMENTS = new Set(['iframe', 'frame', 'object', 'embed']);
 
 export function checkApp(target: CheckTarget): Finding[] {
@@ -313,7 +313,7 @@ function checkGameHtml(rel: string, source: string, add: Add): void {
       add('G5', `${rel}: <${name}> is blocked by the game headers (frame-src and object-src 'none')`);
       continue;
     }
-    for (const { attr, data, list } of GAME_URL_ATTRIBUTES[name] ?? []) {
+    for (const { attr, data, list } of GAME_URL_ATTRIBUTES.get(name) ?? []) {
       const value = attribute(attrs, attr);
       if (value === undefined) continue;
       const allowData = data || (name === 'link' && /\bicon\b/i.test(attribute(attrs, 'rel') ?? ''));
