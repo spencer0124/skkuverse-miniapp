@@ -2,8 +2,9 @@ import React, { useState, type ReactNode } from 'react';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTypographyTheme } from '../../core/TypographyProvider';
 import { FONT_STACK, fontWeightMap } from '../../foundation/typography';
-import { mergeStyles, type Style } from '../../internal/style';
+import { lineClamp, mergeStyles, type Style } from '../../internal/style';
 import { TRANSITION } from '../../internal/keyframes';
+import type { ParagraphProps } from '../paragraph/Paragraph';
 
 export type ListRowVerticalPadding = 'none' | 'small' | 'medium' | 'large';
 
@@ -76,38 +77,47 @@ function ListRowRoot({
   );
 }
 
+/** The style of one line of `ListRow.Texts`. `numberOfLines` above 1 lets the line wrap. */
+export type ListRowTextLineProps = Pick<ParagraphProps, 'typography' | 'fontWeight' | 'color' | 'numberOfLines'>;
+
 export interface ListRowTextsProps {
-  /** e.g. `1RowTypeA`, `2RowTypeB`, `Right2RowTypeA`. */
-  type: string;
+  /** @default 'left' */
+  align?: 'left' | 'right';
+  /**
+   * @deprecated Use `align`, and pass only the lines to show: `Right2RowTypeA` is `align="right"` with `top` and
+   * `bottom`. With a `type`, its digit says how many lines show and `Right` aligns them right.
+   */
+  type?: string;
   top?: ReactNode;
   middle?: ReactNode;
   bottom?: ReactNode;
+  topProps?: ListRowTextLineProps;
+  middleProps?: ListRowTextLineProps;
+  bottomProps?: ListRowTextLineProps;
   marginTop?: number;
 }
 
 const TYPE_RE = /^(Right)?(\d)Row/;
 
-function ListRowTexts({ type, top, middle, bottom, marginTop }: ListRowTextsProps) {
+function ListRowTexts({ align, type, top, middle, bottom, topProps, middleProps, bottomProps, marginTop }: ListRowTextsProps) {
   const adaptive = useAdaptive();
   const { typography } = useTypographyTheme();
-  const match = TYPE_RE.exec(type);
-  const alignRight = match?.[1] === 'Right';
-  const rows = Number(match?.[2] ?? 1);
+  const legacy = type === undefined ? undefined : TYPE_RE.exec(type);
+  const alignRight = (align ?? (legacy?.[1] === 'Right' ? 'right' : 'left')) === 'right';
+  const rows = type === undefined ? 3 : Number(legacy?.[2] ?? 1);
 
-  const line = (content: ReactNode, level: 'top' | 'middle' | 'bottom') => {
+  const line = (content: ReactNode, level: 'top' | 'middle' | 'bottom', props: ListRowTextLineProps = {}) => {
     if (content == null) return null;
-    const typo = level === 'top' ? typography.st10 : typography.t7;
+    const typo = typography[props.typography ?? (level === 'top' ? 'st10' : 't7')];
     return (
       <span
         style={{
           fontFamily: FONT_STACK,
           fontSize: typo.fontSize,
           lineHeight: `${typo.lineHeight}px`,
-          fontWeight: level === 'top' ? fontWeightMap.semiBold : fontWeightMap.regular,
-          color: level === 'top' ? adaptive.grey900 : adaptive.grey600,
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
+          fontWeight: fontWeightMap[props.fontWeight ?? (level === 'top' ? 'semibold' : 'regular')],
+          color: props.color ?? (level === 'top' ? adaptive.grey900 : adaptive.grey600),
+          ...lineClamp(props.numberOfLines ?? 1),
         }}
       >
         {content}
@@ -125,9 +135,9 @@ function ListRowTexts({ type, top, middle, bottom, marginTop }: ListRowTextsProp
         minWidth: 0,
       }}
     >
-      {line(top, 'top')}
-      {rows >= 3 ? line(middle, 'middle') : null}
-      {rows >= 2 ? line(bottom, 'bottom') : null}
+      {line(top, 'top', topProps)}
+      {rows >= 3 ? line(middle, 'middle', middleProps) : null}
+      {rows >= 2 ? line(bottom, 'bottom', bottomProps) : null}
     </span>
   );
 }
