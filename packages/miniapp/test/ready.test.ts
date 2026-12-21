@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App, Haptic, MiniappError, Viewport } from '../src';
 import { HOST_WAIT_MS } from '../src/watch-host';
 import { createFakeHost, IPHONE_VIEWPORT, type FakeHost, type FakeHostOptions } from '../src/testing';
-import { listenerCount, onReadyChange } from '../src/transport';
+import { MESSAGE_EVENT } from '../src/protocol';
+import { channel, handshake, listenerCount, onReadyChange } from '../src/transport';
 
 type Page = EventTarget & Record<string, unknown>;
 let win: Page;
@@ -296,6 +297,20 @@ describe('a host that comes after ready() gave up', () => {
     broken = false;
     await expect(App.ready()).resolves.toMatchObject({ inApp: true });
     expect(told).toHaveBeenCalledOnce();
+  });
+});
+
+describe('handshake', () => {
+  it('opens the calls and listens for the host before its sends run, because the host delivers what it held while it takes app.ready', () => {
+    let openDuringSends: boolean | undefined;
+
+    handshake(() => {
+      openDuringSends = channel().gateOpen;
+      win.dispatchEvent(new CustomEvent(MESSAGE_EVENT, { detail: { event: 'ads.availability', data: { placement: 'revive', available: true } } }));
+    });
+
+    expect(openDuringSends).toBe(true);
+    expect(channel().adsAvailable.get('revive')).toBe(true);
   });
 });
 

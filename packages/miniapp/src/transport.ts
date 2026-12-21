@@ -76,7 +76,7 @@ type Pending = { acknowledge(): void; answer(response: Response): void };
 
 export interface Channel {
   ready: Promise<HostInfo> | undefined;
-  readied: boolean;
+  gateOpen: boolean;
   readyListeners: Set<() => void>;
   intercepting: boolean;
   stopSearch: (() => void) | undefined;
@@ -97,7 +97,7 @@ export function channel(): Channel {
   if (!found) {
     found = {
       ready: undefined,
-      readied: false,
+      gateOpen: false,
       readyListeners: new Set(),
       intercepting: false,
       stopSearch: undefined,
@@ -170,7 +170,7 @@ export function isGranted(method: Method): boolean {
 }
 
 export function isCallable(method: Method): boolean {
-  return channel().readied && isGranted(method);
+  return channel().gateOpen && isGranted(method);
 }
 
 export function onReadyChange(listener: () => void): () => void {
@@ -184,11 +184,11 @@ export function onReadyChange(listener: () => void): () => void {
 export function handshake(sends: () => void): void {
   const ch = channel();
   listen(ch);
-  ch.readied = true;
+  ch.gateOpen = true;
   try {
     sends();
   } catch (error) {
-    ch.readied = false;
+    ch.gateOpen = false;
     throw error;
   }
   callEach(ch.readyListeners, undefined);
@@ -199,7 +199,7 @@ function refuse(code: ProtocolError['code'], message: string): never {
 }
 
 function admit(entry: MethodEntry, params: object): object {
-  if (!channel().readied) refuse('not_ready', `${entry.name} called before ready()`);
+  if (!channel().gateOpen) refuse('not_ready', `${entry.name} called before ready()`);
   const state = stateOf(entry);
   if (state !== 'granted') refuse(state, `${entry.name} is ${state}`);
   let bytes: number;

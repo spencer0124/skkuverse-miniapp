@@ -11,7 +11,7 @@ export type AppEvent = 'app.back' | 'app.visibility';
 function syncInterception(): void {
   const ch = channel();
   const wanted = listenerCount('app.back') > 0;
-  if (!ch.readied || wanted === ch.intercepting) return;
+  if (!ch.gateOpen || wanted === ch.intercepting) return;
   notify('app.interceptBack', { enabled: wanted });
   ch.intercepting = wanted;
 }
