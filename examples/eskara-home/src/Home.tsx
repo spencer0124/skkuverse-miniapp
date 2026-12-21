@@ -15,6 +15,7 @@ export function tapRow(row: Row): void {
 }
 
 export default function Home() {
+  const adaptive = useAdaptive();
   const canMap = useSupported(CampusMap);
   const rows = ROWS.filter((row) => row.action.kind !== 'map' || canMap);
 
@@ -44,7 +45,14 @@ export default function Home() {
               <Card style={{ padding: '4px 16px' }}>
                 <ListRow
                   left={<ListRow.AssetIcon>{row.icon}</ListRow.AssetIcon>}
-                  contents={<RowText title={row.title} description={row.description} />}
+                  contents={
+                    <ListRow.Texts
+                      top={row.title}
+                      topProps={{ typography: 't5', fontWeight: 'bold', color: adaptive.grey800 }}
+                      bottom={row.description}
+                      bottomProps={{ numberOfLines: 2 }}
+                    />
+                  }
                   right={<Chevron />}
                 />
               </Card>
@@ -79,22 +87,6 @@ function ActTile({ name, day }: { name: string; day: string }) {
       <Paragraph typography="t4" fontWeight="bold">
         {name}
       </Paragraph>
-    </div>
-  );
-}
-
-function RowText({ title, description }: { title: string; description: string }) {
-  const adaptive = useAdaptive();
-  return (
-    <div style={{ minWidth: 0, paddingRight: 4 }}>
-      <Paragraph typography="t5" fontWeight="bold">
-        {title}
-      </Paragraph>
-      <div style={{ marginTop: 2 }}>
-        <Paragraph typography="t7" color={adaptive.grey600} numberOfLines={2}>
-          {description}
-        </Paragraph>
-      </div>
     </div>
   );
 }

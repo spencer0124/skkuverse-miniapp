@@ -50,7 +50,6 @@ export default function App({ host }: { host: FakeHost | null }) {
           style={{ paddingLeft: 20, paddingRight: 20 }}
           contents={
             <ListRow.Texts
-              type="2RowTypeA"
               top={`${starred.has(slot.id) ? '★ ' : ''}${slot.act}`}
               bottom={`${slot.start} to ${slot.end}, ${slot.stage}`}
             />
