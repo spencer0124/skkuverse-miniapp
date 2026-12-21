@@ -112,11 +112,19 @@ function isSkipped(call: ts.CallExpression): boolean {
   return isCase && (hasSkipOption(call) || skipsItself(call));
 }
 
+const MESSAGE_ARGUMENT: Readonly<Record<string, number>> = { '': 1, ok: 1, fail: 0 };
+
+function comparedArguments(method: string, args: ts.NodeArray<ts.Expression>): readonly ts.Expression[] {
+  if (method === 'throws' || method === 'rejects') return args.slice(0, args[1] !== undefined && ts.isStringLiteralLike(args[1]) ? 1 : 2);
+  return args.slice(0, MESSAGE_ARGUMENT[method] ?? 2);
+}
+
 function stringLiterals(source: string, inAssertion = false): Set<string> {
   const found = new Set<string>();
   const visit = (node: ts.Node, asserting: boolean, negated: boolean): void => {
-    if (inAssertion && ts.isCallExpression(node) && isSkipped(node)) return;
-    const method = ts.isCallExpression(node) ? assertMethod(node.expression) : undefined;
+    const call = ts.isCallExpression(node) ? node : undefined;
+    if (inAssertion && call !== undefined && isSkipped(call)) return;
+    const method = call === undefined ? undefined : assertMethod(call.expression);
     const within = asserting || method !== undefined;
     const not =
       negated ||
@@ -125,7 +133,11 @@ function stringLiterals(source: string, inAssertion = false): Set<string> {
     if ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && !ts.isLiteralTypeNode(node.parent) && (!inAssertion || (within && !not))) {
       found.add(node.text);
     }
-    ts.forEachChild(node, (child) => visit(child, within, not));
+    if (inAssertion && call !== undefined && method !== undefined) {
+      for (const argument of comparedArguments(method, call.arguments)) visit(argument, within, not);
+    } else {
+      ts.forEachChild(node, (child) => visit(child, within, not));
+    }
   };
   visit(ts.createSourceFile('source.ts', source, ts.ScriptTarget.Latest, true), false, false);
   return found;
