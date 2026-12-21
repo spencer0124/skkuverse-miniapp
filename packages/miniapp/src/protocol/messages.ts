@@ -118,6 +118,10 @@ export function parseMessage(raw: unknown): PageMessage | null {
   }
 }
 
+export function isRefusedRequest(message: PageMessage): boolean {
+  return 'params' in message && message.params === null;
+}
+
 function parseWire(msg: unknown): PageMessage | null {
   if (!isRecord(msg)) return null;
   if (msg.cancel !== undefined) return parseCancel(msg);

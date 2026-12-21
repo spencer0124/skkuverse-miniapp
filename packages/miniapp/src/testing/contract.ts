@@ -1,3 +1,4 @@
+import { isRefusedRequest } from '../protocol/messages';
 import type { ContractEntry } from './fake-host';
 
 /**
@@ -21,7 +22,7 @@ export function checkGameContract(log: readonly ContractEntry[]): ContractViolat
   log.forEach((entry, index) => {
     if (entry.from === 'host') return;
     const { message } = entry;
-    if (!message || ('params' in message && message.params === null)) {
+    if (!message || isRefusedRequest(message)) {
       violations.push({ rule: 'every-message-parses', index, detail: `does not parse: ${entry.raw.slice(0, 120)}` });
     }
   });
