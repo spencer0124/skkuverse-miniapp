@@ -478,4 +478,38 @@ describe('onLog', () => {
     await h.flush();
     expect(seen).toHaveLength(3);
   });
+
+  it('delivers every event and calls every other listener when one throws, and rethrows its error from a microtask', async () => {
+    const reported: unknown[] = [];
+    const queue = globalThis.queueMicrotask;
+    vi.stubGlobal('queueMicrotask', (fn: () => void) =>
+      queue(() => {
+        try {
+          fn();
+        } catch (error) {
+          reported.push(error);
+        }
+      }),
+    );
+    const h = host({ manifest: { capabilities: ['haptic'] } });
+    h.install();
+    const visible = vi.fn();
+    sdk.App.subscribe('app.visibility', visible);
+    const boom = new Error('boom');
+    h.onLog(() => {
+      throw boom;
+    });
+    const logged: unknown[] = [];
+    h.onLog((entry) => logged.push(entry));
+
+    h.visibility(false);
+    h.visibility(true);
+    await sdk.App.ready();
+    h.visibility(false);
+    await h.flush();
+
+    expect(visible.mock.calls).toEqual([[{ visible: false }], [{ visible: true }], [{ visible: false }]]);
+    expect(logged).toEqual(h.log);
+    expect(reported).toEqual(h.log.map(() => boom));
+  });
 });
