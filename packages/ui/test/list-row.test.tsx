@@ -55,6 +55,17 @@ describe('ListRow.Texts', () => {
     expect(bottom!.style.overflow).toBe('hidden');
   });
 
+  it('aligns the text of a wrapped line the way it aligns the lines', async () => {
+    const wrap = { numberOfLines: 2 };
+    const right = await texts(<ListRow.Texts align="right" top="a" bottom="a long sentence" bottomProps={wrap} />);
+    expect(getComputedStyle(right.lines[1]!).textAlign).toBe('right');
+    const legacy = await texts(<ListRow.Texts type="Right2RowTypeA" top="a" bottom="a long sentence" bottomProps={wrap} />);
+    expect(getComputedStyle(legacy.lines[1]!).textAlign).toBe('right');
+    container.style.textAlign = 'center';
+    const left = await texts(<ListRow.Texts top="a" bottom="a long sentence" bottomProps={wrap} />);
+    expect(getComputedStyle(left.lines[1]!).textAlign).toBe('left');
+  });
+
   it('takes a line style from its props', async () => {
     const { lines } = await texts(<ListRow.Texts top="a" topProps={{ typography: 't5', fontWeight: 'bold', color: 'red' }} />);
     expect(lines[0]!.style.fontSize).toBe('17px');
