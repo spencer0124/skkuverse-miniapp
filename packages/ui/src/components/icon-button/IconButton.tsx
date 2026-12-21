@@ -5,13 +5,15 @@ import { TRANSITION } from '../../internal/keyframes';
 
 export type IconButtonVariant = 'fill' | 'clear' | 'border';
 
+const tossIconCdnUrl = (name: string) => `https://static.toss.im/icons/svg/${name}.svg`;
+
 export interface IconButtonProps
   extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'style' | 'color'> {
   'aria-label': string;
   icon?: ReactNode;
   /** Icon URL. Mutually exclusive with `name` and `icon`. */
   src?: string;
-  /** Icon name. Mutually exclusive with `src` and `icon`. */
+  /** Name of an icon on Toss's icon CDN. Mutually exclusive with `src` and `icon`. */
   name?: string;
   /** @default 'clear' */
   variant?: IconButtonVariant;
@@ -32,6 +34,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
   const adaptive = useAdaptive();
   const [pressed, setPressed] = useState(false);
   const containerSize = iconSize + iconSize * 0.5;
+  const iconSrc = src ?? (name ? tossIconCdnUrl(name) : undefined);
 
   const press = useCallback(() => { if (!disabled) setPressed(true); }, [disabled]);
   const release = useCallback(() => setPressed(false), []);
@@ -66,16 +69,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
           { transform: `scale(${pressed ? 0.9 : 1})`, transition: `transform ${TRANSITION.rapid}` },
         )}
       >
-        {icon ?? (
-          (src ?? name) ? (
-            <img
-              src={src ?? `https://static.toss.im/icons/svg/${name}.svg`}
-              alt=""
-              width={iconSize}
-              height={iconSize}
-            />
-          ) : null
-        )}
+        {icon ?? (iconSrc ? <img src={iconSrc} alt="" width={iconSize} height={iconSize} /> : null)}
       </span>
     </button>
   );
