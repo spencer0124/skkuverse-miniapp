@@ -59,6 +59,18 @@ function operatorPathProblem(path: string): string | undefined {
   return undefined;
 }
 
+declare const operatorPathBrand: unique symbol;
+
+/** A path `operatorPaths` may list: it starts with `/` and names at least one segment, so no route is under it by accident. */
+export type OperatorPath = string & { readonly [operatorPathBrand]: true };
+
+/** `path` as an operator path, or an error that says why it is not one. `loadConfig` holds every `operatorPaths` entry to the same rule. */
+export function toOperatorPath(path: string): OperatorPath {
+  const problem = operatorPathProblem(path);
+  if (problem) throw new Error(`"${path}" ${problem}`);
+  return path as OperatorPath;
+}
+
 function stringList(entry: AppConfig, field: 'operatorPaths' | 'queryParams', where: string): void {
   const value: unknown = entry[field];
   if (value === undefined) return;

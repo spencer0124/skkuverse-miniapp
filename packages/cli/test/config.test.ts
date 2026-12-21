@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
-import { entryOf, findRoot, hostFor, loadConfig } from '../src/config.ts';
+import { entryOf, findRoot, hostFor, loadConfig, toOperatorPath } from '../src/config.ts';
 
 const scratch = mkdtempSync(join(tmpdir(), 'miniapp-cli-config-test-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -113,5 +113,18 @@ describe('loadConfig', () => {
     assert.deepEqual(load({ apps: { club: { project: 'miniapp-club', operatorPaths: ['/%EA%B4%80%EB%A6%AC'] } } }).apps.club?.operatorPaths, ['/%EA%B4%80%EB%A6%AC']);
     assert.throws(() => load({ apps: { club: { project: 'miniapp-club', operatorPaths: '/admin' } } }), /apps\.club\.operatorPaths must be a list of strings/);
     assert.throws(() => load({ apps: { club: { project: 'miniapp-club', queryParams: [''] } } }), /apps\.club\.queryParams: a query key cannot be empty/);
+  });
+});
+
+describe('toOperatorPath', () => {
+  it('returns a path loadConfig accepts as it is', () => {
+    assert.equal(toOperatorPath('/admin'), '/admin');
+    assert.equal(toOperatorPath('/staff/'), '/staff/');
+  });
+
+  it('refuses a path loadConfig refuses, and says why', () => {
+    assert.throws(() => toOperatorPath('/'), /"\/" must start with \/ and name at least one segment/);
+    assert.throws(() => toOperatorPath('/admin*'), /"\/admin\*" holds \*/);
+    assert.throws(() => toOperatorPath('/a/../b'), /never matches a route, because a browser reads it as "\/b"/);
   });
 });
