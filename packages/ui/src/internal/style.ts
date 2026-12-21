@@ -20,6 +20,15 @@ export function mergeStyles(...styles: (Style | Style[])[]): CSSProperties {
 
 export const HAIRLINE = 1;
 
+export const TRANSPARENT_INPUT_OVERLAY: CSSProperties = {
+  position: 'absolute',
+  opacity: 0,
+  width: '100%',
+  height: '100%',
+  margin: 0,
+  cursor: 'inherit',
+};
+
 /**
  * Clamp text to a fixed number of lines, the CSS equivalent of React Native's
  * `numberOfLines`. Returns nothing when unset, so callers can spread it

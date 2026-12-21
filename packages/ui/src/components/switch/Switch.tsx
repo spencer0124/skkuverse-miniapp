@@ -2,7 +2,7 @@ import React, { forwardRef, type ChangeEvent, type MouseEvent } from 'react';
 import { SdsColors } from '@skkuverse/tokens';
 import { useAdaptive } from '../../core/AdaptiveColorProvider';
 import { useTheme } from '../../core/ThemeProvider';
-import { mergeStyles, toBoxShadow, type Style } from '../../internal/style';
+import { mergeStyles, toBoxShadow, TRANSPARENT_INPUT_OVERLAY, type Style } from '../../internal/style';
 import { TRANSITION } from '../../internal/keyframes';
 
 export interface SwitchProps {
@@ -52,7 +52,7 @@ export const Switch = forwardRef<HTMLInputElement, SwitchProps>(function Switch(
         disabled={disabled}
         onChange={(e) => onChange?.(e, e.target.checked)}
         onClick={onClick}
-        style={{ position: 'absolute', opacity: 0, width: '100%', height: '100%', margin: 0, cursor: 'inherit' }}
+        style={TRANSPARENT_INPUT_OVERLAY}
       />
       <span
         aria-hidden
