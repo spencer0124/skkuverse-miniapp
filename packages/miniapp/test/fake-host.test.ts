@@ -456,3 +456,26 @@ describe('handlers', () => {
     expect(never).toBeTypeOf('function');
   });
 });
+
+describe('onLog', () => {
+  it('hands over each entry as it is logged, in both directions, and a held event when the host delivers it', async () => {
+    const h = host({ manifest: { capabilities: ['haptic'] } });
+    h.install();
+    const seen: unknown[] = [];
+    const off = h.onLog((entry) => seen.push(entry));
+    h.visibility(false);
+    expect(seen).toEqual([]);
+
+    await sdk.App.ready();
+    sdk.Haptic.impact('light');
+    await h.flush();
+
+    expect(seen).toEqual(h.log);
+    expect(seen.map((entry) => (entry as { from: string }).from)).toEqual(['page', 'host', 'page']);
+
+    off();
+    h.visibility(true);
+    await h.flush();
+    expect(seen).toHaveLength(3);
+  });
+});
