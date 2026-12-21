@@ -385,6 +385,22 @@ export function push(repo, records, { remote = 'origin', gh = 'gh', log = () => 
   return plan;
 }
 
+const USAGE = `usage: backfill-tags.mjs (--dry-run | --write) [--ref <rev>] | --push
+
+  --dry-run    print the provenance records and the tag plan, and write nothing
+  --write      write ${PROVENANCE}
+  --push       tag, push and release what ${PROVENANCE} names
+  --ref <rev>  the history --dry-run and --write search, origin/main by default
+
+A record names, for a version npm lists, the commit that rebuilds it byte for
+byte, or the closest commit and the files that differ, or why no commit could be
+tried. A rebuild matches when its tarball holds the same files with the same
+contents and modes as the one npm serves. Only a version that rebuilds byte for
+byte gets a tag.
+
+--push refuses an origin that git resolves to a local path. Set
+BACKFILL_ALLOW_LOCAL_REMOTE=1 to allow one, for a rehearsal only.`;
+
 function main(argv) {
   const repo = path.resolve(import.meta.dirname, '../../..');
   const log = (line) => process.stderr.write(`backfill-tags: ${line}\n`);
@@ -392,7 +408,7 @@ function main(argv) {
   const refAt = argv.indexOf('--ref');
   const ref = refAt === -1 ? 'origin/main' : argv[refAt + 1];
   if (mode === undefined || (refAt !== -1 && (ref === undefined || mode === '--push'))) {
-    process.stderr.write('usage: backfill-tags.mjs (--dry-run | --write) [--ref <rev>] | --push\n');
+    process.stderr.write(`${USAGE}\n`);
     return 2;
   }
   if (mode === '--push') {
