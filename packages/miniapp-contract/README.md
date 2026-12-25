@@ -187,10 +187,10 @@ production CSP. Add `--port <n>` to pick the port.
 
 ## Why a browser, and what it costs
 
-[ADR 0004](https://github.com/spencer0124/skkuverse-miniapp/blob/main/docs/decisions/0004-run-miniapp-contracts-in-a-browser.md)
-explains why these rules run in Chromium, and
-[ADR 0005](https://github.com/spencer0124/skkuverse-miniapp/blob/main/docs/decisions/0005-one-kind-with-declared-capabilities.md)
-why a game runs there too.
+A simulated DOM such as happy-dom does not enforce the production CSP and has no top-level
+navigation or popups, so it would run a page that production blocks. These rules are judged
+in Chromium instead, for a game too, because a game with a backend makes requests that N4
+judges.
 `miniapp-contract install` downloads the headless Chromium of the Playwright version this
 package pins into Playwright's own cache. pnpm's `minimumReleaseAge` holds back the
 `playwright` package, not that download.

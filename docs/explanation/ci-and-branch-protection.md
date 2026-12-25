@@ -3,7 +3,7 @@ title: CI and Branch Protection
 type: explanation
 status: accepted
 owner: zoyoong124@gmail.com
-last-updated: 2026-11-28
+last-updated: 2026-12-26
 audience: public
 ---
 
@@ -43,7 +43,7 @@ This repository is public and publishes <!-- docs-gen:begin package-count -->fiv
 
 `ci.yml` has these jobs:
 
-- `build` runs [`scripts/check-ci.sh`](../../scripts/check-ci.sh), which `pnpm check:ci` also runs. The steps, in order, are <!-- docs-gen:begin ci-steps -->`install`, `build`, `typecheck`, `test`, `lint`, `lint-md`, `knip` and `contracts`<!-- docs-gen:end ci-steps -->. `install` is `pnpm install --frozen-lockfile`, and `lint` is publint and are-the-types-wrong on the <!-- docs-gen:begin typed-package-count -->four<!-- docs-gen:end typed-package-count --> packages that ship types. `--skip <step>` leaves one step out, for a local run that cannot wait for the tests. CI never passes it.
+- `build` runs [`scripts/check-ci.sh`](../../scripts/check-ci.sh), which `pnpm check:ci` also runs. The steps, in order, are <!-- docs-gen:begin ci-steps -->`install`, `build`, `typecheck`, `test`, `lint`, `lint-md`, `knip`, `contracts` and `adr`<!-- docs-gen:end ci-steps -->. `install` is `pnpm install --frozen-lockfile`, and `lint` is publint and are-the-types-wrong on the <!-- docs-gen:begin typed-package-count -->four<!-- docs-gen:end typed-package-count --> packages that ship types. `--skip <step>` leaves one step out, for a local run that cannot wait for the tests. CI never passes it.
 - <!-- docs-gen:begin node-floor form=job -->`test (node 22.13.0)`<!-- docs-gen:end node-floor --> runs `pnpm test` on Node <!-- docs-gen:begin node-floor -->22.13.0<!-- docs-gen:end node-floor --> and the npm it bundles. That is the lowest Node any package's `engines.node` admits, so the game contract's installed-package test runs with the oldest npm a user can have.
 - `ci` calls [`checks.yml`](../../.github/workflows/checks.yml), a copy of skkuverse/.github's `checks.yml` at <!-- docs-gen:begin checks-version -->v1.0.1<!-- docs-gen:end checks-version -->, with the files it reads from that repository in [`.github/checks/`](../../.github/checks). Its node toolchain runs `npm ci`, which a pnpm workspace cannot, so this repository passes `toolchain: none` and `check-cmd: "exit 0"`. `ci / check` therefore checks out the code and runs nothing else. `ci / workflows` runs actionlint and zizmor over `.github/`, after checking each downloaded archive against a pinned sha256. zizmor runs online, so it also checks that each pinned commit belongs to its action and matches its version comment. `ci / dependency-review` fails a pull request that adds a dependency with a known vulnerability of high severity or worse. `ci / gate` passes only when each of the other three succeeded or was skipped.
 
@@ -123,4 +123,3 @@ Publishing stays with a person for two reasons. npm trusted publishing rejects t
 - [CONTRIBUTING.md](../../CONTRIBUTING.md): how changes flow, and the checks to run before an invited pull request
 - [SECURITY.md](../../SECURITY.md): how to report a vulnerability
 - [release-packages](../how-to/release-packages.md): the release steps
-- [0001-sdk-distribution](../decisions/0001-sdk-distribution.md): why the packages are on npm and why publishing is local

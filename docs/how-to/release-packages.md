@@ -3,7 +3,7 @@ title: Release The Packages
 type: how-to
 status: accepted
 owner: zoyoong124@gmail.com
-last-updated: 2026-11-29
+last-updated: 2026-12-26
 audience: internal
 ---
 
@@ -81,5 +81,4 @@ feat/<topic> + changeset ──PR──▶ main
 
 ## Related
 
-- [0001-sdk-distribution](../decisions/0001-sdk-distribution.md) — why npm, and why versioning and publishing are local
 - [add-a-bridge-method](add-a-bridge-method.md) — the release order for a protocol change

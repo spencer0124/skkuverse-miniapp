@@ -3,7 +3,7 @@ title: Miniapp Spec
 type: reference
 status: accepted
 owner: zoyoong124@gmail.com
-last-updated: 2026-11-29
+last-updated: 2026-12-26
 audience: public
 ---
 
@@ -28,7 +28,7 @@ Numeric limits are not repeated here. Each rule names the file that owns its val
 
 ## Presentations
 
-There is one kind of package. Its manifest names a `presentation`, `shell` or `game`, and the presentation picks the bar the app draws over the page, the host the build is served at, and the rules whose For column names it. It grants nothing: the host grants a page the capabilities its manifest declares and nothing else. Every package lives under `apps/<id>/`, so a folder name keeps an id unique ([ADR 0005](../decisions/0005-one-kind-with-declared-capabilities.md)). The Pages project is `miniapp-<id>` for a shell page and `game-<id>` for a game.
+There is one kind of package. Its manifest names a `presentation`, `shell` or `game`, and the presentation picks the bar the app draws over the page, the host the build is served at, and the rules whose For column names it. It grants nothing: the host grants a page the capabilities its manifest declares and nothing else. Every package lives under `apps/<id>/`, so a folder name keeps an id unique. The Pages project is `miniapp-<id>` for a shell page and `game-<id>` for a game.
 
 ## What the app serves
 

@@ -3,7 +3,7 @@ title: Miniapp Bridge Protocol
 type: reference
 status: accepted
 owner: zoyoong124@gmail.com
-last-updated: 2026-11-29
+last-updated: 2026-12-26
 audience: public
 ---
 
@@ -351,7 +351,7 @@ Paint the background edge to edge and keep content inside `--sv-inset-*`. The CS
 
 ## Games
 
-A game is a page whose manifest says `presentation: "game"`. The page draws every screen: the game, and its start, pause and result screens. The app draws only its bar, which for a game is transparent and holds the close button. The presentation changes nothing else. It grants no method and adds none, so a game shares this envelope, the host object, the viewport and every method and event of any other page. A method a game uses, such as `haptic.impact`, needs the capability its manifest declares, as in any page ([ADR 0005](../decisions/0005-one-kind-with-declared-capabilities.md), D14).
+A game is a page whose manifest says `presentation: "game"`. The page draws every screen: the game, and its start, pause and result screens. The app draws only its bar, which for a game is transparent and holds the close button. The presentation changes nothing else. It grants no method and adds none, so a game shares this envelope, the host object, the viewport and every method and event of any other page. A method a game uses, such as `haptic.impact`, needs the capability its manifest declares, as in any page.
 
 A game has no wire of its own. What the app once drew for it, and the messages that drove that, are the page's now:
 
@@ -597,7 +597,4 @@ The gate is presentation, not protection. The page's HTML and JavaScript are pub
 ## Related
 
 - [architecture](../explanation/architecture.md): how the SDK, the app and the server fit together
-- [0001-sdk-distribution](../decisions/0001-sdk-distribution.md): why this is an npm package
-- [0002-miniapp-protocol-shell-viewport](../decisions/0002-miniapp-protocol-shell-viewport.md): why this protocol, manifest and viewport
-- `skkuverse-app/docs/decisions/0006-miniapp-webview-push-architecture.md`: the origin gate
 - `skkuverse-server/docs/reference/miniapps-api.md`: the registry and the manifest merge

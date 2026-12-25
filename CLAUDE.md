@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Documentation
 
-Documents follow the Diátaxis structure (`docs/how-to|reference|explanation|decisions`). **Before writing or editing any document, read `docs/README.md`**, which is the index and holds the writing rules. `pnpm lint:md` runs markdownlint with the rules in `.markdownlint.jsonc`, and `docs/_template.md` is the frontmatter skeleton. Both are edited here. Everything under `docs/`, plus `README.md` and this file, is English. Korean is allowed in product copy, which carries a `conventions:allow-korean` marker on its line, and in the ADRs in `docs/decisions/`, which are Korean decision cards in the format of skkuverse-server ADR 0032 and start from `docs/decisions/_template.md`.
+Documents follow the Diátaxis structure (`docs/how-to|reference|explanation|decisions`). **Before writing or editing any document, read `docs/README.md`**, which is the index and holds the writing rules. `pnpm lint:md` runs markdownlint with the rules in `.markdownlint.jsonc`, and `docs/_template.md` is the frontmatter skeleton. Both are edited here. Everything under `docs/`, plus `README.md` and this file, is English. Korean is allowed in product copy, which carries a `conventions:allow-korean` marker on its line, and in the ADRs in `docs/decisions/`, which are Korean decision cards and start from `docs/decisions/_template.md`. No other file cites an ADR: state the fact instead (`adr` step of `pnpm check:ci`).
 
 ## What this repository is
 
@@ -41,7 +41,7 @@ pnpm --filter repo-checks test   # the repository checks, including the docs con
 pnpm docs:gen       # rewrite every generated part of the docs and the API reference; run it after changing code a doc states
 ```
 
-`pnpm check:ci` runs these steps, in this order: <!-- docs-gen:begin ci-steps -->`install`, `build`, `typecheck`, `test`, `lint`, `lint-md`, `knip` and `contracts`<!-- docs-gen:end ci-steps -->.
+`pnpm check:ci` runs these steps, in this order: <!-- docs-gen:begin ci-steps -->`install`, `build`, `typecheck`, `test`, `lint`, `lint-md`, `knip`, `contracts` and `adr`<!-- docs-gen:end ci-steps -->.
 
 ## Constraints
 

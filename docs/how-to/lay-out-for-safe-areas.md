@@ -3,7 +3,7 @@ title: Lay Out For Safe Areas
 type: how-to
 status: accepted
 owner: zoyoong124@gmail.com
-last-updated: 2026-11-15
+last-updated: 2026-12-26
 audience: internal
 ---
 
@@ -90,4 +90,3 @@ Do not use `env(safe-area-inset-*)` directly. It reads zero on recent Android We
 ## Related
 
 - [protocol](../reference/protocol.md#viewport-and-safe-areas) — the viewport model
-- [0002-miniapp-protocol-shell-viewport](../decisions/0002-miniapp-protocol-shell-viewport.md) — why injected rather than `env()`
