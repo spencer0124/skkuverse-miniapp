@@ -3,6 +3,18 @@
   "repo": "miniapp",
   "note": "Written by sync_contracts.py. Do not hand-edit, and never resolve a merge conflict here by hand - take either side, then re-run `pull --repo miniapp`.",
   "contracts": {
+    "conventions.adr-template": {
+      "path": "docs/decisions/_template.md",
+      "sha256": "a649b32130e021fb698439d62aaf3598d33ef81f7ed93eef2077cc11cc4a96be",
+      "producer": {
+        "repo": "umbrella",
+        "path": "exported/adr-template.md",
+        "ref": "main",
+        "commit": "c78c21324f720a0f6f8df50bf5b9448eb39c0ba1",
+        "sha256": "a649b32130e021fb698439d62aaf3598d33ef81f7ed93eef2077cc11cc4a96be"
+      },
+      "syncedAt": "2026-12-25T14:13:19Z"
+    },
     "design.colors": {
       "path": "packages/tokens/src/sds/colors.ts",
       "sha256": "5664615b0e94bbf3ce13c13cd08cfd1a15267708af12cd0fce3bc0c372e8b8c6",
@@ -51,29 +63,41 @@
       },
       "syncedAt": "2026-12-21T12:55:38Z"
     },
+    "tooling.lint-adr": {
+      "path": ".github/contract-tools/exported/lint_adr.py",
+      "sha256": "21cc1064a78cea0bef0d587337b31abb4634538f48b1d6b99b13669918282ab4",
+      "producer": {
+        "repo": "umbrella",
+        "path": "exported/lint_adr.py",
+        "ref": "main",
+        "commit": "c78c21324f720a0f6f8df50bf5b9448eb39c0ba1",
+        "sha256": "21cc1064a78cea0bef0d587337b31abb4634538f48b1d6b99b13669918282ab4"
+      },
+      "syncedAt": "2026-12-25T14:38:27Z"
+    },
     "tooling.miniapp-manifest": {
       "path": ".github/contract-tools/contracts/manifest.json",
-      "sha256": "2aa5429f209645c2a2f2de8504a384d382d6a593eabb08ac571a89e83f20f089",
+      "sha256": "b9962b20920326eaae5a6a1e6b712c946525f80cfa8f21ae07fad8154cf0411a",
       "producer": {
         "repo": "umbrella",
         "path": "contracts/manifest.json",
         "ref": "main",
-        "commit": "f311e847c47c246fd3503701587dc01ed66794b5",
-        "sha256": "d7ee97ef456aca587f1edfa1544c4d2f1637d2087b9dc74a9190f8d4bab62beb"
+        "commit": "c78c21324f720a0f6f8df50bf5b9448eb39c0ba1",
+        "sha256": "9792f96fe90d339c85aa88d9c18eab9c3b547e47a3623ab2e92b91ff577c096b"
       },
-      "syncedAt": "2026-12-21T12:55:39Z"
+      "syncedAt": "2026-12-25T14:13:18Z"
     },
     "tooling.sync-contracts": {
       "path": ".github/contract-tools/exported/sync_contracts.py",
-      "sha256": "af29161e2a3ce94e2bec97dae6f245c09041c2ef23f0b6dc1976774bba010974",
+      "sha256": "41e3d742e6a072e2e6538d5e3f81f6f10e6d9b64b872874a283a63e35700bf89",
       "producer": {
         "repo": "umbrella",
         "path": "exported/sync_contracts.py",
         "ref": "main",
-        "commit": "f311e847c47c246fd3503701587dc01ed66794b5",
-        "sha256": "af29161e2a3ce94e2bec97dae6f245c09041c2ef23f0b6dc1976774bba010974"
+        "commit": "c78c21324f720a0f6f8df50bf5b9448eb39c0ba1",
+        "sha256": "41e3d742e6a072e2e6538d5e3f81f6f10e6d9b64b872874a283a63e35700bf89"
       },
-      "syncedAt": "2026-12-21T12:55:38Z"
+      "syncedAt": "2026-12-25T14:13:18Z"
     }
   }
 }

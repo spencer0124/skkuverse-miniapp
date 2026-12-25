@@ -27,7 +27,7 @@
     {
       "id": "tooling.miniapp-manifest",
       "kind": "file",
-      "status": "planned",
+      "status": "active",
       "producer": {
         "repo": "umbrella",
         "path": "contracts/manifest.json"
@@ -38,6 +38,38 @@
           "path": ".github/contract-tools/contracts/manifest.json",
           "mode": "generate",
           "generator": "miniapp_manifest"
+        }
+      ]
+    },
+    {
+      "id": "conventions.adr-template",
+      "kind": "file",
+      "status": "active",
+      "producer": {
+        "repo": "umbrella",
+        "path": "exported/adr-template.md"
+      },
+      "consumers": [
+        {
+          "repo": "miniapp",
+          "path": "docs/decisions/_template.md",
+          "mode": "copy"
+        }
+      ]
+    },
+    {
+      "id": "tooling.lint-adr",
+      "kind": "file",
+      "status": "active",
+      "producer": {
+        "repo": "umbrella",
+        "path": "exported/lint_adr.py"
+      },
+      "consumers": [
+        {
+          "repo": "miniapp",
+          "path": ".github/contract-tools/exported/lint_adr.py",
+          "mode": "copy"
         }
       ]
     },
