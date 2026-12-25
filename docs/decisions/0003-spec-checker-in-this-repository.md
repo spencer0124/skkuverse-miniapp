@@ -1,39 +1,44 @@
-# 0003. spec checker와 contract runner는 spec 옆에
+# 0003. miniapp 규칙과 그 규칙을 검사하는 도구를 한 저장소에 둔다
 
-- 문제: 공개 spec의 `checked` rule이 private 저장소 skkuverse-mini의 checker를 가리킴
-- 결정: spec, CLI, contract runner, scaffold template을 이 저장소에 두고 built JavaScript npm package로 출하
+- 문제: 공개된 miniapp 규칙 문서가 비공개 저장소의 검사 코드를 가리켜, 밖의 독자는 그 코드를 볼 수 없었다.
+- 결정: 규칙 문서, 검사 도구, 새 miniapp의 템플릿을 이 공개 저장소에 두고, 도구는 npm으로 배포한다.
 
 ## 결정
 
-### D1. spec, checker, test는 한 저장소
+### D1. 규칙을 바꾸면 무엇을 함께 바꾸나
 
-- 결정: `@skkuverse/miniapp-cli`가 `check`, `new`, `ship` 보유
-  - `check`: spec의 file 기반 `checked` rule 구현
-  - `new`: 동봉한 template으로 scaffold
-- 결정: spec rule, 그 check, 그 test는 한 PR에서 변경
-- 근거: private 저장소의 checker는 외부 독자에게 404, rule 하나가 PR 2개로 분리
-- 감수: CLI는 SDK minor마다 release
-  - CLI가 `@skkuverse/miniapp`에 `0.x` caret 의존, caret은 minor를 넘지 않음
-- 감수: npm에 무관한 `miniapp-cli` 존재
-  - scoped 이름 `npx @skkuverse/miniapp-cli`나 install 안의 `pnpm exec miniapp-cli`로 실행
-- 기각: skkuverse-mini 전체를 이 저장소로 이동
-  - 공개 의도 없던 product, 빌린 asset, history 공개
-- 기각: private 저장소를 git submodule로 연결
-  - GitHub가 submodule을 저장소 링크로 표시, private이면 404
-- 기각: CLI는 private 저장소에 두고 링크
-  - spec이 외부에서 못 여는 file을 계속 가리킴
-- 기각: spec에 "Enforced by" 열
-  - checker가 가진 값의 사본
+- 결정: 규칙 문서, 그 규칙을 검사하는 코드, 그 코드의 테스트를 PR 하나에서 바꾼다.
+- 이유: 저장소가 나뉘어 있을 때는 규칙 하나에 PR이 두 개 필요했고, 둘을 묶어 주는 것이 없었다.
+- 예: 다른 사이트의 코드를 불러오지 못하게 하는 규칙은 문서의 한 줄과 `miniapp-cli check`의 코드가 함께 바뀐다.
 
-### D2. browser contract runner는 CLI와 별도 package
+### D2. 검사 코드를 비공개로 두면서 규칙만 공개할 수는 없나
 
-- 결정: `@skkuverse/miniapp-contract`가 CLI subcommand 아닌 별도 package (ADR 0004)
-- 근거: runner는 Playwright와 Chromium 필요, `check`만 쓰는 사용자에게 불필요
-- 기각: CLI 하나에 runner를 subcommand로 포함
-  - `check` 사용자 모두가 browser를 install
+| 고르지 않은 방법 | 이유 |
+| --- | --- |
+| 규칙 문서에서 비공개 저장소의 코드로 링크하기 | 밖의 독자가 열 수 없는 파일을 계속 가리킨다 |
+| 비공개 저장소를 git submodule로 연결하기 | GitHub가 링크로만 보여 줘서 밖의 독자에게는 없는 페이지로 나온다 |
+| 비공개 저장소를 통째로 이 저장소로 옮기기 | 공개하려던 적 없는 miniapp과 빌려 쓴 그림, 작업 이력까지 공개된다 |
+| 규칙마다 검사하는 코드의 이름을 문서에 적기 | 검사 코드에 있는 값을 한 번 더 적어 서로 달라질 수 있다 |
 
-### D3. 모든 package는 built JavaScript로 출하
+- 결정: 할 수 없다고 보고, 검사 도구와 템플릿만 이 저장소로 옮긴다.
 
-- 결정: CLI와 runner는 tsup이 build한 JavaScript 출하
-  - CLI는 template 동봉
-- 근거: Node 22.23.4·26.12.1이 `node_modules` 아래 `.ts`의 type stripping 거부 (`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`)
+### D3. 검사 도구는 왜 둘인가
+
+| 도구 | 하는 일 | 설치할 때 받는 것 |
+| --- | --- | --- |
+| `miniapp-cli` | 새 miniapp을 만들고, 파일을 읽어 검사하고, 배포한다 | Node 패키지뿐이다 |
+| `miniapp-contract` | 빌드한 miniapp을 브라우저에서 열어 검사한다 | Playwright와 Chromium 브라우저 |
+
+- 이유: 하나로 합치면 파일만 검사하려는 사람도 브라우저를 내려받아야 한다.
+
+### D4. SDK가 새로 나오면 `miniapp-cli`도 배포하나
+
+- 결정: SDK(`@skkuverse/miniapp`)의 버전이 0.5에서 0.6처럼 오를 때마다 `miniapp-cli`도 새로 배포한다.
+- 이유: `miniapp-cli`는 SDK를 `^0.5.0`처럼 적어 의존하는데, 1.0 전에는 이 범위에 0.6이 들지 않는다.
+- 예: SDK 0.6.0이 나와도, 이미 배포된 `miniapp-cli`를 설치하면 SDK 0.5를 받는다.
+
+### D5. 설치하지 않고 실행할 때 어떤 이름을 쓰나
+
+- 결정: `npx @skkuverse/miniapp-cli`처럼 앞의 `@skkuverse/`까지 쓴다.
+- 이유: npm에는 이 저장소와 관계없는 `miniapp-cli`가 따로 있다.
+- 예: `npx miniapp-cli`는 관계없는 패키지를 실행한다. 이미 설치한 저장소에서는 `pnpm exec miniapp-cli`가 이 도구다.
