@@ -97,5 +97,5 @@ Knowledge local to one package belongs in that package's `README.md`, which is a
 ## Elsewhere
 
 - skkuverse-app: the mini-app shell (`docs/explanation/miniapp-shell.md`) and ADR 0006
-- skkuverse-server: the registry API (`docs/reference/miniapps-api.md`) and registering a mini app (`docs/how-to/register-a-miniapp.md`)
+- skkuverse-server: the registry API (`docs/reference/miniapps-api.md`) and its data CLI (`bin/skkuverse-server`), which registers a mini app
 - The umbrella: fleet-wide conventions and the contracts manifest
