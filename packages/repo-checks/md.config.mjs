@@ -201,7 +201,6 @@ function docsIndex(folder) {
   const dir = path.join(root, 'docs', folder);
   const names = fs.readdirSync(dir).filter((name) => name.endsWith('.md') && !name.startsWith('_')).sort();
   const link = (name) => `[${name}](${folder}/${name})`;
-  if (folder === 'decisions') return table(['Document'], names.map((name) => [link(name)]));
   const rows = names.map((name) => [link(name), leadQuote(readText(`docs/${folder}/${name}`))]);
   if (folder === 'reference') {
     rows.push([`[api/README.md](reference/api/README.md)`, 'The API of every package entry point, generated from the TypeScript source by TypeDoc']);

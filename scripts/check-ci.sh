@@ -41,3 +41,4 @@ step lint pnpm lint
 step lint-md pnpm lint:md
 step knip pnpm knip
 step contracts python3 .github/contract-tools/exported/sync_contracts.py check --repo miniapp --root .
+step adr python3 .github/contract-tools/exported/lint_adr.py --root .

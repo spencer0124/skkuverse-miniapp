@@ -1,79 +1,63 @@
-# 0002. miniapp 전용 protocol, manifest의 shell, 주입한 viewport
+# 0002. miniapp은 전용 메시지로 앱과 통신하고, 앱이 그릴 틀은 스스로 정한다
 
-- 문제: 0.1.0이 app의 v1 단방향 message 재사용, 응답·safe area·miniapp 소유 shell 없음
-- 결정: miniapp 채널은 자기 request/response protocol, miniapp이 선언한 shell, app이 주입한 safe area
+- 문제: 앱의 옛 메시지로는 답을 받을 수 없었고, 페이지는 화면에서 가려지는 부분을 몰랐다.
+- 결정: 답이 있는 메시지를 새로 만들고, 가려지는 부분은 앱이 알려 주고, 화면 틀은 miniapp이 파일에 적는다.
 
-| ID | 결정 |
-| --- | --- |
-| D1 | 모든 message는 한 envelope |
-| D2 | app이 page script 전에 host object 주입 |
-| D3 | safe area는 주입한 두 층 |
-| D4 | miniapp이 manifest에 shell 선언 |
-| D5 | `MiniappRoot`가 일반 browser를 기본 차단 |
+```text
+앱이 서버에서 miniapp의 화면 틀을 받음 → 막대와 배경을 그림
+  → 페이지보다 먼저 window.skkuverse를 넣음 → 페이지 실행 → 메시지를 주고받음
+```
 
 ## 결정
 
-### D1. 모든 message는 한 envelope
+### D1. 페이지와 앱은 어떤 메시지를 주고받나
 
-- 결정: page → app은 `window.ReactNativeWebView.postMessage`
-  - notification `{ method, params }`
-  - request `{ id, method, params }`
-  - `{ cancel: { id } }` (ADR 0005 D5)
-- 결정: app → page는 `window.skkuverse.receive`
-  - `{ ack: { id } }` (ADR 0005 D5)
-  - response `{ id, ok: true, result }` 또는 `{ id, ok: false, error }`
-  - event `{ event, data }`
-- 결정: method 이름은 `<namespace>.<verb>`
-  - 새 method는 method registry 항목 하나, envelope 변경 없음 (ADR 0005 D8)
-- 감수: v1 `web:*` message를 보내는 page는 mini-app shell에서 응답 없음
-- 기각: v1 유지, v2 병행
-  - 출시 전이라 보호할 page 없음, parser마다 두 번째 형식 비용
+| 메시지 | 보내는 쪽 | 예 |
+| --- | --- | --- |
+| 알림: 답이 없다 | 페이지 | `haptic.impact`를 보내면 앱이 진동을 울린다 |
+| 요청: 답이 하나 온다 | 페이지 | `backend.call`을 보내면 앱이 서버 함수를 부르고 결과를 돌려준다 |
+| 이벤트: 앱에서 생긴 일 | 앱 | 화면에서 가려지는 부분이 바뀌면 `viewport.changed`를 보낸다 |
 
-### D2. app이 page script 전에 host object 주입
+- 이유: 앱의 옛 메시지는 보내기만 하는 형식이라, 광고나 서버 호출의 결과를 받을 수 없었다.
+- 제외: 옛 형식도 함께 받기. 출시 전이라 지켜 줄 페이지가 없었고, 메시지를 읽는 코드만 두 벌이 된다.
+- 한계: 옛 `web:*` 메시지를 보내는 페이지는 miniapp 화면에서 답을 받지 못한다.
 
-- 결정: `hostBootstrapScript`가 page script 전에 frozen `window.skkuverse` 정의
-  - 내용: `protocol`, `presentation`, `capabilities`, `getViewport`, `receive`
-  - `origin`을 주면 그 origin의 top window에서만 설치
-- 결정: script는 이 저장소가 build, app은 값만 공급
-- 결정: `hostDeliverScript`가 전달마다 page origin 재확인
-- 근거: `receive` 동작과 CSS 변수 이름을 한 곳이 소유, app과 page가 어긋나지 않음
+### D2. 페이지는 자기가 앱 안에 있는지 어떻게 아나
 
-### D3. safe area는 주입한 두 층
+- 결정: 앱이 페이지의 코드보다 먼저 `window.skkuverse`를 넣는다. 넣는 코드는 이 저장소가 만들고, 앱은 값만 채운다.
+- 이유: 메시지를 받는 방법과 CSS 변수의 이름을 한 곳에서 정해야 앱과 페이지가 어긋나지 않는다.
+- 예: 앱이 쓸 수 있는 기능과 가려지는 높이를 채워 넣으면, 페이지는 첫 화면부터 그 값을 쓴다.
 
-- 결정: viewport는 `safeArea`, `contentSafeArea`, `chrome`
-  - `safeArea`: 기기가 가리는 영역 (status bar, notch, home indicator)
-  - `contentSafeArea`: app header와 bar가 가리는 영역
-  - `chrome`: app UI가 `glass`인지 `opaque`인지
-- 결정: host가 CSS 변수 `--sv-safe-*`, `--sv-content-*`, 합 `--sv-inset-*` 설정
-  - `<html>`의 `data-sv-chrome`에 `chrome`
-  - `viewport.changed` event로 갱신
-- 결정: app 밖에서 `MiniappRoot`가 safe 층은 `env(safe-area-inset-*)`, content 층은 0
-- 기각: `env(safe-area-inset-*)`만 사용
-  - Android WebView 138 이상에서 0
-  - app 자신의 UI를 모름
-  - iOS에서 scroll view inset과 중복
+### D3. 페이지가 다른 사이트로 옮겨 가면 메시지는 어떻게 되나
 
-### D4. miniapp이 manifest에 shell 선언
+- 결정: 앱은 답이나 이벤트를 전할 때마다 페이지의 사이트 주소를 다시 확인하고, 다르면 전하지 않는다.
+- 이유: 페이지는 열린 뒤에도 이동할 수 있다. 열 때만 확인하면 옮겨 간 사이트가 답을 받는다.
+- 예: 서버 함수의 결과를 기다리는 동안 다른 사이트로 이동했으면, 그 사이트는 결과를 받지 못한다.
 
-- 결정: shell은 miniapp이 serve하는 `skkuverse.json`의 `shell` block
-  - 필드: `bar`, `header`, `statusBar`, `background`
-  - `presentation`이 `game`이면 `shell` block 없음 (ADR 0005 D14)
-- 결정: skkuverse-server가 first-party miniapp의 manifest를 받아 `GET /miniapps/:id`에 병합
-  - 순서: 기본값, registry 항목, manifest
-  - registry가 identity 보유
-  - page origin에서 받은 manifest는 `shell`만 공급 (ADR 0005 D4)
-- 결정: `shell.set`이 session 중 표현 필드 변경
-  - `bar`는 layout이라 manifest 전용
-- 근거: miniapp의 frame 변경이 server release 없이 miniapp 저장소 한 줄
-- 감수: manifest 변경은 server의 manifest cache와 registry 응답 cache만큼 늦게 도달
-- 감수: server가 shell parser 사본 유지
-- 기각: page가 runtime에만 shell 선언
-  - app이 기본 frame을 먼저 그린 뒤 page script 실행 때 jump
+### D4. 화면에서 가려지는 부분은 페이지가 어떻게 아나
 
-### D5. `MiniappRoot`가 일반 browser를 기본 차단
+- 결정: 앱이 CSS 변수로 알려 준다. 기기가 가리는 부분과 앱의 막대가 가리는 부분을 나누고, 둘을 더한 값도 준다.
+- 이유: 앱의 막대가 얼마나 가리는지는 앱만 안다.
+- 예: 상태 표시줄이 47px이고 앱의 위쪽 막대가 44px이면 `--sv-inset-top`은 91px이다. 페이지는 이만큼 비운다.
+- 제외: 브라우저의 `env(safe-area-inset-*)`만 쓰기. Android WebView 138부터 0이고, iOS에서는 여백이 두 번 들어간다.
 
-- 결정: miniapp은 `MiniappRoot` 안에서 render
-  - SDK hook은 `MiniappRoot` 밖에서 throw
-- 결정: app 밖이면 "skkuverse app에서 열기" 화면
-  - `browser="allow"`로 해제
-- 감수: browser에서 열려도 안 되는 동작은 server 확인 필요
+### D5. 페이지를 둘러싼 막대와 배경색은 누가 정하나
+
+- 결정: 게임이 아닌 miniapp은 자기 설정 파일(manifest)에 적는다. 서버가 읽어, 페이지를 열기 전에 앱에 전한다.
+- 이유: 서버를 배포하지 않고 miniapp 저장소에서 한 줄만 고치면 틀이 바뀐다.
+- 예: `header`를 `overlay`로 고쳐 배포하면 앱이 위쪽 막대를 투명하게 그리고, 페이지가 화면 맨 위부터 시작한다.
+- 제외: 페이지가 실행된 뒤에만 틀을 정하기. 앱이 기본 틀을 먼저 그려서 화면이 한 번 튄다.
+- 한계: 서버가 저장해 둔 옛 값이 만료된 뒤에야 바뀐다. 서버는 manifest를 읽는 코드의 사본을 따로 고쳐야 한다.
+
+### D6. 페이지가 열린 뒤에 틀을 바꿀 수 있나
+
+- 결정: 위쪽 막대의 투명 여부와 상태 표시줄, 배경의 색은 `shell.set`으로 바꾼다. 이름을 보여 줄 위치는 못 바꾼다.
+- 이유: 이름이 위쪽 막대에 있느냐 아래쪽 막대에 있느냐는 화면 배치라서 manifest에서만 정한다.
+- 예: 어두운 장면으로 넘어갈 때 상태 표시줄의 아이콘을 밝은 색으로 바꾼다.
+
+### D7. 앱이 아닌 브라우저로 열면 어떻게 되나
+
+- 결정: 게임이 아닌 miniapp은 `MiniappRoot` 안에서 그린다. 앱 밖이면 이것이 페이지 대신 앱에서 열라는 화면을 보여 준다.
+- 이유: 앱 밖에서도 쓰게 하기로 정한 miniapp만 브라우저에서 보여야 한다.
+- 예: 브라우저에서도 보일 miniapp은 `browser="allow"`를 적는다.
+- 한계: 화면만 가리고 코드는 누구나 받는다. 브라우저에서 하면 안 되는 일은 서버가 막아야 한다.

@@ -1,71 +1,61 @@
-# 0001. miniapp SDK와 SDS는 공개 npm package로 배포
+# 0001. miniapp이 함께 쓰는 코드는 공개 npm 패키지로 배포한다
 
-- 문제: miniapp마다 design system과 bridge 계약을 복사, 사본을 검사하는 것 없음
-- 결정: 이 저장소가 공유 코드를 build한 공개 npm package로 배포, 버전과 출하는 로컬 Changesets
+- 문제: miniapp마다 디자인 코드와 앱 호출 코드를 복사해 썼고, 사본이 서로 달라져도 알 수 없었다.
+- 결정: 이 저장소가 공유 코드를 빌드해 공개 npm에 올리고, miniapp은 의존성으로 받는다.
 
-| ID | 결정 |
-| --- | --- |
-| D1 | 공유 코드는 이 저장소의 npm package |
-| D2 | package는 build한 ESM과 declaration으로 출하 |
-| D3 | 공개 npm, install에 credential 없음 |
-| D4 | 버전과 출하는 로컬 Changesets |
-| D5 | page와 app의 계약은 wire protocol, module 아님 |
+```text
+공유 코드 수정 → main에 합침 → 관리자가 버전을 올려 npm에 올림
+  → miniapp이 의존성을 올리고 다시 배포 → 사용자에게 도달
+```
 
 ## 결정
 
-### D1. 공유 코드는 이 저장소의 npm package
+### D1. 여러 miniapp이 함께 쓰는 코드는 어디에 두나
 
-- 결정: 이 저장소 하나가 `@skkuverse/*` package 배포
-  - `@skkuverse/tokens`: design token, browser용 `css.ts`
-  - `@skkuverse/ui`: SKKU Design System의 web port
-  - `@skkuverse/miniapp`: bridge protocol, SDK, React binding
-  - CLI와 contract runner는 ADR 0003, ADR 0004
-- 결정: bridge protocol의 원본은 `@skkuverse/miniapp`의 `./protocol`
-  - DOM, React, 의존성 없음
-  - skkuverse-app은 npm에서 import, 사본 없음
-- 근거: miniapp 6개 시점 `types.ts` 사본 3개가 `appUrl` 누락, bridge helper는 4가지 subset
-- 감수: fix는 miniapp이 의존성을 올리고 재배포해야 도달
-  - 모든 miniapp은 owner가 재빌드
-- 기각: GitHub Packages
-  - 공개 package도 install에 token 필요, Pages project마다 secret
-- 기각: tag에 고정한 git 의존성
-  - pnpm이 install마다 build, lockfile이 artifact 대신 commit 고정
-  - private 저장소는 token 필요
-- 기각: 사본 유지, miniapp을 contracts manifest에 등록
-  - `types.ts` drift만 잡고 helper drift는 못 잡음
-  - 저장소마다 design system 사본 유지
+- 결정: 디자인 토큰, 화면 부품, 앱과 메시지를 주고받는 코드(SDK)를 이 저장소의 `@skkuverse/*` 패키지로 둔다.
+- 이유: 복사해 쓰면 한 곳에서 고친 것이 다른 사본에 전해지지 않는다.
+- 예: miniapp이 6개일 때 메시지 타입 파일의 사본 3개에 `appUrl`이 없었고, 앱 호출 함수는 네 가지로 갈려 있었다.
+- 제외: 사본을 두고 원본과 같은지 검사하기. 타입 파일의 차이만 찾고, 앱 호출 함수의 차이는 찾지 못한다.
+- 한계: 고친 코드는 miniapp마다 의존성을 올리고 다시 배포해야 사용자에게 간다.
 
-### D2. package는 build한 ESM과 declaration으로 출하
+### D2. miniapp은 패키지를 어떻게 받나
 
-- 결정: 각 package는 tsup이 build한 ESM과 `.d.ts` 출하, raw TypeScript 없음
-- 근거: `skipLibCheck`는 `.d.ts`만 건너뜀, raw `.ts`는 consumer마다의 compiler flag로 type check
+| 방법 | 결정 | 이유 |
+| --- | --- | --- |
+| 공개 npm | 쓴다 | miniapp을 배포하는 Cloudflare Pages가 토큰 없이 설치한다 |
+| GitHub Packages | 쓰지 않는다 | 공개 패키지를 받을 때도 토큰이 필요하다 |
+| git 태그를 가리키는 의존성 | 쓰지 않는다 | 설치할 때마다 miniapp 쪽에서 빌드해야 한다 |
 
-### D3. 공개 npm, install에 credential 없음
+- 결정: 모든 패키지를 누구나 받게 공개한다. 페이지에 들어가는 코드는 어차피 브라우저로 내려가 비밀이 없다.
 
-- 결정: 공개 package는 모두 public access
-  - Cloudflare Pages가 token 없이 install
-- 근거: 모든 코드가 browser에 도달, 비밀 없음
+### D3. npm에는 TypeScript 원본을 올리나, 빌드한 파일을 올리나
 
-### D4. 버전과 출하는 로컬 Changesets
+- 결정: 모든 패키지가 빌드한 JavaScript를 올린다. import해서 쓰는 패키지는 타입 선언 파일도 올린다.
 
-- 결정: 사용자에게 보이는 변경마다 changeset 하나
-- 결정: maintainer가 `main`에서 자른 `chore/version-packages`에서 `pnpm changeset version`
-  - 그 branch를 Version Packages PR로 `main`에 merge
-- 결정: maintainer가 `main`에서 로컬 publish script 실행
-  - npm에 없는 version만 의존성 순서로 publish
-  - pnpm이 pack하며 `workspace:` 범위를 실제 version으로 변환
-  - npm web 2FA login 필요, agent는 publish 불가
-- 결정: version이나 publish를 하는 workflow 없음
-- 근거: npm trusted publishing이 이 저장소의 OIDC token 거부 (npm/cli#9969)
-- 감수: release마다 사람이 package당 browser 2FA 확인
-- 기각: workflow가 Version Packages PR 생성
-  - workflow `GITHUB_TOKEN`이 연 PR은 check를 시작하지 않음, `main` required check 불충족
+| 패키지 | 원본을 올리면 생기는 일 |
+| --- | --- |
+| 페이지가 import하는 SDK와 화면 부품 | miniapp마다 다른 컴파일 설정으로 원본을 검사해 오류가 날 수 있다 |
+| 명령으로 실행하는 검사 도구 | Node 22.23.4와 26.12.1이 `node_modules` 안의 `.ts` 실행을 거부한다 |
 
-### D5. page와 app의 계약은 wire protocol, module 아님
+- 이유: TypeScript의 `skipLibCheck` 설정은 타입 선언 파일의 검사만 건너뛰고, 원본은 그대로 검사한다.
 
-- 결정: miniapp은 `@skkuverse/miniapp`을 npm에서 받아 bundle
-- 결정: page와 app 사이 계약은 wire protocol과 host가 주입하는 capability 상태
-  - app은 page에 SDK module을 주입하지 않음
-  - skkuverse-app ADR 0006 D3의 hosted script를 이 범위로 좁힘
-- 감수: miniapp마다 SDK version이 다를 수 있음
-  - 각 miniapp `package.json`에 version으로 보임
+### D4. 페이지에 쓰지 않는 코드까지 들어가지 않나
+
+- 결정: 용도마다 import하는 이름을 나눈다. SDK 본체와 메시지 규약과 게임용 코드는 다른 패키지를 가져오지 않는다.
+- 이유: 페이지와 앱이 쓰지 않는 코드까지 받지 않는다.
+- 예: 게임용 코드는 `@skkuverse/miniapp/game`에만 있고, 파일 검사에 쓰는 zod는 `@skkuverse/miniapp/manifest`만 가져온다.
+
+### D5. 누가 버전을 올리고 npm에 올리나
+
+- 결정: 관리자가 자기 컴퓨터에서 버전을 올려 `main`에 합치고, `main`에서 npm에 올린다. 자동으로 올리는 workflow는 없다.
+- 이유: GitHub Actions가 토큰 없이 npm에 올리는 방식(trusted publishing)을 npm이 이 저장소에는 거부한다.
+- 예: 사용자에게 보이는 변경마다 changeset 파일에 내용을 적어 둔다. 관리자의 명령이 이 파일을 모아 버전을 정한다.
+- 제외: workflow가 버전 PR을 열기. workflow의 토큰으로 연 PR은 필수 검사가 시작되지 않아 합칠 수 없다.
+- 한계: npm에 올릴 때마다 사람이 패키지마다 브라우저에서 본인 확인을 한다. 에이전트는 올릴 수 없다.
+
+### D6. SDK는 앱이 페이지에 넣어 주나
+
+- 결정: 아니다. miniapp이 SDK를 npm에서 받아 자기 코드와 함께 묶고, 앱과는 메시지의 형식만 약속한다.
+- 이유: 메시지의 형식이 같으면 miniapp마다 다른 때에 SDK를 올릴 수 있다.
+- 예: `Haptic.impact()`를 부르면 miniapp에 묶인 SDK가 `haptic.impact` 메시지를 보내고, 앱이 읽어 진동을 울린다.
+- 한계: miniapp마다 SDK 버전이 다를 수 있다. 버전은 각 miniapp의 의존성 목록에서 본다.

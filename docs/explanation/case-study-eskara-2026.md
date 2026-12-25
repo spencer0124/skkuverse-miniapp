@@ -3,7 +3,7 @@ title: The SDK at ESKARA 2026
 type: explanation
 status: accepted
 owner: zoyoong124@gmail.com
-last-updated: 2026-11-18
+last-updated: 2026-12-26
 audience: public
 ---
 
@@ -65,7 +65,7 @@ Each item names the problem, the decision, and the change in this repository. Th
 
 While the first festival miniapps were being built, each carried its own copy of the tokens, the UI kit and the bridge code, with a file of helpers beside them. By 2026-09-25 six copies disagreed. Three lacked the `appUrl` option of `openUrl`, and the helpers existed in four different subsets. A fix to one copy reached one miniapp. The shuttle and the stage timetable started on 2026-09-26, on the published package.
 
-The decision was to publish one SDK to npm and make it the source of truth for the bridge protocol, so a miniapp takes a fix by bumping a version. [ADR 0001](../decisions/0001-sdk-distribution.md) records the decision, and commit [`e63cfae`](https://github.com/spencer0124/skkuverse-miniapp/commit/e63cfae41750c9beaccbf7033ef9db254a7c047e) made the three packages. Version 0.1.0 reached npm the same evening, and the festival builds used 0.2.1 or 0.3.0.
+The decision was to publish one SDK to npm and make it the source of truth for the bridge protocol, so a miniapp takes a fix by bumping a version. Commit [`e63cfae`](https://github.com/spencer0124/skkuverse-miniapp/commit/e63cfae41750c9beaccbf7033ef9db254a7c047e) made the three packages. Version 0.1.0 reached npm the same evening, and the festival builds used 0.2.1 or 0.3.0.
 
 Evidence: recorded for the drift, which the commit message describes. That the drifted miniapps were festival work comes from the dates.
 
@@ -85,7 +85,7 @@ Evidence: inferred from the dates and the miniapp's imports. The commit does not
 
 ### Rules kept by habit became a spec and a check
 
-The six miniapps followed the same conventions by habit: the manifest, the host name, the build output and the browser policy. Nothing failed when a miniapp broke one. Three days after the festival, the conventions became the [miniapp spec](../reference/miniapp-spec.md), with an ID for each rule, and `miniapp-cli check` began to enforce the rules marked `checked` ([`95ce19d`](https://github.com/spencer0124/skkuverse-miniapp/commit/95ce19d8d4cb8f0612767867e03f0e7d9ed3e788), [`e5afe21`](https://github.com/spencer0124/skkuverse-miniapp/commit/e5afe217b166800ade1cfd0d78d80bbc193d1b5e)). [ADR 0003](../decisions/0003-spec-checker-in-this-repository.md) later moved the checker into this repository, beside the spec.
+The six miniapps followed the same conventions by habit: the manifest, the host name, the build output and the browser policy. Nothing failed when a miniapp broke one. Three days after the festival, the conventions became the [miniapp spec](../reference/miniapp-spec.md), with an ID for each rule, and `miniapp-cli check` began to enforce the rules marked `checked` ([`95ce19d`](https://github.com/spencer0124/skkuverse-miniapp/commit/95ce19d8d4cb8f0612767867e03f0e7d9ed3e788), [`e5afe21`](https://github.com/spencer0124/skkuverse-miniapp/commit/e5afe217b166800ade1cfd0d78d80bbc193d1b5e)). The checker later moved into this repository, beside the spec.
 
 The festival is still visible in the spec. Rule R4 puts every miniapp on `<id>.mini.skkuverse.com`, and the festival guide is the one listed exception, because released builds and festival links name its older host.
 
@@ -112,5 +112,4 @@ The app's home screen on 2026-09-26, from the iOS simulator. The leaderboard bel
 
 - [In production](https://github.com/spencer0124/skkuverse-miniapp#in-production), the short version of this document in the README
 - [architecture.md](architecture.md), how a miniapp reaches the app
-- [ADR 0001](../decisions/0001-sdk-distribution.md), why the SDK is a set of public npm packages
 - [miniapp-spec.md](../reference/miniapp-spec.md), the rules `check` enforces

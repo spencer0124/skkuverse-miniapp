@@ -21,6 +21,8 @@
     "docs/decisions/0002-miniapp-protocol-shell-viewport.md",
     "docs/decisions/0003-spec-checker-in-this-repository.md",
     "docs/decisions/0004-run-miniapp-contracts-in-a-browser.md",
-    "docs/decisions/0005-one-kind-with-declared-capabilities.md"
+    "docs/decisions/0005-one-kind-with-declared-capabilities.md",
+    "docs/decisions/0006-calls-that-cannot-work-fail-in-the-page.md",
+    "docs/decisions/0007-app-runs-ads-and-server-calls-for-the-page.md"
   ]
 }
