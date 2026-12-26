@@ -18,7 +18,8 @@ export type RewardDecline = (typeof REWARD_DECLINES)[number];
 
 /**
  * How one `ads.showRewarded` ended. `granted` is the only value that earns a reward, and only the host sets it. The
- * `rewardId` is opaque to the page: it hands the id to its own backend, which confirms the reward outside the page.
+ * `rewardId` is opaque to the page. For a reward with value, such as points, the page hands the id to its own backend,
+ * which confirms the reward outside the page.
  */
 export type RewardOutcome = { granted: true; rewardId: string } | { granted: false; reason: RewardDecline };
 

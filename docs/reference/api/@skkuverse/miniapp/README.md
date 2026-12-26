@@ -79,7 +79,8 @@ How long `App.ready` looks for the host, and how often.
 > **RewardOutcome** = \{ `granted`: `true`; `rewardId`: `string`; \} \| \{ `granted`: `false`; `reason`: [`RewardDecline`](#rewarddecline); \}
 
 How one `ads.showRewarded` ended. `granted` is the only value that earns a reward, and only the host sets it. The
-`rewardId` is opaque to the page: it hands the id to its own backend, which confirms the reward outside the page.
+`rewardId` is opaque to the page. For a reward with value, such as points, the page hands the id to its own backend,
+which confirms the reward outside the page.
 
 ***
 
@@ -143,8 +144,9 @@ Show a rewarded ad. Resolves `{ granted: true, rewardId }` when the app grants t
 `{ granted: false, reason }` for everything else that can happen to an ad: the player closed it (`dismissed`),
 none was ready (`no_fill`), the app paced it or an ad is already waiting (`rate_limited`) or the app cannot show
 it (`unavailable`). A decline is a result, so a page reads it with an `if`. Show the reward only when `granted`
-is true, and pass the `rewardId` to your backend, which confirms it: a script in the page can forge `granted`,
-so it is display state and never proof.
+is true. A script in the page can forge `granted`, so it is display state and never proof: for a reward with value,
+such as points or a prize, pass the `rewardId` to your backend, which confirms it. A reward that costs nothing if
+faked, such as continuing a run, needs no backend.
 
 A second call while one is waiting on the app resolves `rate_limited` at once and posts nothing, so a double tap
 asks for one ad. It still rejects what any call rejects first: `not_ready`, `not_declared`, `invalid_params`, and
