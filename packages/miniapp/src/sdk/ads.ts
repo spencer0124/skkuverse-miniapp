@@ -41,8 +41,9 @@ export const Ads = {
    * `{ granted: false, reason }` for everything else that can happen to an ad: the player closed it (`dismissed`),
    * none was ready (`no_fill`), the app paced it or an ad is already waiting (`rate_limited`) or the app cannot show
    * it (`unavailable`). A decline is a result, so a page reads it with an `if`. Show the reward only when `granted`
-   * is true, and pass the `rewardId` to your backend, which confirms it: a script in the page can forge `granted`,
-   * so it is display state and never proof.
+   * is true. A script in the page can forge `granted`, so it is display state and never proof: for a reward with value,
+   * such as points or a prize, pass the `rewardId` to your backend, which confirms it. A reward that costs nothing if
+   * faked, such as continuing a run, needs no backend.
    *
    * A second call while one is waiting on the app resolves `rate_limited` at once and posts nothing, so a double tap
    * asks for one ad. It still rejects what any call rejects first: `not_ready`, `not_declared`, `invalid_params`, and

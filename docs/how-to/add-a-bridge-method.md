@@ -21,7 +21,7 @@ A method is one entry in the `METHODS` registry, one call on an SDK domain, and 
 ## Prerequisites
 
 - Read the [protocol](../reference/protocol.md), especially its rules.
-- Decide what the server must confirm. A page can forge any message, and a page can be told anything by a forged app. Anything that grants value, such as a reward, a ranking or an identity, is verified by a server, never by an app response the page relays.
+- Decide what the server must confirm. A page can forge any message, and a page can be told anything by a forged app. Anything that grants value, such as points, a prize, a ranking or an identity, is verified by a server, never by an app response the page relays.
 
 ## Steps
 
