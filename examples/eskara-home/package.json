@@ -22,7 +22,7 @@
     "@vitejs/plugin-react": "5.2.0",
     "happy-dom": "catalog:",
     "typescript": "catalog:",
-    "vite": "7.3.7",
+    "vite": "7.3.8",
     "vitest": "catalog:"
   }
 }
